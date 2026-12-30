@@ -1,1 +1,1 @@
-- Cambiando il colore dell'auto, in Dettagli non sparisce più la foto e la pagina non fa più sbalzi.
+- Widget: con il tema Dinamico lo sfondo ora è nero o bianco puro, come negli altri widget, quindi a pari opacità ha lo stesso aspetto.
