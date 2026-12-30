@@ -1,6 +1,8 @@
 /* Traduzioni della pagina, italiano e inglese. Per aggiungere un testo: una riga in "it" e la stessa chiave in "en"; {0}, {1}… sono i valori. */
 var I18N = {
   it: {
+    map: "Mappa",
+    position_of: "Posizione del {0}",
     app_name: "Fuelly",
     reading: "Lettura in corso…",
     n_a: "n.d.",
@@ -51,7 +53,7 @@ var I18N = {
     theme_text: "Automatico segue il tema di Android. Dinamico usa i colori del tuo sfondo.",
     info: "Informazioni",
     info_text: "I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuelly non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.",
-    privacy_text: "Nessuna pubblicità e nessun tracciamento: posizione, preferiti, storico e dati dell'auto restano sul telefono.",
+    privacy_text: "Nessuna pubblicità e nessun tracciamento: posizione, preferiti, storico e dati dell'auto restano sul telefono. Solo quando apri la mappa, OpenStreetMap riceve la richiesta della zona che guardi.",
     open_source: "Apri la fonte dei dati",
     navigate: "Portami lì",
     close: "Chiudi",
@@ -162,6 +164,8 @@ var I18N = {
     car_err_nofuel: "BMW non invia il livello del carburante per questa auto.",
   },
   en: {
+    map: "Map",
+    position_of: "Position at {0}",
     app_name: "Fuelly",
     reading: "Reading…",
     n_a: "n/a",
@@ -212,7 +216,7 @@ var I18N = {
     theme_text: "Automatic follows the Android theme. Dynamic uses the colours of your wallpaper.",
     info: "About",
     info_text: "Prices are those reported by station operators to the Italian Ministry of Enterprises and Made in Italy (open data, IODL 2.0 licence). Fuelly is not a Ministry app. The price shown at the pump is the one that counts. Distances are as the crow flies.",
-    privacy_text: "No ads and no tracking: location, favourites, history and car data stay on the phone.",
+    privacy_text: "No ads and no tracking: location, favourites, history and car data stay on the phone. Only when you open the map, OpenStreetMap receives a request for the area you are viewing.",
     open_source: "Open the data source",
     navigate: "Take me there",
     close: "Close",

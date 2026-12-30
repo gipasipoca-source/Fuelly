@@ -85,6 +85,15 @@ public class EngineTest {
     }
 
     @Test
+    public void mapBox() throws Exception {
+        JSONArray b = Engine.box(db(), "benzina", "any", 45, 9, 46, 10, Arrays.asList(3), 1);
+        assertEquals("il più economico e il preferito", 2, b.length());
+        assertEquals(2, b.getJSONObject(0).getInt("id"));
+        assertEquals(3, b.getJSONObject(1).getInt("id"));
+        assertEquals(0, Engine.box(db(), "benzina", "any", 30, 1, 31, 2, Arrays.asList(3), 10).length());
+    }
+
+    @Test
     public void searches() throws Exception {
         JSONObject r = Engine.search(db(), "milano", "benzina", "any", Double.NaN, Double.NaN);
         assertEquals("MILANO", r.getJSONArray("towns").getJSONObject(0).getString("name"));

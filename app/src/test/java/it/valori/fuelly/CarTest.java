@@ -77,6 +77,8 @@ public class CarTest {
         return "{\"telematicData\":{\"vehicle.drivetrain.fuelSystem.remainingFuel\":{\"timestamp\":\"2026-12-29T18:00:00Z\",\"unit\":\"l\",\"value\":" + litres + "},"
                 + "\"vehicle.drivetrain.fuelSystem.level\":{\"timestamp\":\"2026-12-29T18:00:00Z\",\"unit\":\"%\",\"value\":" + level + "},"
                 + "\"vehicle.drivetrain.lastRemainingRange\":{\"timestamp\":null,\"unit\":\"km\",\"value\":\"221\"},"
+                + "\"vehicle.cabin.infotainment.navigation.currentLocation.latitude\":{\"timestamp\":\"2026-12-29T18:00:00Z\",\"unit\":\"degrees\",\"value\":\"44.7\"},"
+                + "\"vehicle.cabin.infotainment.navigation.currentLocation.longitude\":{\"timestamp\":null,\"unit\":\"degrees\",\"value\":\"10.6\"},"
                 + "\"vehicle.vehicle.travelledDistance\":{\"timestamp\":null,\"unit\":\"km\",\"value\":\"41000\"}}}";
     }
 
@@ -117,6 +119,12 @@ public class CarTest {
         assertTrue(last.startsWith("GET /customers/vehicles/" + VIN + "/telematicData?containerId=C1 "));
         assertTrue(last.contains("Authorization: Bearer A1") && last.contains("x-version: v1"));
         assertEquals(4, d.s.getInt("used"));
+        assertEquals(44.7, d.s.getDouble("lat"), 0);
+        reply(200, "\u0089PNG");
+        assertNull("non è un'immagine", d.image(NOW + 20000));
+        assertTrue(seen.get(seen.size() - 1).contains("Accept: image/*"));
+        reply(404, "{}");
+        assertNull(d.image(NOW + 20000));
     }
 
     @Test
@@ -158,6 +166,22 @@ public class CarTest {
         assertEquals("network", why(() -> linked().read(NOW, 51)));
         assertTrue(CarData.trusted("https://customer.bmwgroup.com/x"));
         for (String u : new String[]{"http://customer.bmwgroup.com/", "https://bmwgroup.com.evil.it/", "https://evilbmw.it.x/", "intent://bmw.it/", ""}) assertFalse(u, CarData.trusted(u));
+    }
+
+    @Test
+    public void keepsMapTiles() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("mappa").toFile();
+        Tiles t = new Tiles(dir, url + "/");
+        reply(200, "uno");
+        assertEquals("uno", new String(t.get("13/4300/2900.png", NOW)));
+        assertEquals("dalla memoria", "uno", new String(t.get("13/4300/2900.png", NOW + 1000)));
+        assertEquals(1, seen.size());
+        assertTrue(seen.get(0).contains("User-Agent: Fuelly/"));
+        reply(503, "");
+        assertEquals("vecchio se il server non risponde", "uno", new String(t.get("13/4300/2900.png", NOW + 8 * 86_400_000L)));
+        assertNull(t.get("../../segreti", NOW));
+        assertNull(t.get("25/1/1.png", NOW));
+        t.trim();
     }
 
     private static JSONArray prices(int days, double from, double to) throws Exception {

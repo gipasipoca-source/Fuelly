@@ -40,6 +40,7 @@
   try { applyTheme(window.app && window.app.getTheme && window.app.getTheme()); } catch (e) {}
 })();
 </script>
+<link rel="stylesheet" href="leaflet.css">
 <style>
 :root{color-scheme:light;--onacc:#fff;--thumb:#fff;--cl1:var(--accent);--cl2:var(--chg);--bg:#f2f2f4;--card:#fcfcfe;--text:#0b0b0d;--muted:#6b6b74;--label:#33333a;--line:#e9e9ed;--edge:rgba(255,255,255,.9);--glass:rgba(250,250,253,.92);--sel:rgba(0,0,0,.07);--track:#e3e3e8;--accent:#0a6cff;--ok:#179a58;--chg:#179a58;--okSoft:rgba(23,154,88,.14);--low:#d93f2b}
 :root[data-theme=amoled]{color-scheme:dark;--bg:#000;--card:#000;--text:#fafaff;--muted:#9b9ba4;--label:#d2d2d9;--line:#222227;--edge:rgba(255,255,255,.15);--glass:rgba(0,0,0,.94);--sel:rgba(255,255,255,.13);--track:#26262c;--accent:#3e91ff;--ok:#3ddc84;--chg:#2db86c;--okSoft:rgba(61,220,132,.17);--low:#ff6b57}
@@ -166,6 +167,34 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 #carCode{margin:16px 0 4px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
 #carErr{margin-top:12px;color:var(--low);font-size:14px}
 #carNone[hidden],#carWait[hidden],#carOn[hidden],#carErr[hidden]{display:none}
+/* Mappa: tutto lo schermo sotto la testata piccola */
+body.mapon{overflow:hidden}
+#map{position:fixed;top:var(--hc);left:0;right:0;bottom:0;z-index:0;background:var(--track);font:inherit}
+#map.night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88)}
+#mapTop{position:fixed;top:calc(var(--hc) + 10px);left:14px;right:14px;z-index:2}
+#mapTop .seg{margin:0;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+#mapBtns{position:fixed;right:14px;bottom:128px;z-index:2;display:flex;flex-direction:column;gap:10px}
+#mapBtns button{width:48px;height:48px;border:0;border-radius:24px;background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.25)}
+#mapBtns button[hidden]{display:none}
+#mapBtns svg,.mcar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.mapon #note{position:fixed;top:calc(var(--hc) + 62px);left:14px;right:14px;z-index:2;padding:10px 16px;border-radius:20px;background:var(--card);box-shadow:0 2px 12px rgba(0,0,0,.18)}
+.leaflet-bottom{bottom:92px}
+.leaflet-container .leaflet-control-attribution{padding:2px 8px;border-radius:8px 0 0 8px;background:var(--glass);color:var(--label);font-size:11px}
+.leaflet-container .leaflet-control-attribution a{color:var(--label)}
+.pill{display:flex;align-items:center;justify-content:center;border-radius:14px;background:var(--card);color:var(--text);font:700 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px var(--edge),0 1px 6px rgba(0,0,0,.35)}
+.pill.top{background:var(--ok);color:#fff}
+:root[data-theme=dark] .pill.top,:root[data-theme=amoled] .pill.top{color:#04140b}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .pill.top{color:#04140b}}
+.pill.fav{box-shadow:inset 0 0 0 2px var(--accent),0 1px 6px rgba(0,0,0,.35)}
+.mdot{border-radius:50%;background:var(--muted);border:2px solid var(--card)}
+.me{border-radius:50%;background:#0a6cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,108,255,.22),0 1px 4px rgba(0,0,0,.4)}
+.mcar{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--accent);color:var(--onacc);border:3px solid var(--card);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--text)}
+.leaflet-popup-content-wrapper{border-radius:20px}
+.leaflet-popup-content{font:14px system-ui,sans-serif}
+.leaflet-popup-content .btn{height:40px;font-size:14px;margin-top:10px}
+.leaflet-popup-content img{display:block;width:100%;margin-bottom:6px}
+.carImg{display:block;width:100%;max-width:300px;margin:-6px auto 10px}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
 .adv h3.good{color:var(--ok)}
@@ -204,6 +233,12 @@ select.field{padding-right:14px;text-overflow:ellipsis}
   <div class="card" id="list"></div>
 </section>
 
+<section id="t-mappa">
+  <div id="map"></div>
+  <div id="mapTop"><div class="seg full fuelSeg"></div></div>
+  <div id="mapBtns"><button id="mCar" hidden aria-label="La tua BMW" data-i18n-aria-label="your_bmw"><svg viewBox="0 0 24 24"><path d="M4 16v-3.500l2-5.500h12l2 5.500V16z"/><path d="M4 12.500h16M6 16v2.500M18 16v2.500"/></svg></button><button id="mMe" aria-label="Centro della zona" data-i18n-aria-label="center"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/></svg></button></div>
+</section>
+
 <section id="t-cerca">
   <input class="field" id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Comune, marca o via" data-i18n-placeholder="search_hint" aria-label="Cerca" data-i18n-aria-label="search">
   <div id="found"></div>
@@ -229,10 +264,7 @@ select.field{padding-right:14px;text-overflow:ellipsis}
   </div>
   <div class="grid" id="hTiles"></div>
   <div id="hDays"></div>
-</section>
-
-<section id="t-medie">
-  <div class="seg full fuelSeg"></div>
+  <h2 data-i18n="averages_long">Medie in Italia</h2>
   <div class="grid" id="aTiles"></div>
   <div id="aList"></div>
 </section>
@@ -298,9 +330,9 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 
 <nav>
   <button class="on" data-tab="vicino" data-title="Fuelly" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
+  <button data-tab="mappa" data-title="Mappa" data-i18n-data-title="map"><svg viewBox="0 0 24 24"><path d="M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z"/><path d="M9 4v13M15 7v13"/></svg><span data-i18n="map">Mappa</span></button>
   <button data-tab="cerca" data-title="Cerca" data-i18n-data-title="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span data-i18n="search">Cerca</span></button>
   <button data-tab="storico" data-title="Storico" data-i18n-data-title="history"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span data-i18n="history">Storico</span></button>
-  <button data-tab="medie" data-title="Medie in Italia" data-i18n-data-title="averages_long"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span data-i18n="averages">Medie</span></button>
   <button data-tab="dettagli" data-title="Dettagli" data-i18n-data-title="details"><svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg><span data-i18n="details">Dettagli</span></button>
 </nav>
 <div class="ov" id="dlg" hidden>
@@ -311,6 +343,7 @@ select.field{padding-right:14px;text-overflow:ellipsis}
     <button class="lnk" id="dClose" data-i18n="close">Chiudi</button>
   </div>
 </div>
+<script src="leaflet.js"></script>
 <script src="i18n.js"></script>
 <script>
 applyI18n();
@@ -336,7 +369,9 @@ function openTab(b, dir){
   tabs.forEach(function(x){ x.classList.toggle('on', x === b); });
   [].forEach.call(document.querySelectorAll('section'), function(x){ x.classList.toggle('on', x.id === 't-' + b.dataset.tab); });
   el('title').textContent = el('bar').textContent = b.dataset.title;
+  document.body.classList.toggle('mapon', b.dataset.tab === 'mappa');
   window.scrollTo(0, 0);
+  window.dispatchEvent(new Event('scroll')); // la testata si adatta alla mappa
   if (el('title').animate) el('title').animate([{opacity: 0, transform: 'translateY(-50%) scale(.94)'}, {opacity: 1, transform: 'translateY(-50%)'}], {duration: 240, easing: 'ease-out'});
   draw();
   // Con lo swipe la scheda entra scorrendo dal lato da cui si arriva.
@@ -355,7 +390,7 @@ tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
   var start = null;
   document.addEventListener('touchstart', function(e){
     var t = e.touches[0];
-    var skip = !el('dlg').hidden || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .chart, nav')) ||
+    var skip = !el('dlg').hidden || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .chart, #t-mappa, nav')) ||
       t.clientX < 24 || t.clientX > window.innerWidth - 24;
     start = skip ? null : {x: t.clientX, y: t.clientY, t: Date.now()};
   }, {passive: true});
@@ -375,7 +410,7 @@ tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
 (function(){
   var hdr = el('hdr'), big = el('title'), small = el('bar'), hx = 220, hc = 60;
   function paint(){
-    var delta = hx - hc, p = Math.min(1, Math.max(0, window.scrollY) / delta), h = hx - delta * p;
+    var delta = hx - hc, p = document.body.classList.contains('mapon') ? 1 : Math.min(1, Math.max(0, window.scrollY) / delta), h = hx - delta * p;
     hdr.style.height = h + 'px';
     big.style.top = (h * 0.5) + 'px';
     big.style.opacity = Math.max(0, 1 - p / 0.55).toFixed(3);
@@ -422,7 +457,8 @@ document.addEventListener('click', function(e){
   if (r){ openStation(+r.dataset.id); return; }
   var a = e.target.closest('[data-act]');
   if (a && a.dataset.act === 'gps') A.useGps();
-  if (a && a.dataset.act === 'town'){ openTab(tabs[1], 1); el('q').focus(); }
+  if (a && a.dataset.act === 'car') A.carGo();
+  if (a && a.dataset.act === 'town'){ openTab(tabs[2], 1); el('q').focus(); }
 });
 document.addEventListener('keydown', function(e){
   if (e.key === 'Escape') closeDialog();
@@ -446,7 +482,7 @@ function draw(){
   S = parse(A && A.state()) || {};
   [].forEach.call(document.querySelectorAll('.fuelSeg'), function(b){ seg(b, S.fuel, function(v){ A.set('fuel', v); draw(); }); });
   drawNote();
-  ({vicino: drawNear, cerca: drawSearch, storico: drawHistory, medie: drawAverages, dettagli: drawDetails})[tabNow()]();
+  ({vicino: drawNear, mappa: drawMap, cerca: drawSearch, storico: drawHistory, dettagli: drawDetails})[tabNow()]();
 }
 // Riga sotto il titolo: solo se c'è qualcosa da sapere (niente posizione, errore, dati vecchi).
 function drawNote(){
@@ -533,6 +569,7 @@ window.showHistory = function(id, sel, list){
   if (tabNow() === 'storico' && id === hWho) drawHistory();
 };
 function drawHistory(){
+  drawAverages();
   var favs = S.ready ? parse(A.favorites()) || [] : [], w = el('hWho');
   if (hWho && !favs.some(function(s){ return s.id === hWho; })) hWho = 0;
   w.innerHTML = '<option value="0">' + t('italy_average') + '</option>' + favs.map(function(s){ return '<option value="' + s.id + '">★ ' + esc(title(s) + ' · ' + s.address) + '</option>'; }).join('');
@@ -589,13 +626,17 @@ function paintChart(box, all, days){
 
 // ---- Auto
 function ago(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); }
+function carImg(c, cls){ return c.image ? '<img class="' + cls + '" src="https://auto.fuelly.invalid/auto.png?' + c.image + '" alt="" onerror="this.remove()">' : ''; }
+var carKey = '';
 function drawCar(){
-  var c = parse(A.car()) || {}, a = c.advice;
+  var c = parse(A.car()) || {}, a = c.advice, key = JSON.stringify([c, S.fuel]);
+  if (key === carKey) return;     // niente di nuovo: la foto non lampeggia
+  carKey = key;
   if (!a){ el('carBox').innerHTML = ''; return; }
   var facts = [t('litres_left', num(c.litres, 0))];
   if (c.range) facts.push(num(c.range, 0) + ' km');
   if (a.days) facts.push(t('about_days', Math.max(1, Math.floor(a.days))));
-  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv"><h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
+  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carImg(c, 'carImg') + '<h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
     '<div class="track"><i class="' + (a.part <= .2 ? 'low' : '') + '" style="width:' + Math.round(a.part * 100) + '%"></i></div><small class="pr">' + esc(facts.join(' · ')) + (c.when ? '<br>' + t('sent_by_car', esc(ago(c.when))) : '') + '</small>' +
     (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
     (a.best && a.code !== 'full' ? '<button class="btn sec" data-id="' + a.best.id + '">' + esc(title(a.best)) + ' · ' + euro(a.best.price) + ' €/L · ' + t('fill_cost', num(a.fill, 0), num(a.cost, 0)) + '</button>' : '') + '</div>';
@@ -621,6 +662,51 @@ el('carCancel').onclick = function(){ A.carCancel(); };
 el('carRead').onclick = function(){ el('carRead').disabled = true; A.carRefresh(); };
 el('carOff').onclick = function(){ A.carDisconnect(); };
 el('carAllow').onclick = function(){ A.notificationSettings(); };
+
+// ---- Mappa (Leaflet, riquadri di OpenStreetMap)
+var map = null, marks = null, posKey = '', carMark = null, meMark = null;
+function night(){ return getComputedStyle(document.documentElement).colorScheme === 'dark'; }
+function drawMap(){
+  var c = parse(A.car()) || {}, car = c.linked && c.lat !== undefined ? [c.lat, c.lon] : null, me = S.lat !== undefined ? [S.lat, S.lon] : null;
+  if (!map){
+    map = L.map('map', {zoomControl: false, minZoom: 5, maxZoom: 19, maxBounds: [[34, 4], [49, 21]], attributionControl: false});
+    L.control.attribution({prefix: false}).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+    marks = L.layerGroup().addTo(map);
+    map.setView(me || car || [42.3, 12.6], me || car ? 13 : 6);
+    map.on('moveend', drawMarks);
+  } else {
+    map.invalidateSize();
+    // Zona cambiata mentre la mappa non si vedeva: ci si sposta lì.
+    if (me && posKey && posKey !== String(me) && !(meMark && map.distance(me, meMark.getLatLng()) < 300)) map.setView(me, 13);
+  }
+  posKey = String(me || '');
+  el('map').classList.toggle('night', night());
+  if (meMark) meMark.remove();
+  if (carMark && !carMark.isPopupOpen()){ carMark.remove(); carMark = null; }
+  meMark = me ? L.marker(me, {icon: L.divIcon({className: 'me', iconSize: [20, 20]}), interactive: false, zIndexOffset: 900}).addTo(map) : null;
+  if (car && !carMark) carMark = L.marker(car, {icon: L.divIcon({className: 'mcar', iconSize: [44, 44], html: el('mCar').innerHTML}), alt: t('your_bmw'), zIndexOffset: 1000}).addTo(map)
+    .bindPopup(carImg(c, 'pop') + '<b>' + t('your_bmw') + '</b>' + (c.parked ? '<br>' + t('position_of', esc(ago(c.parked))) : '') + '<button class="btn" data-act="car">' + t('navigate') + '</button>', {minWidth: 180, closeButton: false});
+  el('mCar').hidden = !car;
+  el('mCar').onclick = function(){ map.setView(car, 16); if (carMark) carMark.openPopup(); };
+  el('mMe').onclick = function(){ if (S.place === 'town'){ map.setView(me, 13); return; } if (me) map.setView(me, 14); A.useGps(); };
+  drawMarks();
+}
+function drawMarks(){
+  if (!map || tabNow() !== 'mappa') return;
+  marks.clearLayers();
+  var b = map.getBounds(), list = S.ready ? parse(A.box(b.getSouth(), b.getWest(), b.getNorth(), b.getEast())) || [] : [];
+  // Dal più economico: il prezzo si scrive dove c'è posto, gli altri diventano puntini (toccali o ingrandisci).
+  var used = [], cut = list.length ? list[Math.min(2, list.length - 1)].price : 0;
+  list.sort(function(x, y){ return isFav(y.id) - isFav(x.id) || x.price - y.price; });
+  list.forEach(function(s){
+    var p = map.latLngToContainerPoint([s.lat, s.lon]), f = isFav(s.id), w = f ? 66 : 52, h = 28;
+    var free = !used.some(function(u){ return Math.abs(u.x - p.x) < (u.w + w) / 2 + 2 && Math.abs(u.y - p.y) < h + 2; });
+    if (free) used.push({x: p.x, y: p.y, w: w});
+    L.marker([s.lat, s.lon], {alt: euro(s.price), icon: L.divIcon(free ? {className: 'pill' + (s.price <= cut ? ' top' : '') + (f ? ' fav' : ''), iconSize: [w, h], html: (f ? '★ ' : '') + euro(s.price)} : {className: 'mdot', iconSize: [14, 14]}), zIndexOffset: free ? 500 : 0})
+      .on('click', function(){ openStation(s.id); }).addTo(marks);
+  });
+}
 
 // ---- Medie
 function drawAverages(){
@@ -651,7 +737,7 @@ function drawDetails(){
 }
 el('refresh').onclick = function(){ el('refresh').disabled = true; A.refresh(); };
 el('source').onclick = function(){ A.openSource(); };
-window.themeChanged = function(){ applyTheme(A.getTheme()); };
+window.themeChanged = function(){ applyTheme(A.getTheme()); if (map) el('map').classList.toggle('night', night()); };
 
 // ---- Scheda di un distributore
 var lastFocus = null;

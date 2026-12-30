@@ -12,6 +12,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -83,6 +86,27 @@ final class Car {
         changed();
     }
 
+    /** Legge l'auto e, se la foto manca ancora, la chiede (al massimo una volta a settimana). */
+    private static void read(Context c) {
+        step(c, d -> {
+            long now = System.currentTimeMillis();
+            d.read(now, new Settings(c).tank());
+            File f = image(c);
+            if (f.exists() || now - d.s.optLong("imageAsked") < 7 * 24 * 3600_000L) return;
+            d.s.put("imageAsked", now);
+            try {
+                byte[] b = d.image(now);
+                if (b != null) Files.write(f.toPath(), b);
+            } catch (CarData.Failure | IOException e) {
+                // senza foto funziona tutto lo stesso
+            }
+        });
+    }
+
+    static File image(Context c) {
+        return new File(c.getFilesDir(), "auto.png");
+    }
+
     private static void error(CarData d, String why, int http) {
         try {
             d.s.put("error", why).put("http", http);
@@ -124,7 +148,7 @@ final class Car {
                 error(p, "bmw", 0);
             }
             save(c, p);
-            if (done) step(c, x -> x.read(System.currentTimeMillis(), new Settings(c).tank()));
+            if (done) read(c);
             else if (!p.s.has("device")) changed();
             wait(c);
         }, d.s.optInt("interval", 5), TimeUnit.SECONDS);
@@ -147,6 +171,7 @@ final class Car {
         WORK.execute(() -> {
             String client = load(c).optString("client");
             prefs(c).edit().clear().putString("state", client.isEmpty() ? "{}" : "{\"client\":" + JSONObject.quote(client) + "}").commit();
+            image(c).delete();
             c.getSystemService(NotificationManager.class).cancel(1);
             changed();
         });
@@ -158,7 +183,7 @@ final class Car {
         WORK.execute(() -> {
             CarData d = open(c);
             long age = System.currentTimeMillis() - d.s.optLong("read");
-            if (d.linked() && (force || age > STALE || age < 0)) step(c, x -> x.read(System.currentTimeMillis(), new Settings(c).tank()));
+            if (d.linked() && (force || age > STALE || age < 0)) read(c);
             if (done != null) done.run();
         });
     }
@@ -170,8 +195,9 @@ final class Car {
         CarData d = open(c);
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
                 .put("fuel", fuel(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
-        for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http"}) if (d.s.has(k)) o.put(k, d.s.get(k));
+        for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
+        if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified());
         if (d.linked() && d.s.has("litres")) {
             JSONObject a = advice(c, d);
             if (a != null) o.put("advice", a);

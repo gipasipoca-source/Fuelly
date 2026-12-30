@@ -21,13 +21,20 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,10 +44,14 @@ public class MainActivity extends Activity {
     private static final String PAGE = "file:///android_asset/index.html";
     private static final String SOURCE = "https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti";
 
+    /** Indirizzo finto: la foto dell'auto è un file dell'app. */
+    private static final String CAR_IMAGE = "https://auto.fuelly.invalid/";
+
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Lo storico si legge su un thread suo, per non fermare la pagina. */
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private WebView web;
+    private Tiles tiles;
     private Settings settings;
     private volatile boolean locating;
     /** Perché la posizione non c'è: "denied", "off" o "timeout"; vuoto se tutto bene. */
@@ -55,7 +66,28 @@ public class MainActivity extends Activity {
         settings = new Settings(this);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
-        // La pagina è solo quella inclusa nell'app: non carica niente dalla rete.
+        // La pagina è solo quella inclusa nell'app. Dalla rete passano soltanto i riquadri della mappa, chiesti da Tiles.
+        tiles = new Tiles(new File(getCacheDir(), "mappa"), Tiles.BASE);
+        files.execute(tiles::trim);
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                String u = r.getUrl().toString();
+                if (u.startsWith("file:///android_asset/")) return null;
+                byte[] b = null;
+                if (u.startsWith(Tiles.BASE)) b = tiles.get(u.substring(Tiles.BASE.length()), System.currentTimeMillis());
+                else if (u.startsWith(CAR_IMAGE)) b = carImage();
+                return b == null ? new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]))
+                        : new WebResourceResponse("image/png", null, new ByteArrayInputStream(b));
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                // Un collegamento (la nota di OpenStreetMap) si apre nel browser, mai dentro l'app.
+                if ("https".equals(r.getUrl().getScheme())) open(new Intent(Intent.ACTION_VIEW, r.getUrl()));
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "app");
         web.loadUrl(PAGE);
         FrameLayout root = new FrameLayout(this);
@@ -236,6 +268,14 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
     }
 
+    private byte[] carImage() {
+        try {
+            return Files.readAllBytes(Car.image(this).toPath());
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     private void open(Intent i) {
         try {
             startActivity(i);
@@ -267,6 +307,7 @@ public class MainActivity extends Activity {
                         .put("busy", Store.busy).put("error", Store.error).put("checked", Store.checked(MainActivity.this))
                         .put("ready", db != null)
                         .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+                if (!Double.isNaN(settings.lat())) o.put("lat", settings.lat()).put("lon", settings.lon());
                 if (db != null) o.put("date", db.date).put("stations", db.stations.size());
                 return o.toString();
             } catch (JSONException | PackageManager.NameNotFoundException e) {
@@ -283,6 +324,11 @@ public class MainActivity extends Activity {
         public String near(String sort) {
             if (Double.isNaN(settings.lat())) return "";
             return orEmpty(db -> Engine.near(db, settings.fuel(), settings.mode(), settings.lat(), settings.lon(), settings.radius(), sort, 50));
+        }
+
+        @JavascriptInterface
+        public String box(double south, double west, double north, double east) {
+            return orEmpty(db -> Engine.box(db, settings.fuel(), settings.mode(), south, west, north, east, settings.favorites(), 250));
         }
 
         @JavascriptInterface
@@ -383,6 +429,18 @@ public class MainActivity extends Activity {
         public void carConnect(String client) {
             Car.connect(MainActivity.this, client == null ? "" : client);
             main.post(MainActivity.this::askNotifications);
+        }
+
+        /** Indicazioni per tornare all'auto. */
+        @JavascriptInterface
+        public void carGo() {
+            try {
+                JSONObject c = Car.state(MainActivity.this);
+                if (c.has("lat")) open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(
+                        String.format(Locale.ROOT, "%.6f,%.6f(BMW)", c.getDouble("lat"), c.getDouble("lon"))))));
+            } catch (JSONException e) {
+                // posizione non disponibile
+            }
         }
 
         /** Apre nel browser la pagina di BMW dove confermare il codice (l'indirizzo lo controlla Java). */

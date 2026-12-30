@@ -86,6 +86,24 @@ final class Engine {
         return o.put("list", list);
     }
 
+    /** I più economici dentro il riquadro della mappa, con le coordinate; i preferiti ci sono sempre. */
+    static JSONArray box(Prices db, String fuel, String mode, double south, double west, double north, double east, Collection<Integer> favorites, int limit) throws JSONException {
+        List<Hit> hits = new ArrayList<>();
+        for (Prices.Station s : db.stations.values()) {
+            if (!(s.lat >= south && s.lat <= north && s.lon >= west && s.lon <= east)) continue;
+            Prices.Price p = s.best(fuel, mode);
+            if (p != null) hits.add(new Hit(s, p, Double.NaN));
+        }
+        hits.sort((a, b) -> Double.compare(a.p.euro, b.p.euro));
+        JSONArray list = new JSONArray();
+        for (int i = 0; i < hits.size(); i++) {
+            Hit h = hits.get(i);
+            if (i >= limit && !favorites.contains(h.s.id)) continue;
+            list.put(new JSONObject().put("id", h.s.id).put("lat", h.s.lat).put("lon", h.s.lon).put("price", h.p.euro));
+        }
+        return list;
+    }
+
     private static final class Town {
         String name, prov;
         int n;

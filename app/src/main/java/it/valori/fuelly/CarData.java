@@ -31,8 +31,9 @@ import java.util.List;
 final class CarData {
     static final String AUTH = "https://customer.bmwgroup.com", API = "https://api-cardata.bmwgroup.com";
     private static final String FUEL = "vehicle.drivetrain.fuelSystem.remainingFuel", LEVEL = "vehicle.drivetrain.fuelSystem.level",
-            RANGE = "vehicle.drivetrain.lastRemainingRange", ODO = "vehicle.vehicle.travelledDistance";
-    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level v1";
+            RANGE = "vehicle.drivetrain.lastRemainingRange", ODO = "vehicle.vehicle.travelledDistance",
+            LAT = "vehicle.cabin.infotainment.navigation.currentLocation.latitude", LON = "vehicle.cabin.infotainment.navigation.currentLocation.longitude";
+    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2";
     /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
     private static final int DAILY = 45;
     private static final int LOG = 60;
@@ -225,7 +226,7 @@ final class CarData {
                 return id(o);
         }
         return id(call(now, "POST", "/customers/containers", new JSONObject().put("name", CONTAINER).put("purpose", PURPOSE)
-                .put("technicalDescriptors", new JSONArray().put(FUEL).put(LEVEL).put(RANGE).put(ODO)).toString()).object());
+                .put("technicalDescriptors", new JSONArray().put(FUEL).put(LEVEL).put(RANGE).put(ODO).put(LAT).put(LON)).toString()).object());
     }
 
     private static String id(JSONObject o) throws Failure {
@@ -248,6 +249,11 @@ final class CarData {
         put("level", level >= 0 && level <= 100 ? level : Double.NaN);
         put("range", range > 0 && range < 2000 ? range : Double.NaN);
         s.put("when", when).put("read", now);
+        double lat = value(d, LAT), lon = value(d, LON);
+        boolean here = Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat == 0 && lon == 0);
+        put("lat", here ? lat : Double.NaN);
+        put("lon", here ? lon : Double.NaN);
+        s.put("parked", here ? time(d, LAT) : "");
         // Un punto al giorno di contachilometri: serve a sapere quanti km fai in media.
         if (odo > 0) {
             String day = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toString();
@@ -256,6 +262,16 @@ final class CarData {
             for (int i = Math.max(0, n - LOG); i < n; i++) if (!day.equals(old.getJSONArray(i).getString(0))) log.put(old.getJSONArray(i));
             s.put("log", log.put(new JSONArray().put(day).put(odo)));
         }
+    }
+
+    /** La foto dell'auto fatta da BMW, o null se non c'è. Una richiesta: si chiede una volta e si conserva. */
+    byte[] image(long now) throws Failure, JSONException {
+        if (!s.has("vin")) return null;
+        String token = access(now, false);
+        count(now);
+        Reply a = send("GET", api + "/customers/vehicles/" + s.getString("vin") + "/image", token, null, true, "image/*");
+        boolean image = a.data.length > 8 && ((a.data[0] & 0xFF) == 0x89 && a.data[1] == 'P' || (a.data[0] & 0xFF) == 0xFF && (a.data[1] & 0xFF) == 0xD8);
+        return a.code == 200 && image ? a.data : null;
     }
 
     private void put(String key, double v) throws JSONException {
@@ -297,6 +313,7 @@ final class CarData {
     private static final class Reply {
         int code;
         String body = "";
+        byte[] data = {};
 
         JSONObject object() throws Failure {
             try {
@@ -336,6 +353,10 @@ final class CarData {
     }
 
     private static Reply send(String method, String url, String token, String body, boolean json) throws Failure {
+        return send(method, url, token, body, json, "application/json");
+    }
+
+    private static Reply send(String method, String url, String token, String body, boolean json, String accept) throws Failure {
         HttpURLConnection h = null;
         try {
             h = (HttpURLConnection) new URL(url).openConnection();
@@ -344,7 +365,7 @@ final class CarData {
             h.setReadTimeout(30_000);
             h.setUseCaches(false);
             h.setInstanceFollowRedirects(false); // le chiavi non devono finire su un altro sito
-            h.setRequestProperty("Accept", "application/json");
+            h.setRequestProperty("Accept", accept);
             h.setRequestProperty("User-Agent", "Fuelly (Android)");
             if (token != null) {
                 h.setRequestProperty("Authorization", "Bearer " + token);
@@ -362,8 +383,9 @@ final class CarData {
             try (InputStream in = r.code < 400 ? h.getInputStream() : h.getErrorStream()) {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
-                for (int n; in != null && out.size() < 1 << 20 && (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                r.body = new String(out.toByteArray(), StandardCharsets.UTF_8);
+                for (int n; in != null && out.size() < 8 << 20 && (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                r.data = out.toByteArray();
+                r.body = accept.startsWith("image") ? "" : new String(r.data, StandardCharsets.UTF_8);
             }
             return r;
         } catch (IOException e) {
