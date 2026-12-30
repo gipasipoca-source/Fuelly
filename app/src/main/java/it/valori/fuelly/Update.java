@@ -1,5 +1,6 @@
 package it.valori.fuelly;
 
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -111,7 +112,8 @@ final class Update {
     static JSONObject state(Context c) throws JSONException {
         SharedPreferences p = prefs(c);
         String now = installed(c).versionName, latest = p.getString("version", "");
-        JSONObject o = new JSONObject().put("installed", now).put("stage", stage).put("percent", percent).put("error", error).put("checked", p.getLong("checked", 0));
+        JSONObject o = new JSONObject().put("installed", now).put("stage", stage).put("percent", percent).put("error", error).put("checked", p.getLong("checked", 0))
+                .put("auto", p.getLong("auto", 0)).put("alerts", alerts(c));
         if (newer(latest, now)) o.put("version", latest).put("notes", p.getString("notes", "")).put("hidden", latest.equals(p.getString("hidden", "")));
         return o;
     }
@@ -157,6 +159,22 @@ final class Update {
         });
     }
 
+    /** Il controllo di ogni ora è partito: in Dettagli si vede quando. */
+    static void ran(Context c) {
+        prefs(c).edit().putLong("auto", System.currentTimeMillis()).apply();
+    }
+
+    /** Cosa può fermare o zittire l'avviso: "off", "restricted" (batteria: niente lavori ad app chiusa), "silent", "dnd"; "on" se niente. */
+    private static String alerts(Context c) {
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        NotificationChannel n = m.getNotificationChannel(CHANNEL); // null: non c'è ancora stato nessun avviso
+        if (!m.areNotificationsEnabled() || n != null && n.getImportance() == NotificationManager.IMPORTANCE_NONE) return "off";
+        if (c.getSystemService(ActivityManager.class).isBackgroundRestricted()) return "restricted";
+        if (n != null && (n.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || n.getSound() == null)) return "silent";
+        int filter = m.getCurrentInterruptionFilter();
+        return filter > NotificationManager.INTERRUPTION_FILTER_ALL ? "dnd" : "on";
+    }
+
     /** Dal controllo in secondo piano: una sola notifica per ogni versione nuova. */
     static void remind(Context c) {
         SharedPreferences p = prefs(c);
@@ -166,9 +184,9 @@ final class Update {
         boolean it = "it".equals(Lang.get(c));
         // Fino alla 1.8.4 il canale era silenzioso, e l'importanza di un canale che esiste già non si può alzare.
         m.deleteNotificationChannel(OLD_CHANNEL);
-        m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Aggiornamenti di Fuel for my Bmw" : "Fuel for my Bmw updates", NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Aggiornamenti di Fuel for my BMW" : "Fuel for my BMW updates", NotificationManager.IMPORTANCE_DEFAULT));
         m.notify(2, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_fuel).setAutoCancel(true)
-                .setContentTitle(it ? "Fuel for my Bmw " + v + " è disponibile" : "Fuel for my Bmw " + v + " is available")
+                .setContentTitle(it ? "Fuel for my BMW " + v + " è disponibile" : "Fuel for my BMW " + v + " is available")
                 .setContentText(it ? "Tocca per aggiornare" : "Tap to update")
                 .setContentIntent(PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
         p.edit().putString("told", v).apply();

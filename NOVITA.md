@@ -1,2 +1,1 @@
-- L'app ora si chiama Fuel for my Bmw. Dati, preferiti e collegamento con l'auto restano.
-- Cerca le nuove versioni circa ogni ora, anche da chiusa, e ti avvisa con una notifica che suona. Una sola volta per versione.
+- Abbaglio: la luce del faro lontano esce dal bordo dell'auto e non copre più la griglia.

@@ -86,5 +86,5 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "La versione $TAG è già pubblicata."
           else
-            gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Fuel for my Bmw ${TAG#v}" --notes-file NOVITA.md --latest
+            gh release create "$TAG" out/*.apk --target "$GITHUB_SHA" --title "Fuel for my BMW ${TAG#v}" --notes-file NOVITA.md --latest
           fi

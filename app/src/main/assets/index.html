@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title data-i18n="app_name">Fuel for my Bmw</title>
+<title data-i18n="app_name">Fuel for my BMW</title>
 <script>
 // Tema: data-theme e, per "dynamic", i valori delle STESSE variabili CSS (colori di Android 12+ passati da Java).
 (function(){
@@ -189,6 +189,11 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 .dlg label{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
 .dlg label .field.in{margin:6px 0 0;color:var(--text);font-size:16px}
 #carKeys{margin:4px 0 14px}#carKeys summary{padding:10px 0;color:var(--accent);font-weight:700;font-size:14px}
+#guide{margin:-6px 0 12px}#guide summary{padding:10px 0;color:var(--accent);font-weight:700;font-size:15px}
+#guide h4{margin:14px 0 6px;font-size:15px}
+#guide ol,#guide ul{margin:0;padding-left:22px;color:var(--label);font-size:14px;line-height:1.45}
+#guide li{margin-bottom:8px;overflow-wrap:break-word}
+#guide li b{color:var(--text)}
 /* Trascina per aggiornare, solo in Vicino */
 html.pulls{overscroll-behavior-y:none}
 #pull{position:fixed;left:50%;top:calc(var(--hx) - 62px);z-index:4;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.2);opacity:0;pointer-events:none}
@@ -200,8 +205,9 @@ html.pulls{overscroll-behavior-y:none}
 #t-vicino.back{transition:transform .3s cubic-bezier(.2,.8,.3,1)}
 /* Mappa: tutto lo schermo sotto la testata piccola */
 body.mapon{overflow:hidden}
+/* Sulla mappa niente sfocatura: andrebbe rifatta a ogni passo dello zoom. */
+.mapon nav{-webkit-backdrop-filter:none;backdrop-filter:none}
 #map{position:fixed;top:var(--hc);left:0;right:0;bottom:0;z-index:0;background:var(--track);font:inherit}
-#map.night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88)}
 #mapTop{position:fixed;top:calc(var(--hc) + 10px);left:14px;right:14px;z-index:2}
 #mapTop .fuelTag{margin:0;box-shadow:0 2px 12px rgba(0,0,0,.18)}
 #mapBtns{position:fixed;right:14px;bottom:128px;z-index:2;display:flex;flex-direction:column;gap:10px}
@@ -217,7 +223,7 @@ body.mapon{overflow:hidden}
 :root[data-theme=dark] .pill.top,:root[data-theme=amoled] .pill.top{color:#04140b}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .pill.top{color:#04140b}}
 .pill.fav{box-shadow:inset 0 0 0 2px var(--accent),0 1px 6px rgba(0,0,0,.35)}
-.mdot{border-radius:50%;background:var(--muted);border:2px solid var(--card)}
+.mdot{fill:var(--muted);stroke:var(--card)}
 .me{border-radius:50%;background:#0a6cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,108,255,.22),0 1px 4px rgba(0,0,0,.4)}
 .mcar{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--accent);color:var(--onacc);border:3px solid var(--card);box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--text)}
@@ -260,16 +266,18 @@ body.mapon{overflow:hidden}
 .scenes .on{color:var(--accent)}
 .scenes .on i{outline:2.5px solid var(--accent);outline-offset:2px}
 .scenes i b{position:absolute;top:0;right:0;bottom:0;left:0;background:center/cover;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
-.carMove{position:relative;max-width:300px;margin:0 auto}
+.carMove{position:relative;z-index:0;max-width:300px;margin:0 auto}
 .carMove .carImg{margin:0 auto 10px;max-width:none}
 /* Fari: posizione sulla foto di tre quarti che manda BMW */
-.lamp{position:absolute;left:71.4%;top:52%;width:0;height:0;opacity:0;pointer-events:none}
-.lamp.far{left:86.2%}
+/* Centro dei fari misurato sulla foto BMW (1125 x 675): 810, 364 quello vicino. Quello lontano è nascosto:
+   sta dietro la foto, alla stessa altezza, così la luce esce dal bordo dell'auto senza coprire la calandra. */
+.lamp{position:absolute;left:72%;top:54%;width:0;height:0;opacity:0;pointer-events:none}
+.lamp.far{left:88%;top:53.6%;z-index:-1}
 .lamp:before,.lamp:after{content:"";position:absolute;transform:translate(-50%,-50%)}
 .lamp:before{width:150px;height:110px;background:radial-gradient(closest-side,rgba(214,232,255,.85),rgba(170,205,255,.32) 45%,transparent)}
-.lamp:after{width:46px;height:18px;border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
-.lamp.far:before{width:80px;height:70px}
-.lamp.far:after{width:12px;height:14px}
+.lamp:after{width:42px;height:15px;transform:translate(-50%,-50%) rotate(8deg);border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
+.lamp.far:before{width:72px;height:62px}
+.lamp.far:after{width:13px;height:12px;transform:translate(-50%,-50%)}
 .wheel{position:absolute;width:240px;height:240px;will-change:transform}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
@@ -289,7 +297,7 @@ small+.fillAt{margin-top:14px}
 </style>
 </head>
 <body>
-<header id="hdr"><h1 id="title" data-i18n="app_name">Fuel for my Bmw</h1><div id="bar" data-i18n="app_name">Fuel for my Bmw</div></header>
+<header id="hdr"><h1 id="title" data-i18n="app_name">Fuel for my BMW</h1><div id="bar" data-i18n="app_name">Fuel for my BMW</div></header>
 <div id="pull" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300"/><path d="M19.500 3.500v4h-4"/></svg></div>
 <p id="note" role="status" hidden></p>
 
@@ -355,7 +363,7 @@ small+.fillAt{margin-top:14px}
     <div class="hh"><h2 data-i18n="fills">Rifornimenti</h2></div>
     <div class="card" id="jFills"></div>
     <button class="btn sec" id="jAdd" style="margin:0 0 14px" data-i18n="fill_add">Aggiungi un rifornimento</button>
-    <p class="sub" data-i18n="fills_text">Fuel for my Bmw registra un rifornimento quando i litri salgono. Litri, distributore e prezzo sono stimati finché non li correggi: tocca una voce per cambiarla o cancellarla.</p>
+    <p class="sub" data-i18n="fills_text">Fuel for my BMW registra un rifornimento quando i litri salgono. Litri, distributore e prezzo sono stimati finché non li correggi: tocca una voce per cambiarla o cancellarla.</p>
   </div>
   <div id="hPrices">
   <button class="fuelTag"></button>
@@ -386,10 +394,11 @@ small+.fillAt{margin-top:14px}
   </div>
   <h2 data-i18n="your_bmw">La tua BMW</h2>
   <div class="card pad">
+    <details id="guide"><summary data-i18n="guide">Come collegare l'auto, passo per passo</summary><div id="guideBody"></div></details>
     <div id="carNone">
-      <p data-i18n="car_text">Collega l'auto e Fuel for my Bmw ti dice quando conviene fare il pieno. Usa il servizio ufficiale BMW CarData, in sola lettura.</p>
+      <p data-i18n="car_text">Collega l'auto e Fuel for my BMW ti dice quando conviene fare il pieno. Usa il servizio ufficiale BMW CarData, in sola lettura.</p>
       <input class="field in" id="carId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID" aria-label="Client ID">
-      <p data-i18n="car_how">Il Client ID è nel portale My BMW, in BMW CarData. L'interruttore "Richiedi accesso all'API CarData" deve essere acceso.</p>
+      <p data-i18n="car_how">Il Client ID si crea su bmw.it, in BMW CarData, dove si chiama "ID client". La guida qui sopra spiega tutti i passaggi.</p>
       <button class="btn" id="carGo" data-i18n="car_connect">Collega l'auto</button>
     </div>
     <div id="carWait" hidden>
@@ -433,7 +442,7 @@ small+.fillAt{margin-top:14px}
       <div class="seg full" id="dueNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carAllow" hidden data-i18n="allow_notifications">Consenti le notifiche</button>
       <p data-i18n="advice_text">Il consiglio guarda litri, autonomia, km che fai al giorno e andamento dei prezzi negli ultimi 7 giorni. Non è una previsione. Controlla i litri di un pieno qui sotto.</p>
-      <details id="carKeys" hidden><summary data-i18n="car_keys">Dati che manda la tua auto</summary><div id="carKeyRows"></div><p data-i18n="car_keys_text">Quelli segnati con "no" non arrivano da questa auto o non sono ancora arrivati: Fuel for my Bmw nasconde ciò che manca.</p></details>
+      <details id="carKeys" hidden><summary data-i18n="car_keys">Dati che manda la tua auto</summary><div id="carKeyRows"></div><p data-i18n="car_keys_text">Quelli segnati con "no" non arrivano da questa auto o non sono ancora arrivati: Fuel for my BMW nasconde ciò che manca.</p></details>
       <button class="btn sec" id="carOff" data-i18n="car_disconnect">Scollega l'auto</button>
     </div>
     <p id="carErr" role="status" hidden></p>
@@ -479,16 +488,16 @@ small+.fillAt{margin-top:14px}
   </div>
   <h2 data-i18n="info">Informazioni</h2>
   <div class="card pad">
-    <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuel for my Bmw non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
+    <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuel for my BMW non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
     <p style="margin-top:8px" data-i18n="privacy_text">Nessuna pubblicità e nessun tracciamento: posizione, preferiti e storico restano sul telefono.</p>
     <button class="btn sec" id="source" data-i18n="open_source">Apri la fonte dei dati</button>
-    <p style="margin-top:8px" data-i18n="credits">Mappa: Leaflet (licenza BSD) e © OpenStreetMap contributors. Fuel for my Bmw non è un'app di BMW.</p>
+    <p style="margin-top:8px" data-i18n="credits">Mappa: Leaflet (licenza BSD) e © OpenStreetMap contributors. Fuel for my BMW non è un'app di BMW.</p>
     <p id="ver" style="margin-top:12px;text-align:center"></p>
   </div>
 </section>
 
 <nav>
-  <button class="on" data-tab="vicino" data-title="Fuel for my Bmw" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
+  <button class="on" data-tab="vicino" data-title="Fuel for my BMW" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
   <button data-tab="mappa" data-title="Mappa" data-i18n-data-title="map"><svg viewBox="0 0 24 24"><path d="M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z"/><path d="M9 4v13M15 7v13"/></svg><span data-i18n="map">Mappa</span></button>
   <button data-tab="cerca" data-title="Cerca" data-i18n-data-title="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span data-i18n="search">Cerca</span></button>
   <button data-tab="storico" data-title="Storico" data-i18n-data-title="history"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span data-i18n="history">Storico</span></button>
@@ -1056,7 +1065,19 @@ function drawPaint(c){
   if (own && el('paintOwn').dataset.k !== now){ var v = toHsl(now || '1c4fa0'); el('paintOwn').dataset.k = now; if (ownColor() !== now){ el('pHue').value = v[0]; el('pSat').value = v[1]; el('pLum').value = v[2]; } drawOwn(); }
 }
 function setPaint(x){ A.set('paint', x); arrive = true; drawDetails(); }
+// La guida: ogni testo è un elenco, una riga per voce; "Titolo | spiegazione" mette il titolo in grassetto.
+function drawGuide(){
+  if (el('guideBody').dataset.k === LOC) return;
+  el('guideBody').dataset.k = LOC;
+  el('guideBody').innerHTML = [['need', 'ul'], ['bmw', 'ol'], ['app', 'ol'], ['after', 'ul'], ['help', 'ul']].map(function(g){
+    return '<h4>' + t('guide_' + g[0]) + '</h4><' + g[1] + '>' + t('guide_' + g[0] + '_list').split('\n').map(function(x){
+      var p = x.split(' | ');
+      return '<li>' + (p[1] ? '<b>' + esc(p[0]) + '</b><br>' : '') + esc(p[1] || p[0]).replace('www.bmw.it', '<a href="https://www.bmw.it/">www.bmw.it</a>') + '</li>';
+    }).join('') + '</' + g[1] + '>';
+  }).join('');
+}
 function drawCarCard(){
+  drawGuide();
   drawNav();
   var c = parse(A.car()) || {};
   el('carNone').hidden = c.linked || !!c.code; el('carWait').hidden = !c.code; el('carOn').hidden = !c.linked || !!c.code;
@@ -1106,24 +1127,32 @@ el('carTest').onclick = function(){ A.carTest(); };
 el('carAllow').onclick = function(){ A.notificationSettings(); };
 
 // ---- Mappa (Leaflet, riquadri di OpenStreetMap)
-var map = null, marks = null, posKey = '', carMark = null, meMark = null;
+var map = null, marks = null, dots = null, marksLater = 0, onMap = {}, posKey = '', carMark = null, meMark = null;
 function night(){ return getComputedStyle(document.documentElement).colorScheme === 'dark'; }
+// Mappa scura: i riquadri arrivano già scuriti (Tiles.dark). Un filtro sulla mappa intera si rifarebbe a ogni fotogramma.
+var ground = null;
+function groundUrl(){ return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' + (night() ? '?scura' : ''); }
+function nightMap(){ if (ground && ground._url !== groundUrl()) ground.setUrl(groundUrl()); }
 function drawMap(){
   var c = parse(A.car()) || {}, car = c.linked && c.lat !== undefined ? [c.lat, c.lon] : null, me = S.lat !== undefined ? [S.lat, S.lon] : null;
   if (!map){
     map = L.map('map', {zoomControl: false, minZoom: 5, maxZoom: 19, maxBounds: [[34, 4], [49, 21]], attributionControl: false});
     L.control.attribution({prefix: false}).addTo(map);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+    ground = L.tileLayer(groundUrl(), {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
     marks = L.layerGroup().addTo(map);
     map.setView(me || car || [42.3, 12.6], me || car ? 13 : 6);
-    map.on('moveend', drawMarks);
+    // I puntini stanno tutti su un solo disegno: come elementi separati andrebbero spostati uno per uno a ogni passo dello zoom.
+    dots = L.svg({padding: .3}).addTo(map);
+    // Si ridisegna a gesto finito, non tra un pizzico e il successivo.
+    map.on('movestart zoomstart', function(){ clearTimeout(marksLater); });
+    map.on('moveend', function(){ clearTimeout(marksLater); marksLater = setTimeout(drawMarks, 90); });
   } else {
     map.invalidateSize();
     // Zona cambiata mentre la mappa non si vedeva: ci si sposta lì.
     if (me && posKey && posKey !== String(me) && !(meMark && map.distance(me, meMark.getLatLng()) < 300)) map.setView(me, 13);
   }
   posKey = String(me || '');
-  el('map').classList.toggle('night', night());
+  nightMap();
   if (meMark) meMark.remove();
   if (carMark && !carMark.isPopupOpen()){ carMark.remove(); carMark = null; }
   meMark = me ? L.marker(me, {icon: L.divIcon({className: 'me', iconSize: [20, 20]}), interactive: false, zIndexOffset: 900}).addTo(map) : null;
@@ -1134,20 +1163,26 @@ function drawMap(){
   el('mMe').onclick = function(){ if (S.place === 'town'){ map.setView(me, 13); return; } if (me) map.setView(me, 14); askGps(); };
   drawMarks();
 }
+// Le etichette non si sovrappongono: Leaflet ne ricalcolerebbe l'ordine a ogni passo dello zoom, per niente.
+var Pill = L.Marker.extend({_updateZIndex: function(){ if (this._icon && !this._icon.style.zIndex) this._icon.style.zIndex = 500; }});
 function drawMarks(){
   if (!map || tabNow() !== 'mappa') return;
-  marks.clearLayers();
   var b = map.getBounds(), list = S.ready ? parse(A.box(b.getSouth(), b.getWest(), b.getNorth(), b.getEast())) || [] : [];
   // Dal più economico: il prezzo si scrive dove c'è posto, gli altri diventano puntini (toccali o ingrandisci).
-  var used = [], cut = list.length ? list[Math.min(2, list.length - 1)].price : 0;
+  var next = {}, used = [], cut = list.length ? list[Math.min(2, list.length - 1)].price : 0;
   list.sort(function(x, y){ return isFav(y.id) - isFav(x.id) || x.price - y.price; });
   list.forEach(function(s){
     var p = map.latLngToContainerPoint([s.lat, s.lon]), f = isFav(s.id), w = f ? 66 : 52, h = 28;
     var free = !used.some(function(u){ return Math.abs(u.x - p.x) < (u.w + w) / 2 + 2 && Math.abs(u.y - p.y) < h + 2; });
     if (free) used.push({x: p.x, y: p.y, w: w});
-    L.marker([s.lat, s.lon], {alt: euro(s.price), icon: L.divIcon(free ? {className: 'pill' + (s.price <= cut ? ' top' : '') + (f ? ' fav' : ''), iconSize: [w, h], html: (f ? '★ ' : '') + euro(s.price)} : {className: 'mdot', iconSize: [14, 14]}), zIndexOffset: free ? 500 : 0})
-      .on('click', function(){ openStation(s.id); }).addTo(marks);
+    var look = free ? 'pill' + (s.price <= cut ? ' top' : '') + (f ? ' fav' : '') : 'mdot', key = [s.id, look, s.price].join('|');
+    // Chi c'è già e non cambia resta dov'è.
+    next[key] = onMap[key] || (free ? new Pill([s.lat, s.lon], {alt: euro(s.price), icon: L.divIcon({className: look, iconSize: [w, h], html: (f ? '★ ' : '') + euro(s.price)})})
+      : L.circleMarker([s.lat, s.lon], {renderer: dots, className: 'mdot', radius: 6, weight: 2, fillOpacity: 1})).on('click', function(){ openStation(s.id); });
   });
+  Object.keys(onMap).forEach(function(k){ if (!next[k]) marks.removeLayer(onMap[k]); });
+  Object.keys(next).forEach(function(k){ if (!onMap[k]) marks.addLayer(next[k]); });
+  onMap = next;
 }
 
 // ---- Medie
@@ -1245,6 +1280,7 @@ function drawUpdate(){
     el('updNotes').hidden = !u.version || !u.notes; el('updNotes').textContent = notes(u.notes);
     el('updBtn').textContent = updLabel(u); el('updBtn').disabled = !!u.stage;
     el('updBtn').onclick = function(){ el('updBtn').disabled = true; if (u.version) A.updateInstall(); else A.updateCheck(); };
+    if (u.alerts) el('updRows').innerHTML += '<div class="row"><span>' + t('update_auto') + '</span><b>' + (u.auto ? esc(ago(u.auto)) : t('update_auto_never')) + '</b></div><div class="row"><span>' + t('update_alerts') + '</span><b>' + t('update_alerts_' + u.alerts) + '</b></div>';
     el('updErr').hidden = !u.error; el('updErr').textContent = u.error ? t('update_err_' + u.error) : '';
     el('updPage').hidden = !u.error;
   }
@@ -1263,7 +1299,7 @@ function drawDetails(){
   el('refresh').disabled = !!S.busy;
   setTank();
   drawCarCard();
-  el('ver').textContent = '© 2026 gipasipoca-source · Fuel for my Bmw ' + (S.version || '');
+  el('ver').textContent = '© 2026 gipasipoca-source · Fuel for my BMW ' + (S.version || '');
   seg(el('langSeg'), A.getLangPref(), function(v){ A.setLang(v); });
   seg(el('themeSeg'), A.getTheme(), function(v){ A.setTheme(v); applyTheme(v); drawDetails(); });
   el('pinBox').hidden = !A.canPin(); setOpa();
@@ -1278,7 +1314,7 @@ function drawDetails(){
 el('pin').onclick = function(){ A.pinWidget(); };
 el('refresh').onclick = function(){ el('refresh').disabled = true; A.refresh(); };
 el('source').onclick = function(){ A.openSource(); };
-window.themeChanged = function(){ applyTheme(A.getTheme()); if (map) el('map').classList.toggle('night', night()); };
+window.themeChanged = function(){ applyTheme(A.getTheme()); nightMap(); };
 
 // ---- Scheda di un distributore
 var lastFocus = null;

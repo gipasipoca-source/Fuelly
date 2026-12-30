@@ -1,4 +1,4 @@
-name: Diagnosi 1.8.5
+name: Diagnosi mappa
 on:
   push:
     branches: [diagnosi-180]
@@ -22,9 +22,8 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
       - run: |
-          V() { sed -i "s/versionName .*/versionName '$1'/" app/build.gradle; ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk $2; git checkout -q app/build.gradle; }
-          V 1.8.0 new.apk
-          git checkout -q f843a1f3093189b700a985fb5034ce404621cb05; V 1.7.9 old.apk
+          ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk new.apk
+          git checkout -q 08304066a3391f19248495c95632ca9185e913a8 -- app; ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk old.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -40,23 +39,21 @@ jobs:
           sleep 8; set +e
           P=it.valori.fuelly
           shot() { adb exec-out screencap -p > s.png; convert s.png -resize 45% -quality 75 s.jpg; echo "== IMG $1"; base64 -w 4000 s.jpg | sed 's/^/B64 /'; echo "== FINE"; }
-          jobs() { adb shell dumpsys jobscheduler | grep -E "JOB #u?0?a?[0-9]*/[0-9]+.*$P" | sort -u | cut -c1-160; }
-          notes() { echo "== NOTIFICHE $1"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord.*$P|android.title=.*(Fuel|BMW)|mId='aggiornamenti" | sort -u | cut -c1-420; }
-          adb install old.apk; [ ${{ matrix.api }} -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-          adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; adb shell input keyevent HOME; sleep 2
-          echo "== LAVORI vecchia"; jobs
-          adb shell cmd jobscheduler run -f $P 2; sleep 25; notes vecchia
-          adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/update.xml; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 10; adb shell input keyevent HOME; sleep 2
-          adb shell am kill $P; adb shell run-as $P rm -f shared_prefs/update.xml
-          adb logcat -c; adb install -r new.apk; sleep 12
-          echo "== LAVORI dopo l'aggiornamento, app mai aperta"; jobs
-          adb shell dumpsys jobscheduler | grep -A25 "$P/.UpdateJob" | grep -E "JOB|PERIODIC|Service:" | head -20
-          notes "dopo l'aggiornamento"
-          adb shell run-as $P cat shared_prefs/update.xml
-          adb shell cmd jobscheduler run -f $P 5; sleep 12; notes "controllo 1"
-          adb shell run-as $P cat shared_prefs/update.xml | cut -c1-300
-          adb shell service call notification 1 > /dev/null; adb shell cmd statusbar expand-notifications; sleep 3; shot tendina-${{ matrix.api }}; adb shell cmd statusbar collapse
-          adb shell cmd jobscheduler run -f $P 5; sleep 8; notes "controllo 2"
-          adb logcat -d | grep -E "FATAL|AndroidRuntime.*(valori|Exception)" | cut -c1-300
-          adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 8; shot app-${{ matrix.api }}
+          adb shell cmd uimode night yes; adb emu geo fix 9.19 45.464
+          S=$(adb shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1); W=${S%x*}; H=${S#*x}
+          for v in old new; do
+            adb uninstall $P > /dev/null 2>&1; adb install $v.apk
+            for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$x 2>/dev/null; done
+            adb logcat -c; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 30; adb emu geo fix 9.19 45.464
+            [ $v = new ] && shot casa-${{ matrix.api }}
+            adb shell uiautomator dump /sdcard/u.xml > /dev/null; B=$(adb shell cat /sdcard/u.xml | grep -oE '(text|content-desc)="(Mappa|Map)"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '); echo "HOST mappa a $B di $S"
+            set -- $B; X=$(( (${1:-$((W*28/100))} + ${3:-$((W*32/100))}) / 2 )); Y=$(( (${2:-$((H*91/100))} + ${4:-$((H*92/100))}) / 2 ))
+            adb shell input tap $X $Y; sleep 12; shot mappa-$v-${{ matrix.api }}
+            adb shell dumpsys gfxinfo $P reset > /dev/null
+            for i in 1 2 3 4; do adb shell input swipe $((W*7/10)) $((H/2)) $((W*3/10)) $((H*4/10)) 700; adb shell input swipe $((W*3/10)) $((H*4/10)) $((W*7/10)) $((H/2)) 700; done
+            echo "HOST $v"; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames:|percentile" | sed 's/^/HOST /'
+            sleep 3; [ $v = new ] && shot dopo-${{ matrix.api }}
+            adb logcat -d | grep -E "FATAL|AndroidRuntime.*(valori|Exception)|chromium.*rror" | cut -c1-300
+          done
+          adb shell cmd uimode night no; sleep 6; shot chiara-${{ matrix.api }}
           exit 0
