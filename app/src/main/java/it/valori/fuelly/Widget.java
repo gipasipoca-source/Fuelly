@@ -109,7 +109,7 @@ public class Widget extends AppWidgetProvider {
     private static RemoteViews views(Context c, JSONObject data, Bitmap car, Bundle options) throws JSONException {
         // Dalla misura più piccola alla più grande, in dp.
         Map<SizeF, RemoteViews> all = new LinkedHashMap<>();
-        all.put(new SizeF(100, 40), fill(c, R.layout.widget_strip, data, null, 14, 12));
+        all.put(new SizeF(100, 40), fill(c, R.layout.widget_strip, data, null, 13, 12));
         all.put(new SizeF(180, 40), fill(c, R.layout.widget_strip, data, car, 15, 13));
         all.put(new SizeF(100, 105), fill(c, R.layout.widget_small, data, car, 14, 12));
         all.put(new SizeF(135, 125), fill(c, R.layout.widget_small, data, car, 17, 14.5f));
@@ -128,7 +128,9 @@ public class Widget extends AppWidgetProvider {
         v.setTextViewText(R.id.w_title, d.getString("title"));
         // Dove c'è poco posto "16/50 L · 221 km", così i caratteri possono essere più grandi.
         boolean narrow = layout == R.layout.widget_small || layout == R.layout.widget_strip;
-        v.setTextViewText(R.id.w_facts, narrow ? d.optString("short", d.getString("facts")) : d.getString("facts"));
+        String text = narrow ? d.optString("short", d.getString("facts")) : d.getString("facts");
+        if (layout == R.layout.widget_strip && car == null && d.has("short")) text = text.replaceFirst(" · .*", "");
+        v.setTextViewText(R.id.w_facts, text);
         v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, title);
         v.setTextViewTextSize(R.id.w_facts, TypedValue.COMPLEX_UNIT_SP, facts);
         v.setTextViewText(R.id.w_station, d.optString("station"));
@@ -152,6 +154,7 @@ public class Widget extends AppWidgetProvider {
             v.setInt(R.id.w_card, "setImageAlpha", alpha);
         }
         paint(c, v, R.id.w_track, "setColorFilter", day, night, TRACK);
+        v.setInt(R.id.w_track, "setImageAlpha", opacity <= 0 ? 90 : 56);
         paint(c, v, R.id.w_fill, "setColorFilter", day, night, gauge);
         paint(c, v, R.id.w_title, "setTextColor", day, night, TEXT);
         paint(c, v, R.id.w_facts, "setTextColor", day, night, MUTED);
@@ -174,10 +177,10 @@ public class Widget extends AppWidgetProvider {
     // ---- Colori: come il widget di Voltly, un velo bianco o nero; con il tema dinamico prende le tinte dello sfondo
 
     private static final int CARD = 0, TEXT = 1, MUTED = 2, LABEL = 3, TRACK = 4, OK = 5, LOW = 6;
-    private static final int[] LIGHT = {0xFFFFFFFF, 0xFF0B0B0D, 0xFF4E4E57, 0xFF33333A, 0x2E0B0B0D, 0xFF179A58, 0xFFD93F2B},
-            DARK = {0xFF000000, 0xFFFAFAFF, 0xFFC2C2CB, 0xFFD2D2D9, 0x38FFFFFF, 0xFF3DDC84, 0xFFFF6B57},
+    private static final int[] LIGHT = {0xFFFFFFFF, 0xFF0B0B0D, 0xFF4E4E57, 0xFF33333A, 0xFF0B0B0D, 0xFF179A58, 0xFFD93F2B},
+            DARK = {0xFF000000, 0xFFFAFAFF, 0xFFC2C2CB, 0xFFD2D2D9, 0xFFFFFFFF, 0xFF3DDC84, 0xFFFF6B57},
             // Senza sfondo i testi sono sempre bianchi, in ogni tema.
-            CLEAR = {0xFF000000, 0xFFFFFFFF, 0xD9FFFFFF, 0xD9FFFFFF, 0x4DFFFFFF, 0xFF3DDC84, 0xFFFF6B57};
+            CLEAR = {0xFF000000, 0xFFFFFFFF, 0xD9FFFFFF, 0xD9FFFFFF, 0xFFFFFFFF, 0xFF3DDC84, 0xFFFF6B57};
 
     /** Colori da usare quando Android è chiaro (night falso) o scuro: con un tema fisso sono gli stessi. */
     private static int[] colors(Context c, boolean night, int opacity) {
