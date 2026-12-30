@@ -1,4 +1,4 @@
-name: Diagnosi categorie
+name: Diagnosi colori
 on:
   push:
     branches: [diagnosi-180]
@@ -23,7 +23,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: |
           ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk new.apk
-          git rm -q --cached app/src/main/java/it/valori/fuelly/Channels.java; rm app/src/main/java/it/valori/fuelly/Channels.java; git checkout -q 84c43952053167fda46dc6fd585fe57bc3f844a2 -- app; ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk old.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -39,14 +38,7 @@ jobs:
           sleep 8; set +e
           P=it.valori.fuelly
           shot() { adb exec-out screencap -p > s.png; convert s.png -resize 45% -quality 75 s.jpg; echo "== IMG $1"; base64 -w 4000 s.jpg | sed 's/^/B64 /'; echo "== FINE"; }
-          ch() { echo "HOST == $1"; adb shell dumpsys notification | sed -n "/AppSettings: $P /,/AppSettings: /p" | grep -oE "NotificationChannel\{mId='[^']*', mName=[^,]*,.*mImportance=[0-9]|mDeleted=[a-z]*" | sed -E "s/mDescription.*mImp/mImp/; s/^/HOST /"; }
-          grant() { [ ${{ matrix.api }} -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS; }
-          open() { adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; adb shell input keyevent HOME; sleep 2; }
-          adb logcat -c
-          adb install old.apk; grant; open; ch "1.8.10 aperta"
-          adb install -r new.apk; sleep 10; ch "aggiornata, mai aperta"
-          open; ch "aggiornata, aperta"
-          adb uninstall $P; adb install new.apk; grant; open; ch "installata da zero"
-          adb shell am start -a android.settings.APP_NOTIFICATION_SETTINGS --es android.provider.extra.APP_PACKAGE $P > /dev/null; sleep 5; adb shell input swipe 160 500 160 150 300; sleep 2; shot voci-${{ matrix.api }}
-          adb logcat -d | grep -E "FATAL|AndroidRuntime.*(valori|Exception)" | cut -c1-300
+          adb shell wm size 1080x2200; adb shell wm density 420; adb logcat -c; adb install new.apk
+          for m in no yes; do adb shell cmd uimode night $m; sleep 2; adb shell am force-stop $P; adb shell am start -W -n $P/.HostActivity > /dev/null; sleep 7; shot livelli-$m-${{ matrix.api }}; done
+          adb logcat -d | grep -E "HOST|FATAL|AndroidRuntime.*(valori|Exception)" | grep -v HID | cut -c1-300
           exit 0

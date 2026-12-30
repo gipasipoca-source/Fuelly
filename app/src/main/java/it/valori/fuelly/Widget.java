@@ -101,7 +101,7 @@ public class Widget extends AppWidgetProvider {
             double litres = car.getDouble("litres"), full = litres + a.getDouble("fill");
             String range = car.has("range") ? String.format(l, " · %.0f km", car.getDouble("range")) : "";
             o.put("title", a.getString("phrase")).put("facts", String.format(l, it ? "%.0f / %.0f litri" : "%.0f / %.0f litres", litres, full) + range)
-                    .put("short", String.format(l, "%.0f/%.0f L", litres, full) + range).put("part", a.getDouble("part")).put("station", station).put("price", price);
+                    .put("short", String.format(l, "%.0f/%.0f L", litres, full) + range).put("part", a.getDouble("part")).put("level", a.getString("level")).put("station", station).put("price", price);
         } else if (best != null) {
             o.put("title", price).put("facts", station).put("station", best.optString("address")).put("price", "");
         } else {
@@ -190,7 +190,8 @@ public class Widget extends AppWidgetProvider {
         v.setInt(R.id.w_fill, "setImageLevel", (int) Math.max(300, Math.min(10000, part * 10000)));
         int opacity = opacity(c);
         int[] day = colors(c, false, opacity), night = colors(c, true, opacity);
-        int gauge = part <= 0.2 ? LOW : OK;
+        String level = d.optString("level");
+        int gauge = "low".equals(level) ? LOW : "mid".equals(level) ? MID : OK;
         // Come in Voltly: opacità 0–100 → alfa 1–254 (One UI sfoca lo sfondo solo in questo intervallo); a 0% lo sfondo sparisce del tutto.
         int alpha = opacity <= 0 ? 0 : 1 + Math.round(opacity * 253 / 100f);
         if (Build.VERSION.SDK_INT >= 31) {
@@ -224,11 +225,11 @@ public class Widget extends AppWidgetProvider {
     // ---- Colori: come il widget di Voltly, un velo bianco o nero in ogni tema: con altre tinte, alla stessa opacità, stonerebbe
     // accanto agli altri widget. Con il tema dinamico cambiano solo i testi
 
-    private static final int CARD = 0, TEXT = 1, MUTED = 2, LABEL = 3, TRACK = 4, OK = 5, LOW = 6;
-    private static final int[] LIGHT = {0xFFFFFFFF, 0xFF0B0B0D, 0xFF4E4E57, 0xFF33333A, 0xFF0B0B0D, 0xFF179A58, 0xFFD93F2B},
-            DARK = {0xFF000000, 0xFFFAFAFF, 0xFFC2C2CB, 0xFFD2D2D9, 0xFFFFFFFF, 0xFF3DDC84, 0xFFFF6B57},
+    private static final int CARD = 0, TEXT = 1, MUTED = 2, LABEL = 3, TRACK = 4, OK = 5, LOW = 6, MID = 7;
+    private static final int[] LIGHT = {0xFFFFFFFF, 0xFF0B0B0D, 0xFF4E4E57, 0xFF33333A, 0xFF0B0B0D, 0xFF179A58, 0xFFD93F2B, 0xFFEC8A00},
+            DARK = {0xFF000000, 0xFFFAFAFF, 0xFFC2C2CB, 0xFFD2D2D9, 0xFFFFFFFF, 0xFF3DDC84, 0xFFFF6B57, 0xFFFFA733},
             // Senza sfondo i testi sono sempre bianchi, in ogni tema.
-            CLEAR = {0xFF000000, 0xFFFFFFFF, 0xD9FFFFFF, 0xD9FFFFFF, 0xFFFFFFFF, 0xFF3DDC84, 0xFFFF6B57};
+            CLEAR = {0xFF000000, 0xFFFFFFFF, 0xD9FFFFFF, 0xD9FFFFFF, 0xFFFFFFFF, 0xFF3DDC84, 0xFFFF6B57, 0xFFFFA733};
 
     /** Colori da usare quando Android è chiaro (night falso) o scuro: con un tema fisso sono gli stessi. */
     private static int[] colors(Context c, boolean night, int opacity) {
