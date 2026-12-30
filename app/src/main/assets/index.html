@@ -265,18 +265,18 @@ body.mapon{overflow:hidden}
 .scenes .on{color:var(--accent)}
 .scenes .on i{outline:2.5px solid var(--accent);outline-offset:2px}
 .scenes i b{position:absolute;top:0;right:0;bottom:0;left:0;background:center/cover;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
-.carMove{position:relative;max-width:300px;margin:0 auto}
+.carMove{position:relative;z-index:0;max-width:300px;margin:0 auto}
 .carMove .carImg{margin:0 auto 10px;max-width:none}
 /* Fari: posizione sulla foto di tre quarti che manda BMW */
 /* Centro dei fari misurato sulla foto BMW (1125 x 675): 810, 364 quello vicino. Quello lontano è nascosto:
-   si mette sul bordo della calandra, alla stessa altezza. */
+   sta dietro la foto, alla stessa altezza, così la luce esce dal bordo dell'auto senza coprire la calandra. */
 .lamp{position:absolute;left:72%;top:54%;width:0;height:0;opacity:0;pointer-events:none}
-.lamp.far{left:87.8%;top:54.4%}
+.lamp.far{left:88%;top:53.6%;z-index:-1}
 .lamp:before,.lamp:after{content:"";position:absolute;transform:translate(-50%,-50%)}
 .lamp:before{width:150px;height:110px;background:radial-gradient(closest-side,rgba(214,232,255,.85),rgba(170,205,255,.32) 45%,transparent)}
 .lamp:after{width:42px;height:15px;transform:translate(-50%,-50%) rotate(8deg);border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
-.lamp.far:before{width:80px;height:70px}
-.lamp.far:after{width:9px;height:14px;transform:translate(-50%,-50%)}
+.lamp.far:before{width:72px;height:62px}
+.lamp.far:after{width:13px;height:12px;transform:translate(-50%,-50%)}
 .wheel{position:absolute;width:240px;height:240px;will-change:transform}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}

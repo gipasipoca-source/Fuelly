@@ -1,2 +1,1 @@
-- In Dettagli, in La tua BMW, c'è una guida passo per passo per collegare l'auto, con le soluzioni ai problemi più comuni.
-- Abbaglio: il faro lontano è un po' più in alto, alla stessa altezza di quello vicino.
+- Abbaglio: la luce del faro lontano esce dal bordo dell'auto e non copre più la griglia.

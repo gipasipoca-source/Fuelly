@@ -13,8 +13,8 @@ android {
         applicationId 'it.valori.fuelly'
         minSdk 29
         targetSdk 36
-        versionCode 22
-        versionName '1.8.8'
+        versionCode 23
+        versionName '1.8.9'
     }
 
     signingConfigs {
