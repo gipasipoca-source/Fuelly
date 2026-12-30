@@ -9,6 +9,8 @@ I riquadri della mappa sono di © [OpenStreetMap contributors](https://www.opens
 ## Meteo
 Dati meteo di [Open-Meteo.com](https://open-meteo.com/), licenza [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fuelly li riduce a sei condizioni per lo sfondo. L'uso gratuito è solo non commerciale: con pubblicità o abbonamenti serve un piano a pagamento.
 
+Le osservazioni delle stazioni aeroportuali (METAR) vengono da [aviationweather.gov](https://aviationweather.gov/), servizio del National Weather Service degli Stati Uniti, che non ha rapporti con Fuelly.
+
 ## Prezzi dei carburanti
 Ministero delle Imprese e del Made in Italy, [prezzi praticati e anagrafica degli impianti](https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti), licenza [IODL 2.0](https://www.dati.gov.it/iodl/2.0/). Fuelly calcola medie, distanze e classifiche a partire da questi dati e non è un'app del Ministero.
 

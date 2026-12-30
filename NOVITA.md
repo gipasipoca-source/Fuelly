@@ -1,1 +1,2 @@
-- Sfondo Automatico: pioggia, temporali e neve appaiono solo se risulta acqua che cade, non più quando il servizio meteo li segna con 0 millimetri. Il meteo si aggiorna ogni 20 minuti mentre usi l'app e dopo un'ora non vale più.
+- Sfondo Automatico: prima di far piovere, Fuelly controlla cosa osserva la stazione meteo aeroportuale più vicina.
+- In Dettagli, sotto gli sfondi, vedi il meteo ricevuto: condizione, millimetri, ora e stazione.

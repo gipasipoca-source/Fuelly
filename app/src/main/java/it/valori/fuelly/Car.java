@@ -502,6 +502,7 @@ final class Car {
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
                 .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("weather", Weather.now(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
+        if (Weather.info(c) != null) o.put("weatherInfo", Weather.info(c));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified() + "-" + new Settings(c).paint()).put("paint", new Settings(c).paint()).put("paintable", prefs(c).getBoolean("paintable", true));
         o.put("openNotify", new Settings(c).openNotify());

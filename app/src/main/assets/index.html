@@ -420,7 +420,8 @@ small+.fillAt{margin-top:14px}
         <div class="lbl"><span data-i18n="scene">Sfondo dietro l'auto</span></div>
         <div class="scenes" id="scenes" role="group" aria-label="Sfondo dietro l'auto" data-i18n-aria-label="scene"></div>
         <p style="margin-bottom:14px" data-i18n="scene_text">Automatico segue il sole: montagna di giorno, tramonto all'alba e al tramonto, città di notte.</p>
-        <p style="margin:-8px 0 14px"><a href="https://open-meteo.com/" data-i18n="weather_by">Dati meteo di Open-Meteo.com</a></p>
+        <p id="weatherInfo" style="margin:-6px 0 14px;color:var(--label)" hidden></p>
+        <p style="margin:-8px 0 14px"><a href="https://open-meteo.com/" data-i18n="weather_by">Dati meteo di Open-Meteo.com</a> · <a href="https://aviationweather.gov/" data-i18n="stations_by">Osservazioni: aviationweather.gov</a></p>
       </div>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
@@ -1059,6 +1060,10 @@ function drawCarCard(){
   seg(el('openNotify'), c.openNotify === false ? 0 : 1, function(v){ A.set('openNotify', v); drawDetails(); });
   el('openNote').textContent = t(c.openSeen === 0 ? 'open_never' : 'open_text');
   el('sceneBox').hidden = !c.image;
+  var w = c.scene === 'auto' && c.weatherInfo, clock = function(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour: '2-digit', minute: '2-digit'}); };
+  el('weatherInfo').hidden = c.scene !== 'auto';
+  el('weatherInfo').textContent = !w ? t('weather_none') : t('weather_now', t('weather_' + w.kind), clock(w.at)) + ' ' + t('weather_model', num(w.mm, 1), w.code) + ' ' +
+    (w.station === 'ok' ? t(w.wet ? 'weather_wet' : 'weather_dry', w.name, num(w.km, 0), clock(w.seen)) : t('weather_station_' + w.station));
   if (el('scenes').dataset.k !== '' + c.image){ el('scenes').dataset.k = c.image; el('scenes').innerHTML = ''; }
   if (c.image && !el('scenes').firstChild) el('scenes').innerHTML = SCENES.names.map(function(n){ return '<button data-v="' + n + '"><i>' + carImg(c, '') + '</i>' + t('scene_' + n) + '</button>'; }).join('');
   [].forEach.call(el('scenes').children, function(b){

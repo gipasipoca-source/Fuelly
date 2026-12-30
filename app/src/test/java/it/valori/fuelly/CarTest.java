@@ -315,6 +315,30 @@ public class CarTest {
         for (String[] c : cases) assertEquals(c[0] + " " + c[1], c[3], Weather.kind(new JSONObject("{\"interval\":900,\"weather_code\":" + c[0] + ",\"precipitation\":" + c[1] + ",\"visibility\":" + c[2] + "}")));
     }
 
+    private static JSONObject station(String wx, double lat, long at, String raw) throws Exception {
+        return new JSONObject().put("name", "Parma Arpt, 45, IT").put("lat", lat).put("lon", 10.3).put("obsTime", at / 1000).put("wxString", wx == null ? JSONObject.NULL : wx).put("rawOb", raw);
+    }
+
+    @Test
+    public void stationConfirmsRain() throws Exception {
+        String[][] wx = {{"-RA BR", "rain"}, {"TSRA", "storm"}, {"SHSN", "snow"}, {"+RASN", "snow"}, {"VCSH", ""}, {"VCTSRA", ""}, {"FG", ""}, {"BR", ""}, {"TS", ""}, {"", ""}, {"FZDZ", "rain"}};
+        for (String[] x : wx) assertEquals(x[0], x[1], Weather.falling(x[0]));
+        JSONObject rain = new JSONObject("{\"interval\":900,\"weather_code\":61,\"precipitation\":0.2,\"visibility\":9000}"), clear = new JSONObject("{\"interval\":900,\"weather_code\":0,\"precipitation\":0}");
+        JSONObject dry = Weather.nearest(new JSONArray().put(station(null, 44.8, NOW, "LIMP 301320Z 00000KT 9999 OVC020")), 44.7, 10.6, NOW);
+        assertEquals("Parma Arpt", dry.getString("name"));
+        assertEquals("la stazione dice asciutto", "cloudy", Weather.decide(rain, dry));
+        JSONObject wet = Weather.nearest(new JSONArray().put(station("-RA", 44.8, NOW, "LIMP")), 44.7, 10.6, NOW);
+        assertEquals("rain", Weather.decide(rain, wet));
+        assertEquals("a 26 km non basta la stazione", "clear", Weather.decide(clear, wet));
+        assertEquals("vicinissima basta", "rain", Weather.decide(clear, wet.put("km", 5)));
+        assertEquals("senza stazione vale la stima", "rain", Weather.decide(rain, null));
+        assertNull("vecchia", Weather.nearest(new JSONArray().put(station(null, 44.8, NOW - 2 * 3600_000L, "")), 44.7, 10.6, NOW));
+        assertNull("lontana", Weather.nearest(new JSONArray().put(station(null, 46, NOW, "")), 44.7, 10.6, NOW));
+        assertNull("sensore assente", Weather.nearest(new JSONArray().put(station(null, 44.8, NOW, "LIMP 301320Z AUTO 00000KT 9999 // OVC020")), 44.7, 10.6, NOW));
+        JSONObject near = Weather.nearest(new JSONArray().put(station("RA", 45, NOW, "")).put(station(null, 44.8, NOW, "")), 44.7, 10.6, NOW);
+        assertEquals("decide la più vicina", "", near.getString("kind"));
+    }
+
     @Test
     public void averagesKm() throws Exception {
         assertTrue(Double.isNaN(CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-03\",200]]}"))));
