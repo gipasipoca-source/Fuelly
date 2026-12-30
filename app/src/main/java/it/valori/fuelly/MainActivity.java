@@ -118,6 +118,7 @@ public class MainActivity extends Activity {
         Car.listen(this::changed);
         Update.listen(this::changed);
         Car.resume(this);
+        Channels.create(this);
         UpdateJob.schedule(this);
     }
 
@@ -655,7 +656,9 @@ public class MainActivity extends Activity {
         /** Cambia lingua e ricarica la pagina, riaprendo Dettagli. */
         @JavascriptInterface
         public void setLang(String lang) {
-            if (Lang.set(MainActivity.this, lang)) main.post(() -> web.loadUrl(PAGE + "?v=" + System.nanoTime() + "#dettagli"));
+            if (!Lang.set(MainActivity.this, lang)) return;
+            Channels.create(MainActivity.this);
+            main.post(() -> web.loadUrl(PAGE + "?v=" + System.nanoTime() + "#dettagli"));
         }
 
         @JavascriptInterface

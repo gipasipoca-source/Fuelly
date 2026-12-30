@@ -1,7 +1,6 @@
 package it.valori.fuelly;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
@@ -25,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 
 /** L'auto collegata: salva lo stato di CarData sul telefono (mai altrove), lo aggiorna e avvisa quando conviene fare il pieno. */
 final class Car {
-    private static final String CHANNEL = "pieno";
     /** Aprendo l'app o trascinando la pagina si rilegge l'auto al massimo ogni mezz'ora: BMW concede 50 richieste al giorno e ogni lettura ne usa una. */
     static final long STALE = 30 * 60_000L;
     private static final int FROM_APP = 30;
@@ -282,7 +280,7 @@ final class Car {
                 else if (s.has("days")) text.append(String.format(l, it ? "tra %d giorni" : "in %d days", s.getLong("days")));
                 else text.append(it ? "in scadenza" : "due soon");
             }
-            if (text.length() > 0) show(c, 3, "scadenze", it ? "Scadenze dell'auto" : "Car reminders", it ? "Scadenze della tua BMW" : "Your BMW: coming up", text.toString());
+            if (text.length() > 0) show(c, 3, Channels.DUE, it ? "Scadenze della tua BMW" : "Your BMW: coming up", text.toString());
             // Fatto il tagliando la voce sparisce da qui, e la prossima volta si avvisa di nuovo.
             p.edit().putStringSet("told", now).apply();
         } catch (JSONException e) {
@@ -386,7 +384,7 @@ final class Car {
             }
             if (fresh) {
                 String at = java.time.Instant.ofEpochMilli(heard).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(it ? "d MMM, HH:mm" : "MMM d, HH:mm", it ? Locale.ITALY : Locale.US));
-                show(c, 4, "aperto", it ? "Auto lasciata aperta" : "Car left open", it ? "Hai lasciato aperto qualcosa?" : "Did you leave something open?",
+                show(c, 4, Channels.OPEN, it ? "Hai lasciato aperto qualcosa?" : "Did you leave something open?",
                         Character.toUpperCase(t.charAt(0)) + t.substring(1) + (it ? ". Ultimo dato dell'auto: " : ". Last data from the car: ") + at + ".");
             }
             p.edit().putStringSet("openTold", now).apply();
@@ -626,12 +624,12 @@ final class Car {
 
     /** Notifica di Android, visibile anche con l'app chiusa. */
     private static void show(Context c, String title, String text) {
-        show(c, 1, CHANNEL, "it".equals(Lang.get(c)) ? "Quando fare il pieno" : "When to fill up", title, text);
+        show(c, 1, Channels.FUEL, title, text);
     }
 
-    private static void show(Context c, int id, String channel, String name, String title, String text) {
+    private static void show(Context c, int id, String channel, String title, String text) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
-        m.createNotificationChannel(new NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT));
+        Channels.create(c);
         m.notify(id, new Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat_fuel).setContentTitle(title).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());

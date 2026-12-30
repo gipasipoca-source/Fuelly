@@ -202,6 +202,9 @@ public class CarTest {
         JSONArray none = new JSONArray(), up = prices(8, 1.80, 1.84), down = prices(8, 1.84, 1.80), flat = prices(20, 1.80, 1.80);
         assertEquals("poca strada: subito, anche se i prezzi scendono", "now/low", advise(8, 60, nan, down));
         assertEquals("now/low", advise(5, nan, nan, none));
+        assertEquals("100 km compresi", "now/low", advise(14, 100, nan, up));
+        assertEquals("good/rising", advise(14, 101, nan, up));
+        assertEquals("se c'è l'autonomia i litri non contano", "soon/low", advise(5, 120, nan, down));
         assertEquals("full/full", advise(45, 600, nan, up));
         assertEquals("soon/days", advise(16, 221, 80, down));
         assertEquals("wait/nohistory", advise(16, 221, nan, none));
@@ -210,6 +213,13 @@ public class CarTest {
         assertEquals("good/cheap", advise(16, 221, nan, flat));
         assertEquals("wait/steady", advise(35, 450, nan, flat));
         assertEquals("storico troppo corto", "wait/nohistory", advise(16, 221, nan, prices(4, 1.7, 1.9)));
+    }
+
+    @Test
+    public void coloursTheGauge() throws Exception {
+        double[][] in = {{10, 200}, {10.5, 200}, {15, 250}, {15.5, 250}, {40, 600}, {14, 100}, {20, 90}, {14, Double.NaN}};
+        String[] level = {"low", "mid", "mid", "ok", "ok", "low", "low", "mid"};
+        for (int i = 0; i < in.length; i++) assertEquals(in[i][0] + " litri", level[i], Advice.of(in[i][0], in[i][1], 50, Double.NaN, new JSONArray()).getString("level"));
     }
 
     @Test

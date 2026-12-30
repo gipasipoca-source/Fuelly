@@ -1,2 +1,3 @@
-- Mappa più fluida quando fai zoom e quando la sposti, soprattutto con tanti distributori e con il tema scuro.
-- La mappa segue subito il passaggio del telefono da chiaro a scuro.
+- «Fai il pieno adesso» arriva con 100 km di autonomia o meno.
+- La barra del serbatoio diventa arancione tra 10 e 15 litri, nell'app e nel widget. Resta rossa a 10 litri o meno, e sempre quando è ora di fare il pieno.
+- Tra le categorie di notifiche di Android ora ci sono da subito tutte le voci, anche gli aggiornamenti dell'app.
