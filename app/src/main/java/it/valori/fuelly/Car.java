@@ -295,8 +295,20 @@ final class Car {
     }
 
     /** La foto da mostrare: quella di BMW senza targa e, se scelto, con un altro colore. Si prepara una volta e resta solo sul telefono. */
-    static synchronized File shown(Context c) {
-        String paint = new Settings(c).paint();
+    static File shown(Context c) {
+        return shown(c, new Settings(c).paint());
+    }
+
+    /** La foto nel colore chiesto dalla pagina, che può non essere più quello scelto se si tocca in fretta: ogni indirizzo dà sempre lo stesso colore. */
+    static synchronized byte[] picture(Context c, String paint) {
+        try {
+            return Files.readAllBytes(shown(c, paint.matches("[0-9a-f]{6}") ? paint : "").toPath());
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static synchronized File shown(Context c, String paint) {
         File f = image(c), out = new File(c.getFilesDir(), "auto-2-" + paint + ".png");
         if (!f.exists() || out.lastModified() == f.lastModified()) return out.exists() ? out : f;
         Bitmap b = BitmapFactory.decodeFile(f.getPath());
@@ -502,6 +514,7 @@ final class Car {
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
                 .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("weather", Weather.now(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
+        if (Weather.info(c) != null) o.put("weatherInfo", Weather.info(c));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified() + "-" + new Settings(c).paint()).put("paint", new Settings(c).paint()).put("paintable", prefs(c).getBoolean("paintable", true));
         o.put("openNotify", new Settings(c).openNotify());
@@ -627,6 +640,6 @@ final class Car {
     /** Notifica di prova, chiesta da Dettagli. */
     static void test(Context c) {
         boolean it = "it".equals(Lang.get(c));
-        show(c, it ? "Le notifiche funzionano" : "Notifications work", it ? "Quando sarà ora di fare il pieno, Fuelly ti avviserà così." : "Fuelly will alert you like this when it's time to fill up.");
+        show(c, it ? "Le notifiche funzionano" : "Notifications work", it ? "Quando sarà ora di fare il pieno, Fuel for my Bmw ti avviserà così." : "Fuel for my Bmw will alert you like this when it's time to fill up.");
     }
 }

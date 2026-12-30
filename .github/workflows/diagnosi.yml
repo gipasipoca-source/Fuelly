@@ -1,4 +1,4 @@
-name: Diagnosi 1.8.0
+name: Diagnosi 1.8.5
 on:
   push:
     branches: [diagnosi-180]
@@ -14,13 +14,17 @@ jobs:
         api: [30, 35]
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
       - run: |
-          ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk old.apk
+          V() { sed -i "s/versionName .*/versionName '$1'/" app/build.gradle; ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk $2; git checkout -q app/build.gradle; }
+          V 1.8.0 new.apk
+          git checkout -q f843a1f3093189b700a985fb5034ce404621cb05; V 1.7.9 old.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -35,20 +39,24 @@ jobs:
           timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           sleep 8; set +e
           P=it.valori.fuelly
-          adb shell wm size 1080x2200; adb shell wm density 420
-          adb install old.apk
           shot() { adb exec-out screencap -p > s.png; convert s.png -resize 45% -quality 75 s.jpg; echo "== IMG $1"; base64 -w 4000 s.jpg | sed 's/^/B64 /'; echo "== FINE"; }
-          adb shell am start -W -n $P/.MainActivity; sleep 6; adb shell am force-stop $P
-          NOW=$(date +%s)000
-          X="<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>"
-          echo "$X<string name=\"state\">{&quot;refresh&quot;:&quot;finto&quot;,&quot;litres&quot;:16,&quot;range&quot;:221,&quot;read&quot;:$NOW,&quot;heard&quot;:&quot;2026-12-30T07:10:00Z&quot;,&quot;openSeen&quot;:[&quot;trunk&quot;],&quot;open&quot;:[{&quot;k&quot;:&quot;trunk&quot;},{&quot;k&quot;:&quot;window_fl&quot;,&quot;half&quot;:true}]}</string></map>" > car.xml
-          echo "$X<string name=\"lang\">it</string><string name=\"scene\">sunset</string></map>" > settings.xml
-          for f in car settings; do adb push $f.xml /data/local/tmp/$f.xml; done; adb push diag-auto.png /data/local/tmp/auto.png; adb shell chmod 644 /data/local/tmp/*.xml /data/local/tmp/auto.png
-          adb shell run-as $P mkdir -p shared_prefs files
-          for f in car settings; do adb shell run-as $P cp /data/local/tmp/$f.xml shared_prefs/; done; adb shell run-as $P cp /data/local/tmp/auto.png files/
-          [ ${{ matrix.api }} -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-          adb logcat -c; adb shell am start -W -n $P/.HostActivity > /dev/null; sleep 9
-          for N in com.google.android.apps.maps com.tolta.app; do adb shell am force-stop $P; adb shell am start -W -n $P/.HostActivity --es nav $N > /dev/null; sleep 6; echo "HOST davanti $N: $(adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' )"; adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME > /dev/null; done
-          adb logcat -d | grep -E "HOST|FATAL|AndroidRuntime|START u0.*(geo|navigation|CHOOSER)" | grep -v HID | cut -c1-600
-          adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 14; shot app-${{ matrix.api }}
+          jobs() { adb shell dumpsys jobscheduler | grep -E "JOB #u?0?a?[0-9]*/[0-9]+.*$P" | sort -u | cut -c1-160; }
+          notes() { echo "== NOTIFICHE $1"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord.*$P|android.title=.*(Fuel|BMW)|mId='aggiornamenti" | sort -u | cut -c1-420; }
+          adb install old.apk; [ ${{ matrix.api }} -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+          adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; adb shell input keyevent HOME; sleep 2
+          echo "== LAVORI vecchia"; jobs
+          adb shell cmd jobscheduler run -f $P 2; sleep 25; notes vecchia
+          adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/update.xml; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 10; adb shell input keyevent HOME; sleep 2
+          adb shell am kill $P; adb shell run-as $P rm -f shared_prefs/update.xml
+          adb logcat -c; adb install -r new.apk; sleep 12
+          echo "== LAVORI dopo l'aggiornamento, app mai aperta"; jobs
+          adb shell dumpsys jobscheduler | grep -A25 "$P/.UpdateJob" | grep -E "JOB|PERIODIC|Service:" | head -20
+          notes "dopo l'aggiornamento"
+          adb shell run-as $P cat shared_prefs/update.xml
+          adb shell cmd jobscheduler run -f $P 5; sleep 12; notes "controllo 1"
+          adb shell run-as $P cat shared_prefs/update.xml | cut -c1-300
+          adb shell service call notification 1 > /dev/null; adb shell cmd statusbar expand-notifications; sleep 3; shot tendina-${{ matrix.api }}; adb shell cmd statusbar collapse
+          adb shell cmd jobscheduler run -f $P 5; sleep 8; notes "controllo 2"
+          adb logcat -d | grep -E "FATAL|AndroidRuntime.*(valori|Exception)" | cut -c1-300
+          adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 8; shot app-${{ matrix.api }}
           exit 0

@@ -1,2 +1,2 @@
-- Lo sfondo Automatico mostra il tempo che fa davvero dove si trova l'auto: nuvole, pioggia, temporali, neve e nebbia, di giorno, al tramonto e di notte.
-- Navigatore a scelta in Dettagli: Google Maps, Waze o un'altra app che hai sul telefono, oppure "Chiedi ogni volta".
+- L'app ora si chiama Fuel for my Bmw. Dati, preferiti e collegamento con l'auto restano.
+- Cerca le nuove versioni circa ogni ora, anche da chiusa, e ti avvisa con una notifica che suona. Una sola volta per versione.

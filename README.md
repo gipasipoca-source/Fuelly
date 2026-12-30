@@ -1,4 +1,4 @@
-# Fuelly
+# Fuel for my Bmw
 App Android con i prezzi dei carburanti in Italia e l'interfaccia di [Voltly](https://github.com/gipasipoca-source/Voltly).
 
 - Il distributore più economico vicino a te o attorno a un comune, con media della zona e risparmio su un pieno
@@ -15,7 +15,7 @@ App Android con i prezzi dei carburanti in Italia e l'interfaccia di [Voltly](ht
 ## Dati
 I prezzi arrivano dai [dati aperti del MIMIT](https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti) (licenza IODL 2.0), pubblicati una volta al giorno. L'app li controlla circa ogni 12 ore in secondo piano, quando si apre e con "Aggiorna adesso". Il Ministero pubblica solo l'ultimo giorno: lo storico cresce sul telefono, un giorno alla volta, da quando si installa l'app.
 
-Posizione, preferiti e storico restano sul telefono. L'app si collega a mimit.gov.it, a OpenStreetMap quando apri la mappa (che così riceve la zona che guardi), a Open-Meteo se scegli lo sfondo Automatico (riceve solo una posizione arrotondata a circa 10 km) e, se colleghi l'auto, a BMW.
+Posizione, preferiti e storico restano sul telefono. L'app si collega a mimit.gov.it, a OpenStreetMap quando apri la mappa (che così riceve la zona che guardi), a Open-Meteo e aviationweather.gov se scegli lo sfondo Automatico (ricevono solo una posizione arrotondata a circa 10 km) e, se colleghi l'auto, a BMW.
 
 ## BMW
 Usa il servizio ufficiale BMW CarData, in sola lettura. In My BMW, sezione BMW CarData, crea un client e accendi "Richiedi accesso all'API CarData"; poi incolla il Client ID in Dettagli e conferma il codice sulla pagina di BMW. Client ID, chiavi di accesso e telaio stanno solo sul telefono e non vanno mai messi nel repository.

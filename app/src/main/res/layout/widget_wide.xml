@@ -22,7 +22,7 @@
         <LinearLayout android:id="@+id/w_where" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
             android:orientation="horizontal" android:gravity="center_vertical">
             <TextView android:id="@+id/w_station" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-                android:text="Fuelly" android:textColor="#FF33333A" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+                android:text="Fuel for my Bmw" android:textColor="#FF33333A" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
             <TextView android:id="@+id/w_price" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
                 android:text="1,799" android:textColor="#FF0B0B0D" android:textSize="14sp" android:textStyle="bold" android:maxLines="1" />
         </LinearLayout>
