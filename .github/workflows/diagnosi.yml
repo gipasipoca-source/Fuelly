@@ -38,14 +38,18 @@ jobs:
           echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"state\">{&quot;refresh&quot;:&quot;finto&quot;,&quot;litres&quot;:4,&quot;range&quot;:55,&quot;read&quot;:$NOW}</string></map>" > car.xml
           adb push car.xml /data/local/tmp/car.xml; adb shell chmod 644 /data/local/tmp/car.xml
           adb shell run-as $P cp /data/local/tmp/car.xml shared_prefs/car.xml; adb shell run-as $P ls -l shared_prefs
-          adb shell am start -W -n $P/.MainActivity; sleep 6
+          adb shell cmd connectivity airplane-mode enable; sleep 3
+          adb shell am start -W -n $P/.MainActivity; sleep 10
+          J() { echo "== $1"; adb shell dumpsys jobscheduler $P | grep -E 'JOB #u|START-P|STOP-P|START:|STOP:' | grep fuelly | tail -8; }
+          J aperta
           adb shell input keyevent HOME; sleep 2; adb shell run-as $P kill -9 $(adb shell pidof $P); sleep 3
           echo "== processo chiuso: [$(adb shell pidof $P)] ora $(adb shell date)"
+          J chiusa
           echo "== prima"; adb shell dumpsys notification --noredact | grep -c "pkg=$P"
           adb logcat -c; adb shell cmd jobscheduler run -f $P 2
-          for i in $(seq 24); do sleep 5; adb shell dumpsys notification --noredact | grep -q "NotificationRecord.*$P" && break; done; echo "== attesa $((i*5)) s"
+          for i in $(seq 8); do sleep 5; adb shell dumpsys notification --noredact | grep -q "NotificationRecord.*$P" && break; done; echo "== attesa $((i*5)) s"
           echo "== stato"; adb shell run-as $P cat shared_prefs/car.xml; adb shell run-as $P cat shared_prefs/data.xml
-          adb shell dumpsys jobscheduler $P | grep -E "START-P|STOP-P" | tail -5
+          J fine
           echo "== dopo"; adb shell dumpsys notification --noredact | grep -E "NotificationRecord.*$P|android.title=|android.bigText=|android.text=" | head
           echo "== file"; adb shell run-as $P ls -l files
           adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -20
