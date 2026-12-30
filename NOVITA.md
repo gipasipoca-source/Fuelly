@@ -1,2 +1,1 @@
-- Lo sfondo Automatico mostra il tempo che fa davvero dove si trova l'auto: nuvole, pioggia, temporali, neve e nebbia, di giorno, al tramonto e di notte.
-- Navigatore a scelta in Dettagli: Google Maps, Waze o un'altra app che hai sul telefono, oppure "Chiedi ogni volta".
+- Sfondo Automatico: pioggia, temporali e neve appaiono solo se risulta acqua che cade, non più quando il servizio meteo li segna con 0 millimetri. Il meteo si aggiorna ogni 20 minuti mentre usi l'app e dopo un'ora non vale più.

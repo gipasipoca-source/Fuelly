@@ -309,6 +309,13 @@ public class CarTest {
     }
 
     @Test
+    public void rainsOnlyWhenWaterFalls() throws Exception {
+        String[][] cases = {{"61", "0.0", "580", "fog"}, {"51", "0.0", "null", "cloudy"}, {"95", "0.0", "9000", "cloudy"}, {"61", "0.1", "9000", "rain"},
+                {"95", "2.0", "9000", "storm"}, {"73", "0.2", "900", "snow"}, {"73", "0", "9000", "cloudy"}, {"63", "null", "9000", "cloudy"}, {"0", "0", "20000", "clear"}, {"45", "0", "200", "fog"}};
+        for (String[] c : cases) assertEquals(c[0] + " " + c[1], c[3], Weather.kind(new JSONObject("{\"interval\":900,\"weather_code\":" + c[0] + ",\"precipitation\":" + c[1] + ",\"visibility\":" + c[2] + "}")));
+    }
+
+    @Test
     public void averagesKm() throws Exception {
         assertTrue(Double.isNaN(CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-03\",200]]}"))));
         assertEquals(30, CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-05\",150],[\"2026-12-11\",400]]}")), 1e-9);
