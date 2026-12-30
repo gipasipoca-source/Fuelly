@@ -1,3 +1,1 @@
-- «Fai il pieno adesso» arriva con 100 km di autonomia o meno.
-- La barra del serbatoio diventa arancione tra 10 e 15 litri, nell'app e nel widget. Resta rossa a 10 litri o meno, e sempre quando è ora di fare il pieno.
-- Tra le categorie di notifiche di Android ora ci sono da subito tutte le voci, anche gli aggiornamenti dell'app.
+- Nuova opzione in Dettagli, spenta di partenza: due colpetti di clacson quando l'auto arriva, insieme ai lampeggi. Il volume è separato da quello di musica e video e si regola nell'app. In silenzioso o in vibrazione non suona.

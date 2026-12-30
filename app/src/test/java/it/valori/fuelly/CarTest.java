@@ -216,6 +216,23 @@ public class CarTest {
     }
 
     @Test
+    public void honksTwice() {
+        short[] s = Horn.samples();
+        int toots = 0, quiet = Horn.RATE, peak = 0;
+        for (short v : s) {
+            peak = Math.max(peak, Math.abs(v));
+            if (Math.abs(v) < 200) quiet++;
+            else {
+                if (quiet > Horn.RATE / 10) toots++;
+                quiet = 0;
+            }
+        }
+        assertEquals(2, toots);
+        assertTrue("mai al massimo", peak > 15000 && peak < 21000);
+        assertEquals("finisce in silenzio", 0, s[s.length - 1]);
+    }
+
+    @Test
     public void coloursTheGauge() throws Exception {
         double[][] in = {{10, 200}, {10.5, 200}, {15, 250}, {15.5, 250}, {40, 600}, {14, 100}, {20, 90}, {14, Double.NaN}};
         String[] level = {"low", "mid", "mid", "ok", "ok", "low", "low", "mid"};

@@ -433,6 +433,15 @@ small+.fillAt{margin-top:14px}
         <p id="weatherInfo" style="margin:-6px 0 14px;color:var(--label)" hidden></p>
         <p style="margin:-8px 0 14px"><a href="https://open-meteo.com/" data-i18n="weather_by">Dati meteo di Open-Meteo.com</a> · <a href="https://aviationweather.gov/" data-i18n="stations_by">Osservazioni: aviationweather.gov</a></p>
       </div>
+      <div id="hornBox" hidden>
+        <div class="lbl"><span data-i18n="horn">Clacson quando l'auto arriva</span></div>
+        <div class="seg full" id="horn"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
+        <div id="hornVolBox" hidden>
+          <div class="lbl"><span data-i18n="horn_volume">Volume del clacson</span><b id="hornVolNow"></b></div>
+          <input type="range" class="sl" id="hornVol" style="margin-bottom:14px" min="10" max="100" step="5" aria-label="Volume del clacson" data-i18n-aria-label="horn_volume">
+        </div>
+        <p style="margin-bottom:14px" data-i18n="horn_text">Due colpetti insieme ai lampeggi. Segue il volume delle notifiche, non quello di musica e video, e non ferma la musica. Con il telefono in silenzioso o in vibrazione non suona.</p>
+      </div>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carTest" hidden style="margin:0 0 14px" data-i18n="test_notification">Invia una notifica di prova</button>
@@ -993,6 +1002,8 @@ function carArrives(){
   if (r.top + r.height * .6 > window.innerHeight || r.bottom < 0) return;
   arrive = false;
   drive(st.querySelector('.carMove'), img);
+  // Il clacson parte con i lampeggi, se intanto l'auto si vede ancora.
+  setTimeout(function(){ if (st.isConnected && !document.hidden && tabNow() === 'vicino' && (parse(A.car()) || {}).horn) A.horn(); }, DRIVE + SETTLE - 140);
   [].forEach.call(st.querySelectorAll('.lamp'), function(l){
     l.animate([{opacity: 0}, {opacity: 1, offset: .14}, {opacity: 1, offset: .3}, {opacity: 0, offset: .46}, {opacity: 0, offset: .54}, {opacity: 1, offset: .66}, {opacity: 1, offset: .82}, {opacity: 0}], {duration: 850, delay: DRIVE + SETTLE - 100});
   });
@@ -1108,6 +1119,10 @@ function drawCarCard(){
     // Automatico: metà giorno e metà notte.
     if (b.dataset.v === 'auto' && !i.querySelector('b')){ var h = document.createElement('b'); h.style.backgroundImage = SCENES.url('city'); i.insertBefore(h, i.firstChild); }
   });
+  el('hornBox').hidden = !c.image;
+  // Accendendolo si sente subito com'è.
+  seg(el('horn'), c.horn ? 1 : 0, function(v){ if (A.set('horn', v) && v === '1') A.horn(); drawDetails(); });
+  el('hornVolBox').hidden = !c.horn; if (c.horn){ el('hornVol').value = c.hornVolume; el('hornVol').oninput(); }
   seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
   var j = c.linked ? parse(A.journal()) || {} : {};
   seg(el('dueNotify'), j.dueNotify === false ? 0 : 1, function(v){ A.dueNotify(v === '1'); drawDetails(); });
@@ -1118,6 +1133,8 @@ function drawCarCard(){
 }
 el('paints').onclick = function(e){ var b = e.target.closest('button'), v; if (!b) return; v = b.dataset.v; ownPaint = v === 'own'; if (ownPaint) drawDetails(); else setPaint(v); };
 ['pHue', 'pSat', 'pLum'].forEach(function(id){ el(id).oninput = drawOwn; el(id).onchange = function(){ setPaint(ownColor()); }; });
+el('hornVol').oninput = function(){ this.style.setProperty('--f', (this.value - 10) / 90); el('hornVolNow').textContent = this.value + '%'; };
+el('hornVol').onchange = function(){ if (A.set('hornVolume', this.value)) A.horn(); };
 el('scenes').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; A.set('scene', b.dataset.v); arrive = true; drawDetails(); };
 el('carGo').onclick = function(){ el('carGo').disabled = true; A.carConnect(el('carId').value.trim()); };
 el('carOpen').onclick = function(){ A.carOpen(); };

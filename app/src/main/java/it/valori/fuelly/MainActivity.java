@@ -535,6 +535,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void horn() {
+            Horn.play(MainActivity.this, settings.hornVolume());
+        }
+
+        @JavascriptInterface
         public void carNotify(boolean on) {
             Car.setNotify(MainActivity.this, on);
             if (on) main.post(MainActivity.this::askNotifications);
