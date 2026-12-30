@@ -20,6 +20,13 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
 
+      # La chiave di prova resta nella cache di GitHub, non nel progetto: finché c'è,
+      # ogni APK di prova ha la stessa firma e si installa sopra al precedente.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: firma-di-prova-v1
+
       - name: Test e APK di prova
         run: ./gradlew testDebugUnitTest assembleDebug
 
@@ -34,6 +41,15 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 --decode > "$RELEASE_STORE_FILE"
           ./gradlew assembleRelease
+
+      - name: Controllo degli APK
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for APK in $(find app/build/outputs/apk -name '*.apk'); do
+            "$BT/apksigner" verify --verbose --print-certs "$APK"
+            "$BT/zipalign" -c -P 16 4 "$APK"
+            "$BT/aapt2" dump badging "$APK" | grep -E '^package|Sdk|launchable'
+          done
 
       - uses: actions/upload-artifact@v4
         with:

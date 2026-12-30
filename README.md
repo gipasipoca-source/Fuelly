@@ -21,7 +21,7 @@ Usa il servizio ufficiale BMW CarData, in sola lettura. In My BMW, sezione BMW C
 Il consiglio guarda carburante rimasto, km al giorno e media dei prezzi negli ultimi 7 giorni: non è una previsione.
 
 ## Compilare
-A ogni push, GitHub Actions ("Fuelly APK") prova i calcoli e crea l'APK. Quello di prova ha una firma diversa a ogni compilazione, quindi per aggiornarlo va disinstallato. Con i segreti `KEYSTORE_B64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD` (gli stessi di Voltly) si ottiene anche l'APK firmato, che si aggiorna senza perdere i dati.
+A ogni push, GitHub Actions ("Fuelly APK") prova i calcoli e crea l'APK. La firma di prova resta nella cache di GitHub: gli APK di prova si installano uno sopra l'altro finché la cache esiste (GitHub la elimina dopo 7 giorni senza compilazioni; poi va disinstallata la versione precedente). Con i segreti `KEYSTORE_B64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD` (gli stessi di Voltly) si ottiene anche l'APK firmato, che si aggiorna senza perdere i dati.
 
 ## Licenza
 GNU GPL-3.0, come Voltly. La mappa usa [Leaflet](https://leafletjs.com) (BSD-2) e i dati di © OpenStreetMap contributors.
