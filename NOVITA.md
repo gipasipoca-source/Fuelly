@@ -1,1 +1,2 @@
-- Widget: con il tema Dinamico lo sfondo ora è nero o bianco puro, come negli altri widget, quindi a pari opacità ha lo stesso aspetto.
+- L'app ora si chiama Fuel for my Bmw. Dati, preferiti e collegamento con l'auto restano.
+- Cerca le nuove versioni circa ogni ora, anche da chiusa, e ti avvisa con una notifica che suona. Una sola volta per versione.

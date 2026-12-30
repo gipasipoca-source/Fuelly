@@ -105,7 +105,7 @@ public class Widget extends AppWidgetProvider {
         } else if (best != null) {
             o.put("title", price).put("facts", station).put("station", best.optString("address")).put("price", "");
         } else {
-            o.put("title", "Fuelly").put("facts", it ? "Apri l'app per vedere i prezzi" : "Open the app to see prices");
+            o.put("title", "Fuel for my Bmw").put("facts", it ? "Apri l'app per vedere i prezzi" : "Open the app to see prices");
         }
         return o;
     }

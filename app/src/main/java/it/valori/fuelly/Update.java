@@ -40,8 +40,9 @@ import java.util.concurrent.Executors;
 final class Update {
     private static final String REPO = "gipasipoca-source/Fuelly", API = "https://api.github.com/repos/" + REPO + "/releases/latest";
     static final String PAGE = "https://github.com/" + REPO + "/releases/latest";
-    private static final String DOWNLOAD = "https://github.com/" + REPO + "/releases/download/", CHANNEL = "aggiornamenti";
-    private static final long EVERY = 6 * 3600_000L;
+    private static final String DOWNLOAD = "https://github.com/" + REPO + "/releases/download/", CHANNEL = "aggiornamenti-suono", OLD_CHANNEL = "aggiornamenti";
+    /** Il controllo in secondo piano gira ogni ora, ma Android ne sposta il momento: chiedere un'ora esatta tra due controlli ne farebbe saltare metà. */
+    private static final long EVERY = 20 * 60_000L;
     private static final int MAX_APK = 60 << 20;
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
 
@@ -163,9 +164,11 @@ final class Update {
         NotificationManager m = c.getSystemService(NotificationManager.class);
         if (!newer(v, installed(c).versionName) || v.equals(p.getString("told", "")) || !m.areNotificationsEnabled()) return;
         boolean it = "it".equals(Lang.get(c));
-        m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Aggiornamenti di Fuelly" : "Fuelly updates", NotificationManager.IMPORTANCE_LOW));
+        // Fino alla 1.8.4 il canale era silenzioso, e l'importanza di un canale che esiste già non si può alzare.
+        m.deleteNotificationChannel(OLD_CHANNEL);
+        m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Aggiornamenti di Fuel for my Bmw" : "Fuel for my Bmw updates", NotificationManager.IMPORTANCE_DEFAULT));
         m.notify(2, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_fuel).setAutoCancel(true)
-                .setContentTitle(it ? "Fuelly " + v + " è disponibile" : "Fuelly " + v + " is available")
+                .setContentTitle(it ? "Fuel for my Bmw " + v + " è disponibile" : "Fuel for my Bmw " + v + " is available")
                 .setContentText(it ? "Tocca per aggiornare" : "Tap to update")
                 .setContentIntent(PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
         p.edit().putString("told", v).apply();
@@ -286,6 +289,16 @@ final class Update {
             // Android aggiunge l'esito all'Intent: deve poterlo modificare.
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             s.commit(PendingIntent.getBroadcast(c, id, new Intent(c, Result.class), flags).getIntentSender());
+        }
+    }
+
+    /** Fuelly è appena stata aggiornata: toglie l'avviso della versione nuova e programma i controlli, anche se nessuno apre l'app. */
+    public static class Replaced extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (!Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) return;
+            c.getSystemService(NotificationManager.class).cancel(2);
+            UpdateJob.schedule(c);
         }
     }
 
