@@ -263,13 +263,14 @@ body.mapon{overflow:hidden}
 .carMove{position:relative;max-width:300px;margin:0 auto}
 .carMove .carImg{margin:0 auto 10px;max-width:none}
 /* Fari: posizione sulla foto di tre quarti che manda BMW */
-.lamp{position:absolute;left:71.4%;top:52%;width:0;height:0;opacity:0;pointer-events:none}
-.lamp.far{left:86.2%}
+/* Centro dei fari misurato sulla foto BMW (1125 x 675): 810, 364 quello vicino; 992, 389 il filo che si vede di quello lontano. */
+.lamp{position:absolute;left:72%;top:54%;width:0;height:0;opacity:0;pointer-events:none}
+.lamp.far{left:88.2%;top:57.6%}
 .lamp:before,.lamp:after{content:"";position:absolute;transform:translate(-50%,-50%)}
 .lamp:before{width:150px;height:110px;background:radial-gradient(closest-side,rgba(214,232,255,.85),rgba(170,205,255,.32) 45%,transparent)}
-.lamp:after{width:46px;height:18px;border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
+.lamp:after{width:42px;height:15px;transform:translate(-50%,-50%) rotate(8deg);border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
 .lamp.far:before{width:80px;height:70px}
-.lamp.far:after{width:12px;height:14px}
+.lamp.far:after{width:9px;height:14px;transform:translate(-50%,-50%)}
 .wheel{position:absolute;width:240px;height:240px;will-change:transform}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
@@ -1245,6 +1246,7 @@ function drawUpdate(){
     el('updNotes').hidden = !u.version || !u.notes; el('updNotes').textContent = notes(u.notes);
     el('updBtn').textContent = updLabel(u); el('updBtn').disabled = !!u.stage;
     el('updBtn').onclick = function(){ el('updBtn').disabled = true; if (u.version) A.updateInstall(); else A.updateCheck(); };
+    if (u.alerts) el('updRows').innerHTML += '<div class="row"><span>' + t('update_auto') + '</span><b>' + (u.auto ? esc(ago(u.auto)) : t('update_auto_never')) + '</b></div><div class="row"><span>' + t('update_alerts') + '</span><b>' + t('update_alerts_' + u.alerts) + '</b></div>';
     el('updErr').hidden = !u.error; el('updErr').textContent = u.error ? t('update_err_' + u.error) : '';
     el('updPage').hidden = !u.error;
   }

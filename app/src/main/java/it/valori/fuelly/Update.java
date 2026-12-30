@@ -1,5 +1,6 @@
 package it.valori.fuelly;
 
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -111,7 +112,8 @@ final class Update {
     static JSONObject state(Context c) throws JSONException {
         SharedPreferences p = prefs(c);
         String now = installed(c).versionName, latest = p.getString("version", "");
-        JSONObject o = new JSONObject().put("installed", now).put("stage", stage).put("percent", percent).put("error", error).put("checked", p.getLong("checked", 0));
+        JSONObject o = new JSONObject().put("installed", now).put("stage", stage).put("percent", percent).put("error", error).put("checked", p.getLong("checked", 0))
+                .put("auto", p.getLong("auto", 0)).put("alerts", alerts(c));
         if (newer(latest, now)) o.put("version", latest).put("notes", p.getString("notes", "")).put("hidden", latest.equals(p.getString("hidden", "")));
         return o;
     }
@@ -155,6 +157,22 @@ final class Update {
             }
             if (done != null) done.run();
         });
+    }
+
+    /** Il controllo di ogni ora è partito: in Dettagli si vede quando. */
+    static void ran(Context c) {
+        prefs(c).edit().putLong("auto", System.currentTimeMillis()).apply();
+    }
+
+    /** Cosa può fermare o zittire l'avviso: "off", "restricted" (batteria: niente lavori ad app chiusa), "silent", "dnd"; "on" se niente. */
+    private static String alerts(Context c) {
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        NotificationChannel n = m.getNotificationChannel(CHANNEL); // null: non c'è ancora stato nessun avviso
+        if (!m.areNotificationsEnabled() || n != null && n.getImportance() == NotificationManager.IMPORTANCE_NONE) return "off";
+        if (c.getSystemService(ActivityManager.class).isBackgroundRestricted()) return "restricted";
+        if (n != null && (n.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || n.getSound() == null)) return "silent";
+        int filter = m.getCurrentInterruptionFilter();
+        return filter > NotificationManager.INTERRUPTION_FILTER_ALL ? "dnd" : "on";
     }
 
     /** Dal controllo in secondo piano: una sola notifica per ogni versione nuova. */

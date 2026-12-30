@@ -1,1 +1,2 @@
-- Il nome ora è scritto giusto: Fuel for my BMW.
+- L'abbaglio ora parte dal centro dei fari, non più dal bordo del cofano.
+- In Dettagli, tra gli aggiornamenti, vedi quando è partito l'ultimo controllo automatico e se gli avvisi possono suonare.
