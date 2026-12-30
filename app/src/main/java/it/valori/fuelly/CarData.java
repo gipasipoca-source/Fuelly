@@ -46,6 +46,7 @@ final class CarData {
             {"window_fl", "vehicle.cabin.window.row1.driver.status"}, {"window_fr", "vehicle.cabin.window.row1.passenger.status"},
             {"window_rl", "vehicle.cabin.window.row2.driver.status"}, {"window_rr", "vehicle.cabin.window.row2.passenger.status"},
             {"sunroof", "vehicle.cabin.sunroof.overallStatus"}};
+    // Il nome del contenitore resta quello vecchio: con un altro andrebbe creato di nuovo.
     private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2", WITH_OPENINGS = "Fuel level, position and openings v1";
     /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
     private static final int DAILY = 45;

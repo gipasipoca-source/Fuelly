@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title data-i18n="app_name">Fuelly</title>
+<title data-i18n="app_name">Fuel for my Bmw</title>
 <script>
 // Tema: data-theme e, per "dynamic", i valori delle STESSE variabili CSS (colori di Android 12+ passati da Java).
 (function(){
@@ -51,7 +51,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;pad
 /* Titolo che si riduce scorrendo, come in Impostazioni di One UI: da grande al centro a piccolo in alto a sinistra. */
 :root{--hx:220px;--hc:60px}
 #hdr{position:fixed;top:0;left:0;right:0;z-index:3;height:var(--hx);background:var(--bg);overflow:hidden;pointer-events:none}
-#title{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:34px;font-weight:700;letter-spacing:-.01em;will-change:opacity,top}
+#title{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;white-space:nowrap;font-size:min(34px,9.6vw);font-weight:700;letter-spacing:-.01em;will-change:opacity,top}
 #bar{position:absolute;left:24px;right:24px;bottom:15px;font-size:19px;font-weight:700;opacity:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:opacity}
 section{display:none}
 section.on{display:block}
@@ -289,7 +289,7 @@ small+.fillAt{margin-top:14px}
 </style>
 </head>
 <body>
-<header id="hdr"><h1 id="title" data-i18n="app_name">Fuelly</h1><div id="bar" data-i18n="app_name">Fuelly</div></header>
+<header id="hdr"><h1 id="title" data-i18n="app_name">Fuel for my Bmw</h1><div id="bar" data-i18n="app_name">Fuel for my Bmw</div></header>
 <div id="pull" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300"/><path d="M19.500 3.500v4h-4"/></svg></div>
 <p id="note" role="status" hidden></p>
 
@@ -355,7 +355,7 @@ small+.fillAt{margin-top:14px}
     <div class="hh"><h2 data-i18n="fills">Rifornimenti</h2></div>
     <div class="card" id="jFills"></div>
     <button class="btn sec" id="jAdd" style="margin:0 0 14px" data-i18n="fill_add">Aggiungi un rifornimento</button>
-    <p class="sub" data-i18n="fills_text">Fuelly registra un rifornimento quando i litri salgono. Litri, distributore e prezzo sono stimati finché non li correggi: tocca una voce per cambiarla o cancellarla.</p>
+    <p class="sub" data-i18n="fills_text">Fuel for my Bmw registra un rifornimento quando i litri salgono. Litri, distributore e prezzo sono stimati finché non li correggi: tocca una voce per cambiarla o cancellarla.</p>
   </div>
   <div id="hPrices">
   <button class="fuelTag"></button>
@@ -387,7 +387,7 @@ small+.fillAt{margin-top:14px}
   <h2 data-i18n="your_bmw">La tua BMW</h2>
   <div class="card pad">
     <div id="carNone">
-      <p data-i18n="car_text">Collega l'auto e Fuelly ti dice quando conviene fare il pieno. Usa il servizio ufficiale BMW CarData, in sola lettura.</p>
+      <p data-i18n="car_text">Collega l'auto e Fuel for my Bmw ti dice quando conviene fare il pieno. Usa il servizio ufficiale BMW CarData, in sola lettura.</p>
       <input class="field in" id="carId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID" aria-label="Client ID">
       <p data-i18n="car_how">Il Client ID è nel portale My BMW, in BMW CarData. L'interruttore "Richiedi accesso all'API CarData" deve essere acceso.</p>
       <button class="btn" id="carGo" data-i18n="car_connect">Collega l'auto</button>
@@ -433,7 +433,7 @@ small+.fillAt{margin-top:14px}
       <div class="seg full" id="dueNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carAllow" hidden data-i18n="allow_notifications">Consenti le notifiche</button>
       <p data-i18n="advice_text">Il consiglio guarda litri, autonomia, km che fai al giorno e andamento dei prezzi negli ultimi 7 giorni. Non è una previsione. Controlla i litri di un pieno qui sotto.</p>
-      <details id="carKeys" hidden><summary data-i18n="car_keys">Dati che manda la tua auto</summary><div id="carKeyRows"></div><p data-i18n="car_keys_text">Quelli segnati con "no" non arrivano da questa auto o non sono ancora arrivati: Fuelly nasconde ciò che manca.</p></details>
+      <details id="carKeys" hidden><summary data-i18n="car_keys">Dati che manda la tua auto</summary><div id="carKeyRows"></div><p data-i18n="car_keys_text">Quelli segnati con "no" non arrivano da questa auto o non sono ancora arrivati: Fuel for my Bmw nasconde ciò che manca.</p></details>
       <button class="btn sec" id="carOff" data-i18n="car_disconnect">Scollega l'auto</button>
     </div>
     <p id="carErr" role="status" hidden></p>
@@ -479,16 +479,16 @@ small+.fillAt{margin-top:14px}
   </div>
   <h2 data-i18n="info">Informazioni</h2>
   <div class="card pad">
-    <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuelly non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
+    <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuel for my Bmw non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
     <p style="margin-top:8px" data-i18n="privacy_text">Nessuna pubblicità e nessun tracciamento: posizione, preferiti e storico restano sul telefono.</p>
     <button class="btn sec" id="source" data-i18n="open_source">Apri la fonte dei dati</button>
-    <p style="margin-top:8px" data-i18n="credits">Mappa: Leaflet (licenza BSD) e © OpenStreetMap contributors. Fuelly non è un'app di BMW.</p>
+    <p style="margin-top:8px" data-i18n="credits">Mappa: Leaflet (licenza BSD) e © OpenStreetMap contributors. Fuel for my Bmw non è un'app di BMW.</p>
     <p id="ver" style="margin-top:12px;text-align:center"></p>
   </div>
 </section>
 
 <nav>
-  <button class="on" data-tab="vicino" data-title="Fuelly" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
+  <button class="on" data-tab="vicino" data-title="Fuel for my Bmw" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
   <button data-tab="mappa" data-title="Mappa" data-i18n-data-title="map"><svg viewBox="0 0 24 24"><path d="M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z"/><path d="M9 4v13M15 7v13"/></svg><span data-i18n="map">Mappa</span></button>
   <button data-tab="cerca" data-title="Cerca" data-i18n-data-title="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span data-i18n="search">Cerca</span></button>
   <button data-tab="storico" data-title="Storico" data-i18n-data-title="history"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span data-i18n="history">Storico</span></button>
@@ -1263,7 +1263,7 @@ function drawDetails(){
   el('refresh').disabled = !!S.busy;
   setTank();
   drawCarCard();
-  el('ver').textContent = '© 2026 gipasipoca-source · Fuelly ' + (S.version || '');
+  el('ver').textContent = '© 2026 gipasipoca-source · Fuel for my Bmw ' + (S.version || '');
   seg(el('langSeg'), A.getLangPref(), function(v){ A.setLang(v); });
   seg(el('themeSeg'), A.getTheme(), function(v){ A.setTheme(v); applyTheme(v); drawDetails(); });
   el('pinBox').hidden = !A.canPin(); setOpa();

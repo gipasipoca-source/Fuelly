@@ -7,9 +7,9 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** In secondo piano, solo con la rete, anche con l'app chiusa e dopo un riavvio: i prezzi circa ogni 12 ore, l'auto (se collegata) circa ogni 3, le versioni nuove di Fuelly circa ogni 6. */
+/** In secondo piano, solo con la rete, anche con l'app chiusa e dopo un riavvio: i prezzi circa ogni 12 ore, l'auto (se collegata) circa ogni 3, le versioni nuove di Fuelly circa ogni ora. */
 public class UpdateJob extends JobService {
-    private static final int PRICES = 1, CAR = 2, SOON = 3;
+    private static final int PRICES = 1, CAR = 2, SOON = 3, VERSION = 5;
     private static volatile int running;
 
     static void schedule(Context c) {
@@ -18,6 +18,7 @@ public class UpdateJob extends JobService {
         plan(c, s, PRICES, 12);
         // Il serbatoio può scendere in mezza giornata: per avvisare in tempo l'auto si legge più spesso.
         plan(c, s, CAR, 3);
+        plan(c, s, VERSION, 1);
     }
 
     private static void plan(Context c, JobScheduler s, int id, int hours) {
@@ -45,6 +46,14 @@ public class UpdateJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
+        // Solo la domanda a GitHub: prezzi e auto hanno i loro tempi, e BMW concede 50 richieste al giorno.
+        if (params.getJobId() == VERSION) {
+            Update.check(this, false, () -> {
+                Update.remind(getApplicationContext());
+                jobFinished(params, false);
+            });
+            return true;
+        }
         if (params.getJobId() >= SOON) running = params.getJobId();
         boolean prices = params.getJobId() == PRICES;
         Store.refresh(this, prices, ok -> Car.refresh(this, prices ? 0 : params.getJobId() >= SOON ? 5 * 60_000L : Car.STALE, () -> {

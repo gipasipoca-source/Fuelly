@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Fuelly</string>
+    <string name="app_name">Fuel for my Bmw</string>
     <!-- Solo per la scelta dei widget di Android: i testi dell'app sono in assets/i18n.js -->
     <string name="widget_text">Your car\'s fuel, when to fill up and where</string>
     <string name="widget_title">You can wait</string>

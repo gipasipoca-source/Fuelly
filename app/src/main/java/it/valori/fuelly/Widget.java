@@ -105,7 +105,7 @@ public class Widget extends AppWidgetProvider {
         } else if (best != null) {
             o.put("title", price).put("facts", station).put("station", best.optString("address")).put("price", "");
         } else {
-            o.put("title", "Fuelly").put("facts", it ? "Apri l'app per vedere i prezzi" : "Open the app to see prices");
+            o.put("title", "Fuel for my Bmw").put("facts", it ? "Apri l'app per vedere i prezzi" : "Open the app to see prices");
         }
         return o;
     }
@@ -221,7 +221,8 @@ public class Widget extends AppWidgetProvider {
         draw(c, null);
     }
 
-    // ---- Colori: come il widget di Voltly, un velo bianco o nero; con il tema dinamico prende le tinte dello sfondo
+    // ---- Colori: come il widget di Voltly, un velo bianco o nero in ogni tema: con altre tinte, alla stessa opacità, stonerebbe
+    // accanto agli altri widget. Con il tema dinamico cambiano solo i testi
 
     private static final int CARD = 0, TEXT = 1, MUTED = 2, LABEL = 3, TRACK = 4, OK = 5, LOW = 6;
     private static final int[] LIGHT = {0xFFFFFFFF, 0xFF0B0B0D, 0xFF4E4E57, 0xFF33333A, 0xFF0B0B0D, 0xFF179A58, 0xFFD93F2B},
@@ -239,7 +240,6 @@ public class Widget extends AppWidgetProvider {
         if ("dynamic".equals(t)) {
             DynamicColors.Result r = Theme.dynamic(c, night);
             if (r != null) {
-                base[CARD] = r.card;
                 base[TEXT] = r.text;
                 base[MUTED] = base[LABEL] = r.label;
             }
