@@ -1,4 +1,4 @@
-- La mia auto, nella scheda Storico: consumo reale, costo al km, spesa del mese e registro dei rifornimenti.
-- Scadenze di tagliando e revisione, con un avviso quando si avvicinano.
-- Dettagli mostra quali dati manda la tua auto.
-- La scheda dell'auto parte dai tuoi preferiti.
+- Sfondi dietro l'auto: Blu BMW, Tramonto, Città di notte, Montagna, Garage, oppure Automatico che segue il sole. Si scelgono in Dettagli.
+- Consigli più simpatici: una frase diversa ogni giorno, uguale nell'app, nel widget e nelle notifiche. Sotto resta la spiegazione chiara.
+- Widget: scritte più grandi, che si adattano allo spazio, e barra più corta in quello largo.
+- Foto dell'auto senza targa.

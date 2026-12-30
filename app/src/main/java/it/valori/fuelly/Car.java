@@ -7,12 +7,15 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.BitmapFactory;
+import android.graphics.Bitmap;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Locale;
@@ -288,6 +291,25 @@ final class Car {
         return new File(c.getFilesDir(), "auto.png");
     }
 
+    /** La foto da mostrare: quella di BMW senza targa. Si prepara una volta e resta solo sul telefono. */
+    static synchronized File shown(Context c) {
+        File f = image(c), out = new File(c.getFilesDir(), "auto-1.png");
+        if (!f.exists() || out.lastModified() == f.lastModified()) return out.exists() ? out : f;
+        Bitmap b = BitmapFactory.decodeFile(f.getPath());
+        if (b == null) return f;
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        if (!Photo.plate(px, w, h)) return f;
+        File tmp = new File(c.getFilesDir(), "auto.tmp");
+        try (FileOutputStream o = new FileOutputStream(tmp)) {
+            Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, o);
+        } catch (IOException e) {
+            return f;
+        }
+        return tmp.setLastModified(f.lastModified()) && tmp.renameTo(out) ? out : f;
+    }
+
     private static void error(CarData d, String why, int http) {
         try {
             d.s.put("error", why).put("http", http);
@@ -353,6 +375,7 @@ final class Car {
             String client = load(c).optString("client");
             prefs(c).edit().clear().putString("state", client.isEmpty() ? "{}" : "{\"client\":" + JSONObject.quote(client) + "}").commit();
             image(c).delete();
+            new File(c.getFilesDir(), "auto-1.png").delete();
             Diary y = diary(c);
             y.forgetCar();
             save(c, y);
@@ -384,13 +407,13 @@ final class Car {
     static JSONObject state(Context c) throws JSONException {
         CarData d = open(c);
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
-                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
+                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified());
         if (d.linked() && d.s.has("litres")) {
             JSONObject a = advice(c, d);
-            if (a != null) o.put("advice", a);
+            if (a != null) o.put("advice", a.put("phrase", Phrase.of(a.getString("code"), a.getDouble("part"), "it".equals(Lang.get(c)), java.time.LocalDate.now())));
         }
         return o;
     }
@@ -454,8 +477,8 @@ final class Car {
             if (hour < 7 || hour >= 22) return;
             boolean it = "it".equals(Lang.get(c));
             Locale l = it ? Locale.ITALY : Locale.US;
-            String title = advice(code, it);
-            StringBuilder t = new StringBuilder(String.format(l, it ? "Restano %.0f litri" : "%.0f litres left", d.s.getDouble("litres")));
+            String title = Phrase.of(code, a.getDouble("part"), it, java.time.LocalDate.now());
+            StringBuilder t = new StringBuilder(advice(code, it)).append(". ").append(String.format(l, it ? "Restano %.0f litri" : "%.0f litres left", d.s.getDouble("litres")));
             if (d.s.has("range")) t.append(String.format(l, " (%.0f km)", d.s.getDouble("range")));
             JSONObject b = a.optJSONObject("best");
             if (b != null) {
@@ -473,7 +496,7 @@ final class Car {
         }
     }
 
-    /** Il consiglio in parole, per notifica e widget (gli stessi testi di assets/i18n.js). */
+    /** Il consiglio in parole, per la notifica (gli stessi testi di assets/i18n.js). */
     static String advice(String code, boolean it) {
         switch (code) {
             case "now":

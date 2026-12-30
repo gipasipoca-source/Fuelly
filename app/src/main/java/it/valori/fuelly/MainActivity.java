@@ -295,7 +295,7 @@ public class MainActivity extends Activity {
 
     private byte[] carImage() {
         try {
-            return Files.readAllBytes(Car.image(this).toPath());
+            return Files.readAllBytes(Car.shown(this).toPath());
         } catch (IOException e) {
             return null;
         }

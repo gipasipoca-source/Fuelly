@@ -6,10 +6,10 @@
         android:scaleType="fitXY" android:src="@drawable/widget_card" android:importantForAccessibility="no" />
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-        android:padding="13dp">
-        <ImageView android:id="@+id/w_car" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginBottom="6dp"
+        android:paddingHorizontal="13dp" android:paddingTop="9dp" android:paddingBottom="13dp">
+        <ImageView android:id="@+id/w_car" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginBottom="4dp"
             android:scaleType="fitCenter" android:src="@mipmap/ic_launcher" android:importantForAccessibility="no" />
-        <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        <TextView android:id="@+id/w_title" android:includeFontPadding="false" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/widget_title" android:textColor="#FF0B0B0D" android:textSize="14sp" android:textStyle="bold"
             android:maxLines="2" android:ellipsize="end" />
         <TextView android:id="@+id/w_facts" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"

@@ -31,7 +31,7 @@ final class Advice {
         if (range > 0 && range < URGENT_KM || part <= URGENT_PART) {
             code = "now";
             why = "low";
-        } else if (part >= 0.8) {
+        } else if (part >= 0.75) {
             code = "full";
             why = "full";
         } else if (days < 4) {
