@@ -1,2 +1,1 @@
-- Sfondo Automatico: prima di far piovere, Fuelly controlla cosa osserva la stazione meteo aeroportuale più vicina.
-- In Dettagli, sotto gli sfondi, vedi il meteo ricevuto: condizione, millimetri, ora e stazione.
+- Cambiando il colore dell'auto, in Dettagli non sparisce più la foto e la pagina non fa più sbalzi.

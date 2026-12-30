@@ -34,7 +34,6 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -83,7 +82,7 @@ public class MainActivity extends Activity {
                 if (u.startsWith("file:///android_asset/")) return null;
                 byte[] b = null;
                 if (u.startsWith(Tiles.BASE)) b = tiles.get(u.substring(Tiles.BASE.length()), System.currentTimeMillis());
-                else if (u.startsWith(CAR_IMAGE)) b = carImage();
+                else if (u.startsWith(CAR_IMAGE)) b = Car.picture(MainActivity.this, u.substring(u.lastIndexOf('-') + 1));
                 return b == null ? new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]))
                         : new WebResourceResponse("image/png", null, new ByteArrayInputStream(b));
             }
@@ -292,14 +291,6 @@ public class MainActivity extends Activity {
     private void askNotifications() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
-    }
-
-    private byte[] carImage() {
-        try {
-            return Files.readAllBytes(Car.shown(this).toPath());
-        } catch (IOException e) {
-            return null;
-        }
     }
 
     private void open(Intent i) {

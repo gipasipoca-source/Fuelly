@@ -295,8 +295,20 @@ final class Car {
     }
 
     /** La foto da mostrare: quella di BMW senza targa e, se scelto, con un altro colore. Si prepara una volta e resta solo sul telefono. */
-    static synchronized File shown(Context c) {
-        String paint = new Settings(c).paint();
+    static File shown(Context c) {
+        return shown(c, new Settings(c).paint());
+    }
+
+    /** La foto nel colore chiesto dalla pagina, che può non essere più quello scelto se si tocca in fretta: ogni indirizzo dà sempre lo stesso colore. */
+    static synchronized byte[] picture(Context c, String paint) {
+        try {
+            return Files.readAllBytes(shown(c, paint.matches("[0-9a-f]{6}") ? paint : "").toPath());
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static synchronized File shown(Context c, String paint) {
         File f = image(c), out = new File(c.getFilesDir(), "auto-2-" + paint + ".png");
         if (!f.exists() || out.lastModified() == f.lastModified()) return out.exists() ? out : f;
         Bitmap b = BitmapFactory.decodeFile(f.getPath());
