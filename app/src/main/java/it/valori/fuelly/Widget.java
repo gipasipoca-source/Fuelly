@@ -113,7 +113,8 @@ public class Widget extends AppWidgetProvider {
         all.put(new SizeF(180, 40), fill(c, R.layout.widget_strip, data, car, 15, 13));
         all.put(new SizeF(100, 105), fill(c, R.layout.widget_small, data, car, 14, 12));
         all.put(new SizeF(135, 125), fill(c, R.layout.widget_small, data, car, 17, 14.5f));
-        all.put(new SizeF(230, 105), fill(c, R.layout.widget_wide, data, car, 18, 14.5f));
+        all.put(new SizeF(230, 105), fill(c, R.layout.widget_wide, data, car, 15, 13));
+        all.put(new SizeF(230, 128), fill(c, R.layout.widget_wide, data, car, 17, 14.5f));
         all.put(new SizeF(200, 210), fill(c, R.layout.widget_tall, data, car, 21, 16));
         if (Build.VERSION.SDK_INT >= 31) return new RemoteViews(all);
         int w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);

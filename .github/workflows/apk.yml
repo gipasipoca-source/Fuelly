@@ -28,18 +28,9 @@ jobs:
       - name: Test
         run: ./gradlew testDebugUnitTest
 
-      # Finché mancano i quattro segreti: APK di prova con la stessa firma di prova di prima, solo per installarlo sopra le versioni di prova.
-      # Quella firma non è segreta e non pubblica Release. Da togliere quando c'è la firma definitiva.
-      - uses: actions/cache/restore@v4
-        if: env.SIGNED != 'true'
-        with:
-          path: /home/runner/.android/debug.keystore
-          key: firma-di-prova-v1
-
+      # Senza i quattro segreti si ottiene solo un APK di prova, con una firma diversa a ogni compilazione.
       - name: APK di prova
         if: env.SIGNED != 'true'
-        env:
-          ANDROID_USER_HOME: /home/runner/.android
         run: ./gradlew assembleDebug
 
       - name: APK firmato
