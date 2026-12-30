@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-i18n="app_name">Fuelly</title>
+<script>
+// Tema: data-theme e, per "dynamic", i valori delle STESSE variabili CSS (colori di Android 12+ passati da Java).
+(function(){
+  var VARS = ['--bg', '--card', '--text', '--muted', '--label', '--line', '--edge', '--glass', '--sel', '--track', '--accent'];
+  var OK = /^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},[0-9.]+\))$/;
+  // Chiaro o scuro del dispositivo: lo dice Java (Theme.night), altrimenti la media query del WebView.
+  window.deviceNight = function(){
+    try { if (window.app && window.app.isNight) return !!window.app.isNight(); } catch (e) {}
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  };
+  window.applyTheme = function(t){
+    var root = document.documentElement, st = root.style, dyn = null, i;
+    for (i = 0; i < VARS.length; i++) st.removeProperty(VARS[i]);
+    if (t === 'dynamic') {
+      try {
+        var j = window.app && window.app.getDynamicColors && window.app.getDynamicColors();
+        var o = j ? JSON.parse(j) : null, good = !!(o && o.vars);
+        for (i = 0; good && i < VARS.length; i++) good = typeof o.vars[VARS[i]] === 'string' && OK.test(o.vars[VARS[i]]);
+        if (good) dyn = o;
+      } catch (e) {}
+      if (dyn) {
+        // Base chiara o scura come Android; sopra, i colori dinamici nelle stesse variabili.
+        root.dataset.theme = dyn.night ? 'dark' : 'light';
+        for (i = 0; i < VARS.length; i++) st.setProperty(VARS[i], dyn.vars[VARS[i]]);
+        return;
+      }
+      // Niente colori di sistema (Android prima della 12 o colori mancanti): come "Automatico", cioè chiaro o scuro di Android.
+      delete root.dataset.theme;
+      return;
+    }
+    if (t === 'light' || t === 'dark' || t === 'amoled') root.dataset.theme = t;
+    else delete root.dataset.theme;
+  };
+  try { applyTheme(window.app && window.app.getTheme && window.app.getTheme()); } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+:root{color-scheme:light;--onacc:#fff;--thumb:#fff;--cl1:var(--accent);--cl2:var(--chg);--bg:#f2f2f4;--card:#fcfcfe;--text:#0b0b0d;--muted:#6b6b74;--label:#33333a;--line:#e9e9ed;--edge:rgba(255,255,255,.9);--glass:rgba(250,250,253,.92);--sel:rgba(0,0,0,.07);--track:#e3e3e8;--accent:#0a6cff;--ok:#179a58;--chg:#179a58;--okSoft:rgba(23,154,88,.14);--low:#d93f2b}
+:root[data-theme=amoled]{color-scheme:dark;--bg:#000;--card:#000;--text:#fafaff;--muted:#9b9ba4;--label:#d2d2d9;--line:#222227;--edge:rgba(255,255,255,.15);--glass:rgba(0,0,0,.94);--sel:rgba(255,255,255,.13);--track:#26262c;--accent:#3e91ff;--ok:#3ddc84;--chg:#2db86c;--okSoft:rgba(61,220,132,.17);--low:#ff6b57}
+:root[data-theme=dark]{color-scheme:dark;--bg:#000;--card:#17171a;--text:#fafaff;--muted:#9b9ba4;--label:#d2d2d9;--line:#29292e;--edge:rgba(255,255,255,.06);--glass:rgba(36,36,41,.93);--sel:rgba(255,255,255,.13);--track:#2d2d33;--accent:#3e91ff;--ok:#3ddc84;--chg:#2db86c;--okSoft:rgba(61,220,132,.17);--low:#ff6b57}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#000;--card:#17171a;--text:#fafaff;--muted:#9b9ba4;--label:#d2d2d9;--line:#29292e;--edge:rgba(255,255,255,.06);--glass:rgba(36,36,41,.93);--sel:rgba(255,255,255,.13);--track:#2d2d33;--accent:#3e91ff;--ok:#3ddc84;--chg:#2db86c;--okSoft:rgba(61,220,132,.17);--low:#ff6b57}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:var(--hx) 14px 116px;min-height:calc(100vh + var(--hx) - var(--hc))}
+/* Titolo che si riduce scorrendo, come in Impostazioni di One UI: da grande al centro a piccolo in alto a sinistra. */
+:root{--hx:220px;--hc:60px}
+#hdr{position:fixed;top:0;left:0;right:0;z-index:3;height:var(--hx);background:var(--bg);overflow:hidden;pointer-events:none}
+#title{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:34px;font-weight:700;letter-spacing:-.01em;will-change:opacity,top}
+#bar{position:absolute;left:24px;right:24px;bottom:15px;font-size:19px;font-weight:700;opacity:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:opacity}
+section{display:none}
+section.on{display:block}
+.card{background:var(--card);border-radius:28px;padding:6px 22px;margin-bottom:14px;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+.pad{padding:22px}
+h2{color:var(--muted);font-size:14px;font-weight:700;padding:8px 22px 9px}
+#pct{font-size:72px;font-weight:600;line-height:1;letter-spacing:-.02em}
+#state{color:var(--muted);margin-top:8px;font-size:15px}
+.track{height:20px;background:var(--track);border-radius:10px;margin-top:20px;overflow:hidden}
+#fill{height:100%;width:0;border-radius:10px;background:var(--ok);transition:width .4s}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.tile{background:var(--card);border-radius:28px;padding:18px 20px;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+.tile span{color:var(--muted);font-size:13px;font-weight:600}
+.tile b{display:block;font-size:24px;margin-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line);font-size:15px}
+.row:first-child{border-top:0}
+.row span{color:var(--label)}
+.row b{text-align:right;color:var(--accent);font-weight:600}
+.sl{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:14px 0 4px;border-radius:16px;outline:0;background:linear-gradient(to right,var(--accent) calc(16px + (100% - 32px) * var(--f,.5)),var(--track) 0)}
+.sl::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;border-radius:50%;background:var(--thumb);border:5px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.scale{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;padding:0 8px 18px}
+p{color:var(--muted);font-size:13px;line-height:1.5}
+nav{position:fixed;left:50%;bottom:16px;z-index:3;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:40px;background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);box-shadow:0 8px 30px rgba(0,0,0,.2),inset 0 0 0 1px var(--edge)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;padding:9px 0 8px;border:0;border-radius:34px;background:none;color:var(--muted);font:600 11.5px system-ui,sans-serif}
+nav button.on{background:var(--sel);color:var(--text)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.seg{display:flex;gap:2px;padding:3px;border-radius:20px;background:var(--track);width:max-content;margin-bottom:14px}
+.seg button{border:0;border-radius:17px;padding:7px 16px;background:none;color:var(--muted);font:600 13px system-ui,sans-serif}
+.seg.full{width:100%}
+.seg.full button{flex:1;padding:9px 4px}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+#themeSeg,.fuelSeg{flex-wrap:wrap}
+#themeSeg button,.fuelSeg button{flex:1 1 30%;white-space:nowrap}
+.cread{font-size:15px;font-weight:600;min-height:22px;margin-bottom:6px}
+.cread small{color:var(--muted);font-weight:500;font-size:13px}
+.chart{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.chart text{fill:var(--muted);font:10.5px system-ui,sans-serif}
+.app{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.app:first-child{border-top:0}
+.app img,.app .ph{width:40px;height:40px;border-radius:12px;flex:none;background:var(--track)}
+.app .ph{display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700}
+.app .mid{flex:1;min-width:0}
+.app .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .bar{height:6px;border-radius:3px;background:var(--track);margin-top:8px;overflow:hidden}
+.app .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.app .val{text-align:right;flex:none;min-width:56px}
+.app .val b{display:block;font-size:16px}
+.app .val span{color:var(--muted);font-size:12px}
+.app.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.app.tap:active{opacity:.55}
+.sub{padding:0 22px 10px}
+.msg{padding:14px 4px;text-align:center}
+/* Pulsanti a tutta larghezza  */
+.btn{display:block;width:100%;height:52px;margin-top:12px;border:0;border-radius:26px;background:var(--accent);color:var(--onacc);font:700 16px system-ui,sans-serif}
+.btn:disabled{opacity:.5}
+.btn[hidden]{display:none}
+/* Finestre : scheda al centro, scorrevole se il testo è lungo, stessi colori del tema */
+.ov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.5)}
+.ov[hidden]{display:none}
+.dlg{display:flex;flex-direction:column;width:100%;max-width:420px;max-height:min(82vh,680px);padding:22px;border-radius:28px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge),0 12px 40px rgba(0,0,0,.35)}
+.dlg:focus{outline:none}
+.dlg h3{flex:none;margin-bottom:10px;color:var(--text);font-size:18px;font-weight:700;line-height:1.3}
+.dbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.dbody h4{margin:14px 0 6px;color:var(--text);font-size:15px;font-weight:700}
+.dbody h4:first-child{margin-top:0}
+.dbody p{color:var(--label);font-size:15px;line-height:1.5}
+.dlg .nbtns{flex:none;margin-top:16px}
+.dlg .nbtns button{height:48px;border-radius:24px;font-size:15px}
+.dlg .nbtns button[hidden]{display:none}
+.dlg .lnk{flex:none;display:block;width:100%;margin-top:12px;padding:12px 8px;border:0;border-radius:20px;background:none;color:var(--accent);font:700 14px system-ui,sans-serif;text-align:center}
+.dlg .lnk[hidden]{display:none}
+.btn.sec{background:var(--track);color:var(--text)}
+.nbtns{display:flex;gap:10px;margin-top:12px}
+.nbtns button{flex:1;height:42px;border:0;border-radius:21px;background:var(--accent);color:var(--onacc);font:700 14px system-ui,sans-serif}
+.nbtns button.alt{background:var(--track);color:var(--text)}
+/* ---- Solo Fuelly */
+.pr{font-variant-numeric:tabular-nums}
+#pct small{font-size:22px;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:6px}
+#pct.none{font-size:26px;line-height:1.25}
+#hero.tap:active{opacity:.7}
+#heroScale{display:flex;justify-content:space-between;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}
+#heroBox[hidden],#askBox[hidden]{display:none}
+.fuelSeg{margin-bottom:14px}
+.app .ad{margin-top:3px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app{gap:12px}
+.app.fav .ph{background:var(--sel)}
+.star{flex:none;width:44px;height:44px;margin:0 -12px 0 -4px;border:0;border-radius:22px;background:none;color:var(--muted)}
+.star svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;vertical-align:middle}
+.star.on{color:var(--accent)}
+.star.on svg{fill:currentColor}
+.hh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.hh h2{padding-bottom:0}
+.hh .seg{margin:0;flex:none}
+.hh .seg button{padding:6px 12px}
+.field{display:block;width:100%;height:52px;margin-bottom:14px;padding:0 22px;border:0;border-radius:26px;outline:0;background:var(--card);color:var(--text);font:500 16px system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+select.field{padding-right:14px;text-overflow:ellipsis}
+.field::placeholder{color:var(--muted)}
+.field:focus-visible,button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Dentro il campo: fuori finirebbe sotto la testata, che lo taglia. */
+.field:focus-visible{outline-offset:-2px}
+.fuelTag{display:inline-flex;align-items:center;gap:8px;height:36px;margin-bottom:14px;padding:0 16px;border:0;border-radius:18px;background:var(--card);color:var(--accent);font:600 14px system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+.fuelTag svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#locMsg{margin-top:12px;text-align:center;font-size:14px}
+#locMsg.bad{color:var(--low)}
+#locMsg[hidden]{display:none}
+.field::-webkit-search-cancel-button{display:none}
+#note{margin-bottom:14px;padding:0 22px;font-size:13px}
+#note.bad{color:var(--low);font-weight:600}
+#note[hidden]{display:none}
+.dlg .row{padding:13px 0}
+.dlg .row small{display:block;margin-top:2px;color:var(--muted);font-size:12px;font-weight:400}
+.dlg .row small.old{color:var(--low)}
+.dlg .chartBox{margin-top:6px}
+.lbl{display:flex;justify-content:space-between;gap:14px;font-size:15px}
+.lbl span{color:var(--label)}
+.lbl b{color:var(--accent);font-weight:600}
+.lbl+.seg{margin-top:10px}
+.gap{margin-top:18px}
+.field.in{margin:14px 0 10px;background:var(--track);box-shadow:none;font-size:14px;padding:0 18px}
+#carCode{margin:16px 0 4px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
+#carErr{margin-top:12px;color:var(--low);font-size:14px}
+#carNone[hidden],#carWait[hidden],#carOn[hidden],#carErr[hidden]{display:none}
+#updBox h3{font-size:17px}
+#updBox p{margin-top:4px;white-space:pre-line;font-size:14px}
+#updBox[hidden],#updErr[hidden],.notes[hidden]{display:none}
+.notes{margin:4px 0 8px;white-space:pre-line;font-size:14px}
+#updErr{margin-top:12px;color:var(--low);font-size:14px}
+#jTiles b small{font-size:13px;font-weight:600;color:var(--muted)}
+.fillRow{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;padding:15px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--text);font:500 15px system-ui,sans-serif;text-align:left}
+.fillRow:first-child{border-top:0}
+.fillRow small{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:500}
+.fillRow b{font-weight:700}
+.fillRow>span:last-child{flex:none;text-align:right}
+.row.due1 b{color:var(--mid,#c77700)}.row.due2 b{color:var(--low)}
+.dlg label{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
+.dlg label .field.in{margin:6px 0 0;color:var(--text);font-size:16px}
+#carKeys{margin:4px 0 14px}#carKeys summary{padding:10px 0;color:var(--accent);font-weight:700;font-size:14px}
+/* Trascina per aggiornare, solo in Vicino */
+html.pulls{overscroll-behavior-y:none}
+#pull{position:fixed;left:50%;top:calc(var(--hx) - 62px);z-index:4;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.2);opacity:0;pointer-events:none}
+#pull svg{width:22px;height:22px;margin:11px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
+#pull.go{opacity:1}
+#pull.go svg{animation:spin .8s linear infinite}
+#pull.end{transition:opacity .25s}
+@keyframes spin{to{transform:rotate(360deg)}}
+#t-vicino.back{transition:transform .3s cubic-bezier(.2,.8,.3,1)}
+/* Mappa: tutto lo schermo sotto la testata piccola */
+body.mapon{overflow:hidden}
+#map{position:fixed;top:var(--hc);left:0;right:0;bottom:0;z-index:0;background:var(--track);font:inherit}
+#map.night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88)}
+#mapTop{position:fixed;top:calc(var(--hc) + 10px);left:14px;right:14px;z-index:2}
+#mapTop .fuelTag{margin:0;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+#mapBtns{position:fixed;right:14px;bottom:128px;z-index:2;display:flex;flex-direction:column;gap:10px}
+#mapBtns button{width:48px;height:48px;border:0;border-radius:24px;background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.25)}
+#mapBtns button[hidden]{display:none}
+#mapBtns svg,.mcar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.mapon #note{position:fixed;top:calc(var(--hc) + 62px);left:14px;right:14px;z-index:2;padding:10px 16px;border-radius:20px;background:var(--card);box-shadow:0 2px 12px rgba(0,0,0,.18)}
+.leaflet-bottom{bottom:92px}
+.leaflet-container .leaflet-control-attribution{padding:2px 8px;border-radius:8px 0 0 8px;background:var(--glass);color:var(--label);font-size:11px}
+.leaflet-container .leaflet-control-attribution a{color:var(--label)}
+.pill{display:flex;align-items:center;justify-content:center;border-radius:14px;background:var(--card);color:var(--text);font:700 13px system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px var(--edge),0 1px 6px rgba(0,0,0,.35)}
+.pill.top{background:var(--ok);color:#fff}
+:root[data-theme=dark] .pill.top,:root[data-theme=amoled] .pill.top{color:#04140b}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .pill.top{color:#04140b}}
+.pill.fav{box-shadow:inset 0 0 0 2px var(--accent),0 1px 6px rgba(0,0,0,.35)}
+.mdot{border-radius:50%;background:var(--muted);border:2px solid var(--card)}
+.me{border-radius:50%;background:#0a6cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,108,255,.22),0 1px 4px rgba(0,0,0,.4)}
+.mcar{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--accent);color:var(--onacc);border:3px solid var(--card);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--text)}
+.leaflet-popup-content-wrapper{border-radius:20px}
+.leaflet-popup-content{font:14px system-ui,sans-serif}
+.leaflet-popup-content .btn{height:40px;font-size:14px;margin-top:10px}
+.leaflet-popup-content img{display:block;width:100%;height:auto;margin-bottom:6px}
+.carImg{display:block;width:100%;height:auto;max-width:300px;margin:-6px auto 10px}
+.carStage{position:relative;margin:-22px -22px 0;padding:16px 22px 0;border-radius:28px 28px 0 0;overflow:hidden}
+/* Sfondo: in basso sfuma nella scheda, così il testo resta leggibile in ogni tema */
+.scene{position:absolute;top:0;right:0;bottom:0;left:0;transform:translateZ(0);background-size:cover;background-position:50% 50%;-webkit-mask-image:linear-gradient(#000 76%,transparent 99%);mask-image:linear-gradient(#000 76%,transparent 99%)}
+.paints{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 16px}
+.paints button{width:44px;height:44px;padding:0;border:0;border-radius:50%;box-shadow:inset 0 0 0 1px var(--edge),inset 0 9px 12px -7px rgba(255,255,255,.55)}
+.paints .on{outline:2.5px solid var(--accent);outline-offset:3px}
+.paints .own{background:conic-gradient(#e33,#ec3,#3b4,#3cc,#36e,#c3c,#e33)}
+#paintCar img{display:block;width:78%;height:auto;max-width:300px;margin:-14px auto -16px}
+#paintOwn .sl{margin-bottom:16px;background:var(--bar)}
+.openCar{margin:12px 0 0!important;padding:12px 14px;border-radius:16px;background:rgba(255,107,87,.16);color:var(--text)!important;font-weight:600}
+.openCar small{display:block;margin-top:2px;font-weight:400}
+.picks{margin-bottom:12px}
+.picks button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0;border:0;border-bottom:1px solid var(--edge);background:none;color:var(--text);font:500 16px system-ui,sans-serif;text-align:left}
+.picks button::after{content:"";flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--muted)}
+.picks .on::after{box-shadow:inset 0 0 0 6px var(--accent)}
+.wx{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(#000 70%,transparent 96%);mask-image:linear-gradient(#000 70%,transparent 96%)}
+.wx i{position:absolute;left:-10px;right:-130px;top:-245px;bottom:0;will-change:transform}
+.rain i{animation:rain .62s linear infinite;opacity:.6}
+.rain.near i{animation-duration:.45s;opacity:.38}
+.snow i{animation:snow 9s linear infinite;opacity:.7}
+.snow.near i{animation-duration:6s;opacity:.85}
+.flash{background:#dfe9ff;opacity:0;animation:flash 11s linear 4s infinite}
+.still .wx,.still .wx i{animation-play-state:paused}
+@keyframes rain{to{transform:translate(-60px,240px)}}
+@keyframes snow{to{transform:translate(0,200px)}}
+@keyframes flash{0%,3.5%,100%{opacity:0}1%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.wx i,.flash{animation:none}}
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 10px;margin:8px 0 14px}
+.scenes button{padding:0;border:0;background:none;color:var(--label);font:600 12px system-ui,sans-serif;text-align:center}
+.scenes i{position:relative;display:block;height:60px;margin-bottom:6px;border-radius:16px;background:var(--track) center/cover;box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden}
+.scenes i img{position:absolute;left:8%;bottom:2%;width:84%;height:auto}
+.scenes .on{color:var(--accent)}
+.scenes .on i{outline:2.5px solid var(--accent);outline-offset:2px}
+.scenes i b{position:absolute;top:0;right:0;bottom:0;left:0;background:center/cover;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
+.carMove{position:relative;max-width:300px;margin:0 auto}
+.carMove .carImg{margin:0 auto 10px;max-width:none}
+/* Fari: posizione sulla foto di tre quarti che manda BMW */
+.lamp{position:absolute;left:71.4%;top:52%;width:0;height:0;opacity:0;pointer-events:none}
+.lamp.far{left:86.2%}
+.lamp:before,.lamp:after{content:"";position:absolute;transform:translate(-50%,-50%)}
+.lamp:before{width:150px;height:110px;background:radial-gradient(closest-side,rgba(214,232,255,.85),rgba(170,205,255,.32) 45%,transparent)}
+.lamp:after{width:46px;height:18px;border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
+.lamp.far:before{width:80px;height:70px}
+.lamp.far:after{width:12px;height:14px}
+.wheel{position:absolute;width:240px;height:240px;will-change:transform}
+.adv h3{font-size:20px;font-weight:700}
+.adv h3.now{color:var(--low)}
+.adv h3.good{color:var(--ok)}
+.adv p{margin-top:6px;font-size:15px}
+.adv .track{height:12px;margin-top:14px}
+.adv .track i{display:block;height:100%;border-radius:10px;background:var(--ok)}
+.adv .track i.low{background:var(--low)}
+.adv small{display:block;margin-top:8px;color:var(--muted);font-size:12px}
+.adv .btn{margin-top:14px}
+.fillAt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px;padding:10px 18px;border:0;border-radius:22px;background:var(--track);color:var(--text);font:14px system-ui,sans-serif;text-align:left}
+small+.fillAt{margin-top:14px}
+.fillAt span:first-child{min-width:0}
+.fillAt span:last-child{flex:none;text-align:right}
+.fillAt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.adv .fillAt small{margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<header id="hdr"><h1 id="title" data-i18n="app_name">Fuelly</h1><div id="bar" data-i18n="app_name">Fuelly</div></header>
+<div id="pull" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300"/><path d="M19.500 3.500v4h-4"/></svg></div>
+<p id="note" role="status" hidden></p>
+
+<section class="on" id="t-vicino">
+  <div class="card pad" id="updBox" hidden>
+    <h3 id="updT"></h3>
+    <p id="updN"></p>
+    <div class="nbtns"><button class="alt" id="updNo" data-i18n="later">Non ora</button><button id="updGo"></button></div>
+  </div>
+  <div id="favBox"></div>
+  <div id="carBox"></div>
+  <div class="card pad" id="hero">
+    <div id="heroBox">
+      <div id="pct" class="pr">--</div>
+      <div id="state" data-i18n="reading">Lettura in corso…</div>
+      <div class="track" id="heroTrack"><div id="fill"></div></div>
+      <div id="heroScale" class="pr"></div>
+    </div>
+    <div id="askBox" hidden>
+      <div id="pct2" style="font-size:26px;font-weight:600" data-i18n="where_are_you">Dove cerchi?</div>
+      <p style="margin-top:8px;font-size:15px" data-i18n="where_text">Usa la posizione del telefono o scegli un comune.</p>
+      <button class="btn" data-act="gps" data-i18n="use_my_position">Usa la mia posizione</button>
+      <button class="btn sec" data-act="town" data-i18n="choose_town">Scegli un comune</button>
+    </div>
+  </div>
+  <div class="grid" id="tiles"></div>
+</section>
+
+<section id="t-mappa">
+  <div id="map"></div>
+  <div id="mapTop"><button class="fuelTag"></button></div>
+  <div id="mapBtns"><button id="mCar" hidden aria-label="La tua BMW" data-i18n-aria-label="your_bmw"><svg viewBox="0 0 24 24"><path d="M4 16v-3.500l2-5.500h12l2 5.500V16z"/><path d="M4 12.500h16M6 16v2.500M18 16v2.500"/></svg></button><button id="mMe" aria-label="Centro della zona" data-i18n-aria-label="center"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/></svg></button></div>
+</section>
+
+<section id="t-cerca">
+  <input class="field" id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Comune, marca o via" data-i18n-placeholder="search_hint" aria-label="Cerca" data-i18n-aria-label="search">
+  <div id="found"></div>
+  <h2 data-i18n="search_area">Zona di ricerca</h2>
+  <div class="card pad">
+    <div class="lbl"><span data-i18n="center">Centro</span><b id="placeVal"></b></div>
+    <button class="btn" id="gpsBtn" data-act="gps">Usa la mia posizione</button>
+    <p id="locMsg" role="status" hidden></p>
+    <button class="btn sec" id="locSet" hidden data-i18n="open_settings">Apri le impostazioni</button>
+    <div class="lbl gap"><span data-i18n="radius">Raggio</span><b id="radVal"></b></div>
+    <input type="range" class="sl" id="rad" min="1" max="50" step="1" aria-label="Raggio" data-i18n-aria-label="radius">
+    <div class="scale" style="padding-bottom:6px"><span>1 km</span><span>50 km</span></div>
+    <div class="lbl"><span data-i18n="service">Servizio</span></div>
+    <div class="seg full" id="modeSeg" style="margin-bottom:0"><button data-v="any" data-i18n="cheapest">Più basso</button><button data-v="self" data-i18n="self">Self</button><button data-v="served" data-i18n="served">Servito</button></div>
+  </div>
+  <div id="nearBox">
+    <div class="hh"><h2 id="listT"></h2><div class="seg" id="sortSeg"><button data-v="price" class="on" data-i18n="price">Prezzo</button><button data-v="km" data-i18n="distance">Distanza</button></div></div>
+    <div class="card" id="list"></div>
+  </div>
+</section>
+
+<section id="t-storico">
+  <div class="seg full" id="hView" hidden><button data-v="prices" class="on" data-i18n="view_prices">Prezzi</button><button data-v="car" data-i18n="view_car">La mia auto</button></div>
+  <div id="hCar" hidden>
+    <div class="grid" id="jTiles"></div>
+    <p class="sub" id="jNote"></p>
+    <h2 data-i18n="services">Scadenze</h2>
+    <div class="card" id="jDue"></div>
+    <div class="hh"><h2 data-i18n="fills">Rifornimenti</h2></div>
+    <div class="card" id="jFills"></div>
+    <button class="btn sec" id="jAdd" style="margin:0 0 14px" data-i18n="fill_add">Aggiungi un rifornimento</button>
+    <p class="sub" data-i18n="fills_text">Fuelly registra un rifornimento quando i litri salgono. Litri, distributore e prezzo sono stimati finché non li correggi: tocca una voce per cambiarla o cancellarla.</p>
+  </div>
+  <div id="hPrices">
+  <button class="fuelTag"></button>
+  <select class="field" id="hWho" aria-label="Storico di" data-i18n-aria-label="history_of"></select>
+  <div class="card pad">
+    <div class="seg" id="hRange"><button data-v="30" class="on" data-i18n="d30">30 giorni</button><button data-v="90" data-i18n="d90">90 giorni</button><button data-v="180" data-i18n="d180">6 mesi</button></div>
+    <div id="hChart"></div>
+  </div>
+  <div class="grid" id="hTiles"></div>
+  <div id="hDays"></div>
+  <h2 data-i18n="averages_long">Medie in Italia</h2>
+  <div class="grid" id="aTiles"></div>
+  <div id="aList"></div>
+  </div>
+</section>
+
+<section id="t-dettagli">
+  <h2 data-i18n="my_fuel">Carburante preferito</h2>
+  <div class="card pad">
+    <div class="seg full fuelSeg"></div>
+    <p data-i18n="my_fuel_text">Vale per tutta l'app: prezzi vicini, mappa, ricerca e storico.</p>
+  </div>
+  <h2 data-i18n="price_data">Dati dei prezzi</h2>
+  <div class="card pad">
+    <div id="dataBox"></div>
+    <button class="btn" id="refresh"></button>
+    <p style="margin-top:12px" data-i18n="auto_update_text">I prezzi si aggiornano da soli circa ogni 12 ore, anche con l'app chiusa, e quando apri l'app. Il Ministero pubblica i dati una volta al giorno, quindi non sono in tempo reale.</p>
+  </div>
+  <h2 data-i18n="your_bmw">La tua BMW</h2>
+  <div class="card pad">
+    <div id="carNone">
+      <p data-i18n="car_text">Collega l'auto e Fuelly ti dice quando conviene fare il pieno. Usa il servizio ufficiale BMW CarData, in sola lettura.</p>
+      <input class="field in" id="carId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID" aria-label="Client ID">
+      <p data-i18n="car_how">Il Client ID è nel portale My BMW, in BMW CarData. L'interruttore "Richiedi accesso all'API CarData" deve essere acceso.</p>
+      <button class="btn" id="carGo" data-i18n="car_connect">Collega l'auto</button>
+    </div>
+    <div id="carWait" hidden>
+      <p data-i18n="car_confirm">Apri la pagina di BMW, accedi e conferma questo codice. Poi torna qui: il collegamento si completa da solo.</p>
+      <div id="carCode" class="pr"></div>
+      <button class="btn" id="carOpen" data-i18n="car_open">Apri la pagina di BMW</button>
+      <button class="btn sec" id="carCancel" data-i18n="cancel">Annulla</button>
+    </div>
+    <div id="carOn" hidden>
+      <div id="carRows"></div>
+      <button class="btn" id="carRead"></button>
+      <div class="lbl gap"><span data-i18n="car_fuel">Carburante dell'auto</span></div>
+      <div class="seg full" id="carFuel"><button data-v="benzina" data-i18n="benzina">Benzina</button><button data-v="gasolio" data-i18n="gasolio">Gasolio</button></div>
+      <div class="lbl"><span data-i18n="car_show">Distributori nella scheda dell'auto</span></div>
+      <div class="seg full" id="carShow"><button data-v="favorites" data-i18n="show_favorites">I miei preferiti</button><button data-v="near" data-i18n="show_near">Il più economico</button></div>
+      <p id="carShowNote" hidden style="margin-bottom:14px" data-i18n="show_none">Non hai ancora preferiti: tocca la stella di un distributore. Intanto vedi il più economico vicino.</p>
+      <div id="paintBox" hidden>
+        <div class="lbl"><span data-i18n="paint">Colore dell'auto</span></div>
+        <div id="paintCar"></div>
+        <div class="paints" id="paints" role="group" aria-label="Colore dell'auto" data-i18n-aria-label="paint"></div>
+        <div id="paintOwn" hidden>
+          <input type="range" class="sl hue" id="pHue" min="0" max="359" step="1" aria-label="Tinta" data-i18n-aria-label="paint_hue">
+          <input type="range" class="sl" id="pSat" min="0" max="100" step="1" aria-label="Intensità" data-i18n-aria-label="paint_sat">
+          <input type="range" class="sl" id="pLum" min="6" max="90" step="1" aria-label="Luminosità" data-i18n-aria-label="paint_lum">
+        </div>
+      </div>
+      <div id="sceneBox" hidden>
+        <div class="lbl"><span data-i18n="scene">Sfondo dietro l'auto</span></div>
+        <div class="scenes" id="scenes" role="group" aria-label="Sfondo dietro l'auto" data-i18n-aria-label="scene"></div>
+        <p style="margin-bottom:14px" data-i18n="scene_text">Automatico segue il sole: montagna di giorno, tramonto all'alba e al tramonto, città di notte.</p>
+        <p id="weatherInfo" style="margin:-6px 0 14px;color:var(--label)" hidden></p>
+        <p style="margin:-8px 0 14px"><a href="https://open-meteo.com/" data-i18n="weather_by">Dati meteo di Open-Meteo.com</a> · <a href="https://aviationweather.gov/" data-i18n="stations_by">Osservazioni: aviationweather.gov</a></p>
+      </div>
+      <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
+      <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
+      <button class="btn sec" id="carTest" hidden style="margin:0 0 14px" data-i18n="test_notification">Invia una notifica di prova</button>
+      <div class="lbl"><span data-i18n="open_notify">Avvisami se resta aperto qualcosa</span></div>
+      <div class="seg full" id="openNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
+      <p id="openNote" style="margin-bottom:14px"></p>
+      <div class="lbl"><span data-i18n="due_notify">Avvisami delle scadenze</span></div>
+      <div class="seg full" id="dueNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
+      <button class="btn sec" id="carAllow" hidden data-i18n="allow_notifications">Consenti le notifiche</button>
+      <p data-i18n="advice_text">Il consiglio guarda litri, autonomia, km che fai al giorno e andamento dei prezzi negli ultimi 7 giorni. Non è una previsione. Controlla i litri di un pieno qui sotto.</p>
+      <details id="carKeys" hidden><summary data-i18n="car_keys">Dati che manda la tua auto</summary><div id="carKeyRows"></div><p data-i18n="car_keys_text">Quelli segnati con "no" non arrivano da questa auto o non sono ancora arrivati: Fuelly nasconde ciò che manca.</p></details>
+      <button class="btn sec" id="carOff" data-i18n="car_disconnect">Scollega l'auto</button>
+    </div>
+    <p id="carErr" role="status" hidden></p>
+  </div>
+  <h2 data-i18n="tank">Serbatoio</h2>
+  <div class="card pad">
+    <div class="lbl"><span data-i18n="full_tank">Litri di un pieno</span><b id="tankVal"></b></div>
+    <input type="range" class="sl" id="tank" min="10" max="100" step="1" aria-label="Litri di un pieno" data-i18n-aria-label="full_tank">
+    <p data-i18n="tank_text">Serve a calcolare quanto risparmi su un pieno.</p>
+  </div>
+  <h2 data-i18n="nav">Navigatore</h2>
+  <div class="card pad">
+    <div class="picks" id="navs" role="group" aria-label="Navigatore" data-i18n-aria-label="nav"></div>
+    <p data-i18n="nav_text">Si usa per "Portami lì" verso i distributori e l'auto parcheggiata.</p>
+  </div>
+  <h2 translate="no">Language · Lingua</h2>
+  <div class="card pad" translate="no">
+    <div class="seg full" id="langSeg" style="margin-bottom:0"><button data-v="auto" data-i18n="auto">Automatica</button><button data-v="it">Italiano</button><button data-v="en">English</button></div>
+  </div>
+  <h2 data-i18n="appearance">Aspetto</h2>
+  <div class="card pad">
+    <div class="seg full" id="themeSeg" style="margin-bottom:12px"><button data-v="auto" data-i18n="auto_theme">Automatico</button><button data-v="light" data-i18n="theme_light">Chiaro</button><button data-v="dark" data-i18n="theme_dark">Scuro</button><button data-v="amoled">Amoled</button><button data-v="dynamic" data-i18n="theme_dynamic">Dinamico</button></div>
+    <p id="dynNote" hidden data-i18n="dynamic_note">Dinamico richiede Android 12 o superiore.</p>
+    <p data-i18n="theme_text">Automatico segue il tema di Android. Dinamico usa i colori del tuo sfondo.</p>
+  </div>
+  <h2>Widget</h2>
+  <div class="card pad">
+    <div class="lbl"><span data-i18n="background_opacity">Opacità dello sfondo</span><b id="wOpaVal"></b></div>
+    <input type="range" class="sl" id="wOpa" min="0" max="100" step="5" aria-label="Opacità dello sfondo del widget" data-i18n-aria-label="widget_background_opacity">
+    <p data-i18n="opacity_text">Più è bassa, più si vede lo sfondo del telefono. A 0% il widget è del tutto trasparente.</p>
+    <div id="pinBox" hidden>
+      <p style="margin-top:12px" data-i18n="widget_text">Litri, consiglio e distributore nella schermata Home. Per ridimensionarlo tienilo premuto.</p>
+      <button class="btn" id="pin" data-i18n="widget_add">Aggiungi il widget</button>
+    </div>
+  </div>
+  <h2 data-i18n="updates">Aggiornamenti</h2>
+  <div class="card pad">
+    <div id="updRows"></div>
+    <p id="updNotes" class="notes" hidden></p>
+    <button class="btn" id="updBtn"></button>
+    <p id="updErr" role="status" hidden></p>
+    <button class="btn sec" id="updPage" hidden data-i18n="update_page">Apri la pagina di GitHub</button>
+  </div>
+  <h2 data-i18n="info">Informazioni</h2>
+  <div class="card pad">
+    <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuelly non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
+    <p style="margin-top:8px" data-i18n="privacy_text">Nessuna pubblicità e nessun tracciamento: posizione, preferiti e storico restano sul telefono.</p>
+    <button class="btn sec" id="source" data-i18n="open_source">Apri la fonte dei dati</button>
+    <p style="margin-top:8px" data-i18n="credits">Mappa: Leaflet (licenza BSD) e © OpenStreetMap contributors. Fuelly non è un'app di BMW.</p>
+    <p id="ver" style="margin-top:12px;text-align:center"></p>
+  </div>
+</section>
+
+<nav>
+  <button class="on" data-tab="vicino" data-title="Fuelly" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
+  <button data-tab="mappa" data-title="Mappa" data-i18n-data-title="map"><svg viewBox="0 0 24 24"><path d="M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z"/><path d="M9 4v13M15 7v13"/></svg><span data-i18n="map">Mappa</span></button>
+  <button data-tab="cerca" data-title="Cerca" data-i18n-data-title="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span data-i18n="search">Cerca</span></button>
+  <button data-tab="storico" data-title="Storico" data-i18n-data-title="history"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span data-i18n="history">Storico</span></button>
+  <button data-tab="dettagli" data-title="Dettagli" data-i18n-data-title="details"><svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg><span data-i18n="details">Dettagli</span></button>
+</nav>
+<div class="ov" id="dlg" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dT" tabindex="-1">
+    <h3 id="dT"></h3>
+    <div class="dbody" id="dBody"></div>
+    <div class="nbtns"><button id="dGo" data-i18n="navigate">Portami lì</button><button class="alt" id="dFav"></button></div>
+    <button class="lnk" id="dClose" data-i18n="close">Chiudi</button>
+  </div>
+</div>
+<script src="leaflet.js"></script>
+<script src="i18n.js"></script>
+<script src="scenes.js"></script>
+<script>
+applyI18n();
+var el = function(id){ return document.getElementById(id); };
+var A = window.app, S = {}, sort = 'price', hRange = 30, hWho = 0, openId = 0, qText = '';
+var FUELS = ['benzina', 'gasolio', 'hvo', 'gpl', 'metano'];
+function parse(s){ try { return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function num(v, d){ return v.toLocaleString(LOC, {minimumFractionDigits: d, maximumFractionDigits: d}); }
+function euro(v){ return num(v, 3); }
+function unit(){ return S.fuel === 'metano' ? '€/kg' : '€/L'; }
+function dist(k){ return k < 1 ? Math.max(10, Math.round(k * 100) * 10) + ' m' : num(k, k < 10 ? 1 : 0) + ' km'; }
+// Le date dei dati sono giorni, senza ora: si leggono a mezzogiorno per non cambiare giorno con il fuso.
+function dayOf(d){ return new Date(d + 'T12:00:00'); }
+function shortDay(d){ return dayOf(d).toLocaleDateString(LOC, {day: 'numeric', month: 'short'}); }
+function longDay(d){ return dayOf(d).toLocaleDateString(LOC, {day: 'numeric', month: 'long', year: 'numeric'}); }
+function isFav(id){ return (S.favorites || []).indexOf(id) >= 0; }
+function tabNow(){ return document.querySelector('nav button.on').dataset.tab; }
+
+// Barra in basso: ogni scheda ha il suo titolo grande.
+var tabs = [].slice.call(document.querySelectorAll('nav button'));
+function openTab(b, dir){
+  tabs.forEach(function(x){ x.classList.toggle('on', x === b); });
+  [].forEach.call(document.querySelectorAll('section'), function(x){ x.classList.toggle('on', x.id === 't-' + b.dataset.tab); });
+  el('title').textContent = el('bar').textContent = b.dataset.title;
+  document.body.classList.toggle('mapon', b.dataset.tab === 'mappa');
+  document.documentElement.classList.toggle('pulls', b.dataset.tab === 'vicino');
+  window.scrollTo(0, 0);
+  window.dispatchEvent(new Event('scroll')); // la testata si adatta alla mappa
+  if (el('title').animate) el('title').animate([{opacity: 0, transform: 'translateY(-50%) scale(.94)'}, {opacity: 1, transform: 'translateY(-50%)'}], {duration: 240, easing: 'ease-out'});
+  draw();
+  // Con lo swipe la scheda entra scorrendo dal lato da cui si arriva.
+  var sec = el('t-' + b.dataset.tab);
+  if (dir && sec.animate){
+    sec.animate([{transform: 'translateX(' + dir * 36 + 'px)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 220, easing: 'ease-out'});
+  }
+  // La barra in basso segue la scheda attiva.
+  if (b.scrollIntoView) b.scrollIntoView({inline: 'nearest', block: 'nearest'});
+}
+tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
+
+// Swipe a sinistra/destra per passare alla scheda dopo/prima. Non vale dove si trascina
+// già qualcosa (cursori, grafico) né sui bordi dello schermo (gesti di Android).
+(function(){
+  var start = null;
+  document.addEventListener('touchstart', function(e){
+    var t = e.touches[0];
+    var skip = !el('dlg').hidden || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .chart, #t-mappa, nav')) ||
+      t.clientX < 24 || t.clientX > window.innerWidth - 24;
+    start = skip ? null : {x: t.clientX, y: t.clientY, t: Date.now()};
+  }, {passive: true});
+  document.addEventListener('touchend', function(e){
+    if (!start) return;
+    var t = e.changedTouches[0], dx = t.clientX - start.x, dy = t.clientY - start.y, fast = Date.now() - start.t < 700;
+    start = null;
+    if (!fast || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    var i = tabs.findIndex(function(x){ return x.classList.contains('on'); });
+    var next = tabs[i + (dx < 0 ? 1 : -1)];
+    if (next) openTab(next, dx < 0 ? 1 : -1);
+  }, {passive: true});
+  document.addEventListener('touchcancel', function(){ start = null; }, {passive: true});
+})();
+// Trascina verso il basso in Vicino, dalla cima della pagina: controlla prezzi e auto e l'auto arriva di nuovo.
+var pullDone = 0, pulling = 0;
+(function(){
+  var from = null, d = 0, NEED = 72, sec = el('t-vicino'), ball = el('pull');
+  function place(v){
+    sec.style.transform = v ? 'translateY(' + v * .6 + 'px)' : '';
+    ball.style.opacity = Math.min(1, v / NEED);
+    ball.style.transform = 'translateY(' + v * .35 + 'px) rotate(' + v * 3 + 'deg)';
+  }
+  function reset(){ from = null; d = 0; sec.classList.add('back'); sec.style.transform = ''; ball.style.transform = ''; ball.style.opacity = ''; }
+  document.addEventListener('touchstart', function(e){
+    from = null;
+    if (pulling || e.touches.length > 1 || tabNow() !== 'vicino' || window.scrollY > 0 || !el('dlg').hidden) return;
+    from = {x: e.touches[0].clientX, y: e.touches[0].clientY, on: false};
+  }, {passive: true});
+  document.addEventListener('touchmove', function(e){
+    if (!from) return;
+    var x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
+    if (!from.on){
+      if (window.scrollY > 0 || y < -6 || Math.abs(x) > 12 && Math.abs(x) > y){ from = null; return; }
+      if (y < 12) return;
+      from.on = true; sec.classList.remove('back'); ball.classList.remove('end');
+    }
+    // Più si tira, più oppone resistenza.
+    d = 130 * (1 - Math.exp(-Math.max(0, y - 12) / 170));
+    place(d);
+  }, {passive: true});
+  document.addEventListener('touchend', function(){
+    if (!from || !from.on){ from = null; return; }
+    var go = d >= NEED;
+    reset();
+    if (!go) return;
+    pulling = Date.now(); pullDone = 0;
+    ball.classList.add('go');
+    A.pull();
+    arrive = true; carArrives();
+    // Una rotellina che si vede appena non dice niente: resta almeno un secondo.
+    setTimeout(window.pullCheck, 1000);
+    setTimeout(function(){ if (pulling && Date.now() - pulling > 39000) finish(); }, 40000);
+  }, {passive: true});
+  document.addEventListener('touchcancel', function(){ if (from) reset(); }, {passive: true});
+  function finish(){
+    pulling = 0; pullDone = Date.now();
+    ball.classList.add('end'); ball.classList.remove('go');
+    drawNote(); setTimeout(drawNote, 4100);
+  }
+  window.pullCheck = function(){
+    if (!pulling || Date.now() - pulling < 950 || (parse(A.state()) || {}).busy || (parse(A.car()) || {}).busy) return;
+    finish();
+  };
+})();
+// Il titolo si riduce mentre si scorre: sfuma il grande e compare il piccolo, ancorato al bordo
+// dell'intestazione che si accorcia insieme alla lista.
+(function(){
+  var hdr = el('hdr'), big = el('title'), small = el('bar'), hx = 220, hc = 60;
+  function paint(){
+    var delta = hx - hc, p = document.body.classList.contains('mapon') ? 1 : Math.min(1, Math.max(0, window.scrollY) / delta), h = hx - delta * p;
+    hdr.style.height = h + 'px';
+    big.style.top = (h * 0.5) + 'px';
+    big.style.opacity = Math.max(0, 1 - p / 0.55).toFixed(3);
+    small.style.opacity = Math.min(1, Math.max(0, (p - 0.25) / 0.6)).toFixed(3);
+  }
+  // Con la tastiera aperta la finestra si accorcia ma la larghezza no: la testata resta com'è, così la pagina non salta.
+  var wide = 0, tall = 0;
+  function layout(){
+    if (window.innerWidth === wide && window.innerHeight <= tall) return;
+    wide = window.innerWidth; tall = window.innerHeight;
+    hx = Math.round(Math.max(190, Math.min(280, tall * 0.27)));
+    document.documentElement.style.setProperty('--hx', hx + 'px');
+    paint();
+  }
+  window.addEventListener('scroll', paint, {passive: true});
+  window.addEventListener('resize', layout);
+  layout();
+})();
+// ---- Feedback aptico degli slider: un tick leggero per ogni valore cambiato dall'utente, un po' più forte a 0, 50 e 100 (lo sceglie Java).
+// ---- Elenchi
+var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.8z"/></svg>';
+function title(s){ return s.brand && !/^pompe bianche$/i.test(s.brand) ? s.brand : (s.name || t('unbranded')); }
+function where(s){ return s.address + (s.town ? ', ' + s.town + (s.prov ? ' (' + s.prov + ')' : '') : ''); }
+function item(s){
+  var f = isFav(s.id), sub = [];
+  if (s.km !== undefined) sub.push(dist(s.km));
+  if (s.highway) sub.push(t('highway'));
+  sub.push(where(s));
+  return '<div class="app tap' + (f ? ' fav' : '') + '" role="button" tabindex="0" data-id="' + s.id + '"><div class="ph" aria-hidden="true">' + esc(title(s).charAt(0).toUpperCase()) + '</div>' +
+    '<div class="mid"><div class="nm">' + esc(title(s)) + '</div><div class="ad">' + esc(sub.join(' · ')) + '</div></div>' +
+    '<div class="val"><b class="pr">' + (s.price === undefined ? '–' : euro(s.price)) + '</b><span>' + (s.price === undefined ? t('n_a') : t(s.self ? 'self_l' : 'served_l')) + '</span></div>' +
+    '<button class="star' + (f ? ' on' : '') + '" data-star="' + s.id + '" aria-pressed="' + f + '" aria-label="' + esc(t('favorite')) + '">' + STAR + '</button></div>';
+}
+function msg(k){ return '<p class="msg">' + t(k) + '</p>'; }
+function tile(k, v, wide){ return '<div class="tile"' + (wide ? ' style="grid-column:1/-1"' : '') + '><span>' + t(k) + '</span><b class="pr">' + v + '</b></div>'; }
+document.addEventListener('click', function(e){
+  var s = e.target.closest('[data-star]');
+  if (s){ A.toggleFavorite(+s.dataset.star); draw(); return; }
+  var town = e.target.closest('[data-town]');
+  if (town){
+    var w = towns[+town.dataset.town];
+    A.setTown(w.name + (w.prov ? ' (' + w.prov + ')' : ''), w.lat, w.lon);
+    el('q').value = qText = '';
+    draw(); window.scrollTo(0, 0);
+    return;
+  }
+  var r = e.target.closest('[data-id]');
+  if (r){ openStation(+r.dataset.id); return; }
+  var a = e.target.closest('[data-act]');
+  if (a && a.dataset.act === 'gps') askGps();
+  if (e.target.closest('.fuelTag')) openTab(tabs[4], 1);
+  if (a && a.dataset.act === 'car') A.carGo();
+  if (a && a.dataset.act === 'town'){ openTab(tabs[2], 1); el('q').focus(); }
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') closeDialog();
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role=button]')){ e.preventDefault(); e.target.click(); }
+});
+
+// ---- Pulsanti a scelta
+function seg(box, now, pick){
+  [].forEach.call(box.querySelectorAll('button'), function(b){
+    b.classList.toggle('on', b.dataset.v === String(now));
+    b.setAttribute('aria-pressed', b.dataset.v === String(now));
+    b.onclick = function(){ pick(b.dataset.v); };
+  });
+}
+[].forEach.call(document.querySelectorAll('.fuelSeg'), function(b){
+  b.innerHTML = FUELS.map(function(f){ return '<button data-v="' + f + '">' + t(f) + '</button>'; }).join('');
+});
+
+// ---- Schede
+function draw(){
+  S = parse(A && A.state()) || {};
+  [].forEach.call(document.querySelectorAll('.fuelSeg'), function(b){ seg(b, S.fuel, function(v){ A.set('fuel', v); draw(); }); });
+  [].forEach.call(document.querySelectorAll('.fuelTag'), function(b){ b.innerHTML = t(S.fuel) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; b.setAttribute('aria-label', t('my_fuel') + ': ' + t(S.fuel)); });
+  checkGps();
+  drawUpdate();
+  drawNote();
+  ({vicino: drawNear, mappa: drawMap, cerca: drawSearch, storico: drawHistory, dettagli: drawDetails})[tabNow()]();
+}
+// "Usa la mia posizione": il pulsante dice cosa sta succedendo; trovata la posizione, l'elenco sotto si aggiorna.
+var gpsAsked = -1, gpsDone = 0;
+function askGps(){
+  if (S.locating && gpsAsked >= 0) return;
+  gpsAsked = S.fixes || 0;
+  A.useGps();
+}
+function checkGps(){
+  if (gpsAsked < 0) return;
+  if ((S.fixes || 0) > gpsAsked){
+    gpsAsked = -1; gpsDone = Date.now();
+    setTimeout(draw, 3100);
+  } else if (S.locationError) gpsAsked = -1;
+}
+// Riga sotto il titolo: solo se c'è qualcosa da sapere (niente posizione, errore, dati vecchi).
+function drawNote(){
+  var k = '', n = el('note'), bad = true;
+  var age = S.date ? Math.floor((Date.now() - dayOf(S.date)) / 86400000) : 0;
+  var here = tabNow() === 'cerca';   // lì lo dicono già il pulsante e la riga sotto
+  if (S.locationError && !here) k = t('loc_' + S.locationError);
+  else if (!S.ready && S.error) k = t('err_' + S.error);
+  else if (S.ready && age > 3) k = t('old_data', longDay(S.date));
+  else if (S.ready && S.locating && !here){ k = t('locating'); bad = false; }
+  else if (S.ready && Date.now() - gpsDone < 3000 && !here){ k = t('position_updated'); bad = false; }
+  else if (pullDone && Date.now() - pullDone < 4000){ bad = !!S.error; k = S.error ? t('err_' + S.error) : t('pull_done', S.date ? longDay(S.date) : ''); }
+  n.hidden = !k; n.textContent = k; n.className = bad ? 'bad' : '';
+}
+function drawNear(){
+  var d = S.ready ? parse(A.near(sort)) : null, favs = S.ready && S.favorites.length ? parse(A.favorites()) || [] : [];
+  var ask = S.ready && !S.place && !S.locating;
+  el('askBox').hidden = !ask; el('heroBox').hidden = ask;
+  var b = d && d.best, p = el('pct'), hero = el('hero');
+  p.className = 'pr' + (b ? '' : ' none');
+  hero.classList.toggle('tap', !!b);
+  if (b) hero.dataset.id = b.id; else delete hero.dataset.id;
+  if (b){
+    p.innerHTML = euro(b.price) + '<small>' + unit() + '</small>';
+    el('state').textContent = [t(S.fuel) + ' ' + t(b.self ? 'self_l' : 'served_l'), title(b), b.address, dist(b.km)].join(' · ');
+  } else {
+    p.textContent = t(!S.ready ? (S.busy ? 'downloading' : 'no_data') : S.locating && !S.place ? 'locating' : 'none_here');
+    el('state').textContent = !S.ready ? (S.busy ? t('first_download') : t('retry_details')) : S.place ? t('widen') : '';
+  }
+  drawCar();
+  // I preferiti già scritti nella scheda dell'auto non si ripetono in cima.
+  favs = favs.filter(function(s){ return S.fuel !== carShown.fuel || carShown.ids.indexOf(s.id) < 0; });
+  // La barra va dal prezzo più basso al più alto della zona; si riempie fino alla media.
+  var range = b && d.max > d.min;
+  el('heroTrack').hidden = el('heroScale').hidden = !range;
+  el('heroTrack').style.display = el('heroScale').style.display = range ? '' : 'none';
+  if (range){
+    el('fill').style.width = (d.avg - d.min) / (d.max - d.min) * 100 + '%';
+    el('heroScale').innerHTML = '<span>' + t('min') + ' ' + euro(d.min) + '</span><span>' + t('avg') + ' ' + euro(d.avg) + '</span><span>' + t('max') + ' ' + euro(d.max) + '</span>';
+  }
+  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + '</div>' : '';
+  el('tiles').innerHTML = b ? tile('area_average', euro(d.avg)) + tile('saving', num((d.avg - b.price) * S.tank, 2) + ' €') +
+    tile('nearest', dist(d.nearest.km)) + tile('stations', d.count) : '';
+}
+// Distributori vicini, in Cerca finché non si scrive qualcosa.
+function drawList(){
+  el('nearBox').hidden = qText.length > 1;
+  if (qText.length > 1) return;
+  var d = S.ready ? parse(A.near(sort)) : null, list = d ? d.list : [];
+  el('listT').textContent = t(S.fuel) + ' · ' + (S.place ? t(S.place === 'gps' ? 'within_you' : 'within_town', S.radius, S.placeName).replace(/^./, function(c){ return c.toLowerCase(); }) : t('stations').toLowerCase());
+  el('list').innerHTML = list.length ? list.map(item).join('') : msg(!S.ready ? (S.busy ? 'downloading' : 'no_data') : !S.place ? 'choose_area' : 'none_here');
+  seg(el('sortSeg'), sort, function(v){ sort = v; draw(); });
+}
+
+var towns = [], qTimer = 0;
+el('q').oninput = function(){ clearTimeout(qTimer); qTimer = setTimeout(function(){ qText = el('q').value.trim(); drawFound(); }, 150); };
+// La ricerca gira fuori dalla pagina: la risposta arriva a showFound e la tastiera non aspetta.
+function drawFound(){
+  if (qText.length > 1 && S.ready) A.search(qText); else paintFound(null);
+  drawList();
+}
+window.showFound = function(q, r){ if (q === qText && tabNow() === 'cerca') paintFound(r); };
+var foundHtml = '';
+function paintFound(r){
+  var h = '';
+  towns = r ? r.towns : [];
+  if (r){
+    if (towns.length) h += '<h2>' + t('towns') + '</h2><div class="card">' + towns.map(function(w, i){
+      return '<div class="row" role="button" tabindex="0" data-town="' + i + '"><span>' + esc(w.name) + (w.prov ? ' (' + esc(w.prov) + ')' : '') + '</span><b>' + t('n_stations', w.n) + '</b></div>';
+    }).join('') + '</div>';
+    if (r.stations.length) h += '<h2>' + t('stations') + (r.found > r.stations.length ? ' · ' + t('first_of', r.stations.length, r.found) : '') + '</h2><div class="card">' + r.stations.map(item).join('') + '</div>';
+    if (!h) h = '<div class="card">' + msg('nothing_found') + '</div>';
+  }
+  if (h !== foundHtml) el('found').innerHTML = foundHtml = h;
+}
+function slide(id, key, show){
+  var i = el(id);
+  i.oninput = function(){ i.style.setProperty('--f', (i.value - i.min) / (i.max - i.min)); show(i.value); };
+  i.onchange = function(){ A.set(key, i.value); S[key] = +i.value; if (key === 'radius') drawList(); };
+  return function(){ if (document.activeElement !== i || i.value !== String(S[key])){ i.value = S[key]; i.oninput(); } };
+}
+var setOpa;
+var setRad = slide('rad', 'radius', function(v){ el('radVal').textContent = v + ' km'; });
+var setTank = slide('tank', 'tank', function(v){ el('tankVal').textContent = v + ' L'; });
+function drawSearch(){
+  drawFound();
+  el('placeVal').textContent = S.locating ? t('locating') : S.place === 'gps' ? t('my_position') : S.placeName || t('not_chosen');
+  el('gpsBtn').textContent = t(S.locating ? 'locating' : 'use_my_position');
+  el('gpsBtn').disabled = !!S.locating;
+  var le = S.locationError;
+  var fresh = !le && Date.now() - gpsDone < 3000;
+  el('locMsg').hidden = !le && !fresh; el('locMsg').textContent = le ? t('loc_' + le) : fresh ? t('position_updated') : ''; el('locMsg').className = le ? 'bad' : '';
+  el('locSet').hidden = S.locationError !== 'denied' && S.locationError !== 'off';
+  setRad();
+  seg(el('modeSeg'), S.mode, function(v){ A.set('mode', v); draw(); });
+}
+el('locSet').onclick = function(){ A.openSettings(); };
+
+// ---- Storico
+var H = {};                      // risposte già arrivate, per distributore e carburante; si svuota quando cambiano i dati
+function hKey(id){ return id + '|' + S.fuel + '/' + S.mode; }
+function askHistory(id){ if (!H[hKey(id)]){ H[hKey(id)] = 'wait'; A.loadHistory(id); } return H[hKey(id)]; }
+window.showHistory = function(id, sel, list){
+  H[id + '|' + sel] = list;
+  if (openId === id && el('dHist')) paintChart(el('dHist'), H[hKey(id)], 90);
+  if (tabNow() === 'storico' && id === hWho) drawHistory();
+};
+function drawHistory(){
+  if (drawJournal()) return;
+  drawAverages();
+  var favs = S.ready ? parse(A.favorites()) || [] : [], w = el('hWho');
+  if (hWho && !favs.some(function(s){ return s.id === hWho; })) hWho = 0;
+  w.innerHTML = '<option value="0">' + t('italy_average') + '</option>' + favs.map(function(s){ return '<option value="' + s.id + '">★ ' + esc(title(s) + ' · ' + s.address) + '</option>'; }).join('');
+  w.value = hWho;
+  w.onchange = function(){ hWho = +w.value; drawHistory(); };
+  seg(el('hRange'), hRange, function(v){ hRange = +v; drawHistory(); });
+  var all = askHistory(hWho), pts = paintChart(el('hChart'), all, hRange), h = '';
+  if (pts.length > 1){
+    var v = pts.map(function(p){ return p.v; }), diff = v[v.length - 1] - v[0];
+    h = tile('lowest', euro(Math.min.apply(0, v))) + tile('highest', euro(Math.max.apply(0, v))) + tile('change', (diff > 0.0005 ? '+' : '') + euro(diff) + ' ' + unit(), true);
+  }
+  el('hTiles').innerHTML = h;
+  el('hDays').innerHTML = pts.length ? '<h2>' + t('last_days') + '</h2><div class="card">' + pts.slice(-14).reverse().map(function(p){
+    return '<div class="row"><span>' + shortDay(p.d) + '</span><b class="pr">' + euro(p.v) + '</b></div>';
+  }).join('') + '</div>' : '';
+}
+// Disegna la linea dei prezzi in "box" e restituisce i punti del periodo. Tocca o trascina per leggere un giorno.
+function paintChart(box, all, days){
+  if (!all || all === 'wait'){ box.innerHTML = msg('reading'); return []; }
+  var end = S.date ? +dayOf(S.date) : Date.now();
+  var pts = all.map(function(p){ return {d: p.d, v: p.v, t: +dayOf(p.d)}; }).filter(function(p){ return p.t > end - days * 86400000 - 1; });
+  if (pts.length < 2){ box.innerHTML = '<p class="msg">' + (pts.length ? t('history_starts', longDay(pts[0].d)) : t('history_empty')) + '</p>'; return pts; }
+  var W = 340, HH = 176, L = 40, R = 10, T = 10, B = 22, last = pts[pts.length - 1];
+  var lo = Math.min.apply(0, pts.map(function(p){ return p.v; })), hi = Math.max.apply(0, pts.map(function(p){ return p.v; }));
+  var step = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].filter(function(s){ return (hi - lo) / s <= 3; })[0] || 1;
+  lo = Math.floor(lo / step + 1e-6) * step; hi = Math.ceil(hi / step - 1e-6) * step;
+  if (hi - lo < step / 2){ lo -= step; hi += step; }
+  function X(t){ return L + (t - pts[0].t) / (last.t - pts[0].t) * (W - L - R); }
+  function Y(v){ return T + (hi - v) / (hi - lo) * (HH - T - B); }
+  var g = '', y;
+  for (var i = 0; (y = lo + i * step) < hi + step / 2; i++) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(y).toFixed(1) + '" y2="' + Y(y).toFixed(1) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (Y(y) + 3.5).toFixed(1) + '" text-anchor="end">' + num(y, step < 0.01 ? 3 : 2) + '</text>';
+  g += '<text x="' + L + '" y="' + (HH - 5) + '">' + shortDay(pts[0].d) + '</text><text x="' + (W - R) + '" y="' + (HH - 5) + '" text-anchor="end">' + shortDay(last.d) + '</text>';
+  var path = pts.map(function(p, i){ return (i ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join('');
+  box.innerHTML = '<div class="cread pr"></div><svg class="chart" viewBox="0 0 ' + W + ' ' + HH + '" role="img" aria-label="' + esc(t('chart_label')) + '">' + g +
+    '<path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<line class="cv" y1="' + T + '" y2="' + (HH - B) + '" stroke="var(--muted)" stroke-dasharray="3 3" display="none"/><circle r="4.500" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/></svg>';
+  var svg = box.querySelector('svg'), read = box.querySelector('.cread'), cv = box.querySelector('.cv'), dot = box.querySelector('circle');
+  function show(p, on){
+    read.innerHTML = euro(p.v) + ' ' + unit() + ' <small>· ' + shortDay(p.d) + '</small>';
+    dot.setAttribute('cx', X(p.t)); dot.setAttribute('cy', Y(p.v));
+    cv.setAttribute('x1', X(p.t)); cv.setAttribute('x2', X(p.t));
+    if (on) cv.removeAttribute('display'); else cv.setAttribute('display', 'none');
+  }
+  function at(e){
+    var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, best = pts[0];
+    pts.forEach(function(p){ if (Math.abs(X(p.t) - x) < Math.abs(X(best.t) - x)) best = p; });
+    show(best, true);
+  }
+  svg.onpointerdown = svg.onpointermove = at;
+  svg.onpointerleave = svg.onpointercancel = function(){ show(last, false); };
+  show(last, false);
+  return pts;
+}
+
+// ---- Auto
+function ago(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); }
+function carImg(c, cls){ return c.image ? '<img class="' + cls + '" src="https://auto.fuelly.invalid/auto.png?' + c.image + '" width="1125" height="675" alt="" onerror="this.remove()">' : ''; }
+// Cambiando colore la foto nuova ci mette un attimo: in Dettagli restano quelle vecchie finché è pronta, poi cambiano tutte insieme.
+var photo = '';
+function swapPhotos(c){
+  var k = '' + (c.image || ''), old, box, fresh;
+  if (k === photo) return;
+  photo = k;
+  old = [].slice.call(document.querySelectorAll('#paintCar img, #scenes img'));
+  if (!k || !old.length){ el('paintCar').innerHTML = carImg(c, ''); el('scenes').innerHTML = ''; return; }
+  box = document.createElement('div'); box.innerHTML = old.map(function(){ return carImg(c, ''); }).join('');
+  fresh = [].slice.call(box.children);
+  Promise.all(fresh.map(function(i){ return i.decode(); })).then(function(){
+    if (photo === k) old.forEach(function(o, i){ o.replaceWith(fresh[i]); });     // se intanto è stato scelto un altro colore, vale quello
+  }, function(){ if (photo === k) photo = '?'; });                                // si riprova al prossimo aggiornamento
+}
+var carKey = '', carShown = {fuel: '', ids: []};
+// All'apertura l'auto arriva dal fondo, frena e lampeggia due volte. Una volta sola, senza bloccare niente; mai se Android ha le animazioni spente.
+var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
+// Il sole si calcola dove sta l'auto, come il meteo.
+function sceneOf(c){ var car = c.lat !== undefined && c.lon !== undefined; return SCENES.now(c.scene, car ? c.lat : S.lat, car ? c.lon : S.lon, c.weather); }
+function carStage(c){
+  var n = sceneOf(c), fall = SCENES.falling(n);
+  return c.image ? '<div class="carStage" data-k="' + c.image + c.scene + n + '">' + (n ? '<div class="scene"></div>' : '') + fall[0] + '<div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div>' + fall[1] + '</div>' : '';
+}
+// Le ruote sulla foto BMW (1125 x 675), viste di tre quarti: centro del cerchione, matrice che trasforma un cerchio nella sua ellisse e mozzo.
+var PHOTO = {w: 1125, h: 675}, WHEELS = [{x: 252, y: 435.8, m: [33.8, 1, 50.4], hub: [.05, -.005]}, {x: 672.5, y: 464.7, m: [49.8, 1.4, 61.2], hub: [.015, 0]}];
+// Punto di fuga della foto, ricavato dalle due ruote (quella davanti è 1,214 volte quella dietro): avvicinandosi l'auto cresce da lì,
+// cioè si muove proprio nella direzione in cui guarda.
+var FROM = {x: -1.522, y: .446}, DRIVE = 1700, SETTLE = 450, TYRE = 1.2, PX = 240;
+// Il cerchione ha 5 gruppi di razze uguali: se ne prende uno senza freno dietro (a sinistra) e si ripete, così disco e pinza non girano con le razze.
+function wheelArt(img, v){
+  var c = document.createElement('canvas'), g = c.getContext('2d'), r = PX / 2 / TYRE, a = v.m[0], b = v.m[1], d = v.m[2], det = a * d - b * b, rad = Math.PI / 180, k;
+  c.width = c.height = PX;
+  g.translate(PX / 2, PX / 2); g.scale(r, r);
+  function photo(x, y){ g.transform(d / det, -b / det, -b / det, a / det, 0, 0); g.drawImage(img, -v.x - (a * x + b * y), -v.y - (b * x + d * y), PHOTO.w, PHOTO.h); }
+  // La gomma è nera e girando non si noterebbe: appena un accenno di scritta sul fianco.
+  g.strokeStyle = 'rgba(190,196,204,.3)'; g.lineWidth = .05;
+  [20, 200].forEach(function(x){ g.beginPath(); g.arc(0, 0, 1.1, x * rad, (x + 42) * rad); g.stroke(); });
+  g.fillStyle = '#0c0c0d'; g.beginPath(); g.arc(0, 0, .99, 0, 7); g.fill();
+  for (k = 0; k < 5; k++){
+    g.save(); g.rotate(k * 72 * rad);
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1.01, 163.5 * rad, 236.5 * rad); g.closePath(); g.clip();
+    photo(0, 0); g.restore();
+    // Un angolo del disco spunta vicino al mozzo: si copre.
+    g.save(); g.rotate(k * 72 * rad); g.strokeStyle = '#0c0c0d'; g.lineWidth = .3; g.beginPath(); g.arc(0, 0, .43, 229 * rad, 238 * rad); g.stroke(); g.restore();
+  }
+  g.save(); g.beginPath(); g.arc(0, 0, .13, 0, 7); g.clip(); photo(v.hub[0], v.hub[1]); g.restore();
+  return c;
+}
+// La stessa ruota mossa, come in una foto: a velocità piena le razze nitide sembrerebbero girare a scatti o al contrario.
+function blurred(art, arc){
+  var c = document.createElement('canvas'), g = c.getContext('2d'), n = 24;
+  c.width = c.height = PX; g.translate(PX / 2, PX / 2);
+  for (var k = 0; k < n; k++){ g.save(); g.rotate((k / (n - 1) - .5) * arc * Math.PI / 180); g.globalAlpha = 1 / (k + 1); g.drawImage(art, -PX / 2, -PX / 2); g.restore(); }
+  return c;
+}
+function drive(move, img){
+  var w = img.offsetWidth, small = 1 - (.887 * w + move.offsetLeft + 8) / ((.887 - FROM.x) * w), back = 1 / small - 1;
+  // "back" è la strada da fare, in distanze dal punto di vista: un passo dell'auto vale 0,214 e la ruota ha raggio 0,131 passi.
+  var turn = back / .214 / .131 * 180 / Math.PI, time = DRIVE + SETTLE, px = (.224 - FROM.x) * w, py = (.735 - FROM.y) * img.offsetHeight, body = [], roll = [], n = 68;
+  function add(at, left, dip){
+    body.push({offset: at, transform: 'scale(' + (1 / (1 + left * back)).toFixed(5) + ') translate(' + px + 'px,' + py + 'px) rotate(' + dip.toFixed(3) + 'deg) translate(' + -px + 'px,' + -py + 'px)'});
+    roll.push({offset: at, g: -left * turn, speed: Math.sqrt(left)});
+  }
+  // Frenata costante: la strada che resta cala con il quadrato del tempo; il muso si abbassa (perno sulla ruota dietro) e alla fine torna su.
+  for (var k = 0; k <= n; k++){
+    var q = k / n, e = Math.max(0, (q - .45) / .55);
+    add(q * DRIVE / time, (1 - q) * (1 - q), .55 * e * e * (3 - 2 * e));
+  }
+  add((DRIVE + SETTLE * .45) / time, 0, -.14);
+  add(1, 0, 0);
+  move.style.transformOrigin = FROM.x * 100 + '% ' + FROM.y * 100 + '%';
+  move.animate(body, {duration: time});
+  // Se BMW mandasse una foto di altre proporzioni le ruote non sarebbero lì: meglio ferme che storte.
+  if (Math.abs(img.naturalWidth / img.naturalHeight - PHOTO.w / PHOTO.h) > .015) return;
+  WHEELS.forEach(function(v){
+    var art = wheelArt(img, v), size = w / PHOTO.w * TYRE * 2 / PX;
+    [art, blurred(art, 26)].forEach(function(c, soft){
+      c.className = 'wheel';
+      c.style.left = (v.x / PHOTO.w * w - PX / 2) + 'px'; c.style.top = (v.y / PHOTO.w * w - PX / 2) + 'px';
+      move.insertBefore(c, move.querySelector('.lamp'));
+      c.animate(roll.map(function(r, k){
+        // Quella mossa copre la nitida ad alta velocità; da ferma la ruota disegnata lascia il posto alla foto.
+        var shown = soft ? Math.max(0, Math.min(1, (r.speed - .22) / .3)) : k > n ? 0 : 1;
+        return {offset: r.offset, opacity: shown, transform: 'matrix(' + [v.m[0] * size, v.m[1] * size, v.m[1] * size, v.m[2] * size, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg)'};
+      }), {duration: time}).onfinish = function(){ c.remove(); };
+    });
+  });
+}
+function calm(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function carArrives(){
+  var st = document.querySelector('.carStage'), img = st && st.querySelector('img');
+  if (!arrive || !img || !img.animate || tabNow() !== 'vicino') return;
+  if (calm() || st.querySelector('.wheel')){ arrive = false; return; }
+  if (!img.complete || !img.naturalWidth){ img.style.opacity = 0; img.onload = function(){ img.style.opacity = ''; carArrives(); }; return; }
+  // Con molti preferiti l'auto può stare più in basso: si aspetta che si veda.
+  var r = st.getBoundingClientRect();
+  if (r.top + r.height * .6 > window.innerHeight || r.bottom < 0) return;
+  arrive = false;
+  drive(st.querySelector('.carMove'), img);
+  [].forEach.call(st.querySelectorAll('.lamp'), function(l){
+    l.animate([{opacity: 0}, {opacity: 1, offset: .14}, {opacity: 1, offset: .3}, {opacity: 0, offset: .46}, {opacity: 0, offset: .54}, {opacity: 1, offset: .66}, {opacity: 1, offset: .82}, {opacity: 0}], {duration: 850, delay: DRIVE + SETTLE - 100});
+  });
+}
+window.addEventListener('scroll', function(){ if (arrive) carArrives(); }, {passive: true});
+// Anche tornando nell'app dopo un po', non dopo una breve uscita (navigatore, permessi).
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden){ hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 60000){ arrive = true; carArrives(); }
+});
+function drawCar(){
+  var c = parse(A.car()) || {}, a = c.advice, scene = sceneOf(c), key = JSON.stringify([c, S.fuel, scene]);
+  if (key === carKey){ carArrives(); return; }     // niente di nuovo: la foto non lampeggia
+  carKey = key;
+  var mine = c.show === 'favorites', rows = a && a.list && (mine || a.code !== 'full') ? a.list : [];
+  carShown = {fuel: c.fuel, ids: mine ? rows.map(function(s){ return s.id; }) : []};
+  if (!a){ el('carBox').innerHTML = ''; return; }
+  var facts = [t('litres_left', num(c.litres, 0), num(c.litres + a.fill, 0))];
+  if (c.range) facts.push(num(c.range, 0) + ' km');
+  if (a.days) facts.push(t('about_days', Math.max(1, Math.floor(a.days))));
+  var old = document.querySelector('.carStage');
+  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carStage(c) + '<h3 class="' + a.code + '">' + esc(a.phrase || t('adv_' + a.code)) + '</h3><p>' + (a.phrase ? t('adv_' + a.code) + '. ' : '') + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
+    (c.open && c.open.length ? '<p class="openCar">' + esc(c.open.join(', ').replace(/^./, function(x){ return x.toUpperCase(); })) + '<small>' + t('open_at', esc(ago(c.openAt))) + '</small></p>' : '') +
+    '<div class="track"><i class="' + (a.part <= .2 ? 'low' : '') + '" style="width:' + Math.round(a.part * 100) + '%"></i></div><small class="pr">' + esc(facts.join(' · ')) + (c.when ? '<br>' + t('sent_by_car', esc(ago(c.when))) : '') + '</small>' +
+    (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
+    (rows.map(function(s){
+      return '<button class="fillAt" data-id="' + s.id + '"><span><b>' + (isFav(s.id) ? '★ ' : '') + esc(title(s)) + '</b><small>' + esc((s.km === undefined ? '' : dist(s.km) + ' · ') + where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t(s.self ? 'self_l' : 'served_l') + ' · ' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
+    }).join('')) + '</div>';
+  if (document.querySelector('.scene')) document.querySelector('.scene').style.backgroundImage = SCENES.url(scene);
+  // Stessa foto: si tiene quella già sullo schermo, così un aggiornamento non interrompe l'animazione.
+  var now = document.querySelector('.carStage');
+  if (old && now && old.dataset.k === now.dataset.k) now.replaceWith(old);
+  else if (old && old.querySelector('.wheel')) arrive = true;     // era partita quella di prima (altro colore o sfondo)
+  if (seenStage){ seenStage.disconnect(); now = document.querySelector('.carStage'); if (now && now.querySelector('.wx')) seenStage.observe(now); }
+  carArrives();
+}
+// Pioggia e neve si fermano quando la scheda non si vede.
+var seenStage = window.IntersectionObserver && new IntersectionObserver(function(l){ var e = l[l.length - 1]; e.target.classList.toggle('still', !e.isIntersecting); });
+function carError(c){ return t('car_err_' + c.error, c.http || ''); }
+// Se l'app scelta non c'è più, torna "Chiedi ogni volta" (lo stesso fa Java).
+function drawNav(){
+  var n = A.navApps && parse(A.navApps()) || {}, apps = n.apps || [], now = apps.some(function(a){ return a.p === n.chosen; }) ? n.chosen : '';
+  el('navs').innerHTML = [{p: '', n: t('nav_ask')}].concat(apps).map(function(a){ return '<button data-v="' + esc(a.p) + '" aria-pressed="' + (a.p === now) + '"' + (a.p === now ? ' class="on"' : '') + '><span>' + esc(a.n) + '</span></button>'; }).join('');
+}
+el('navs').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; A.set('nav', b.dataset.v); drawNav(); };
+// Colore della carrozzeria: lo applica Android alla foto (Photo.java); qui si sceglie soltanto.
+var PAINTS = ['', '17181b', '6e7379', '1c4fa0', 'b3141c', '1f5a3c', 'd8601a'], ownPaint = false;
+function hsl(h, s, l){ s /= 100; l /= 100; return [0, 8, 4].map(function(n){ var k = (n + h / 30) % 12; return ('0' + Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16)).slice(-2); }).join(''); }
+function toHsl(x){
+  var c = [0, 2, 4].map(function(i){ return parseInt(x.substr(i, 2), 16) / 255; }), a = Math.max.apply(0, c), b = Math.min.apply(0, c), d = a - b, l = (a + b) / 2;
+  var h = !d ? 0 : a === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : a === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+  return [Math.round(h * 60) % 360, Math.round(d ? d / (1 - Math.abs(2 * l - 1)) * 100 : 0), Math.round(l * 100)];
+}
+function ownColor(){ return hsl(+el('pHue').value, +el('pSat').value, +el('pLum').value); }
+function drawOwn(){
+  var h = el('pHue').value, s = el('pSat').value, l = el('pLum').value;
+  el('pHue').style.setProperty('--bar', 'linear-gradient(90deg,' + [0, 60, 120, 180, 240, 300, 359].map(function(x){ return 'hsl(' + x + ',85%,50%)'; }).join() + ')');
+  el('pSat').style.setProperty('--bar', 'linear-gradient(90deg,hsl(' + h + ',0%,' + l + '%),hsl(' + h + ',100%,' + l + '%))');
+  el('pLum').style.setProperty('--bar', 'linear-gradient(90deg,hsl(' + h + ',' + s + '%,6%),hsl(' + h + ',' + s + '%,50%),hsl(' + h + ',' + s + '%,90%))');
+}
+function drawPaint(c){
+  var now = c.paint || '', own = ownPaint || PAINTS.indexOf(now) < 0;
+  el('paintBox').hidden = !c.image || c.paintable === false;
+  swapPhotos(c);
+  if (!el('paints').firstChild) el('paints').innerHTML = PAINTS.concat('own').map(function(p){ return '<button data-v="' + p + '"' + (p === 'own' ? ' class="own"' : ' style="background-color:#' + (p || 'f2f2f0') + '"') + '></button>'; }).join('');
+  [].forEach.call(el('paints').children, function(b){
+    var on = b.dataset.v === 'own' ? own : !own && b.dataset.v === now;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', t('paint_' + (b.dataset.v || 'photo')));
+  });
+  el('paintOwn').hidden = !own;
+  if (own && el('paintOwn').dataset.k !== now){ var v = toHsl(now || '1c4fa0'); el('paintOwn').dataset.k = now; if (ownColor() !== now){ el('pHue').value = v[0]; el('pSat').value = v[1]; el('pLum').value = v[2]; } drawOwn(); }
+}
+function setPaint(x){ A.set('paint', x); arrive = true; drawDetails(); }
+function drawCarCard(){
+  drawNav();
+  var c = parse(A.car()) || {};
+  el('carNone').hidden = c.linked || !!c.code; el('carWait').hidden = !c.code; el('carOn').hidden = !c.linked || !!c.code;
+  if (document.activeElement !== el('carId') && !el('carId').value) el('carId').value = c.client || '';
+  el('carGo').disabled = !!c.busy; el('carCode').textContent = c.code || '';
+  el('carErr').hidden = !c.error; el('carErr').textContent = c.error ? carError(c) : '';
+  function row(k, v){ return '<div class="row"><span>' + t(k) + '</span><b class="pr">' + v + '</b></div>'; }
+  el('carRows').innerHTML = row('fuel_left', c.litres === undefined ? t('n_a') : num(c.litres, 0) + ' L' + (c.level === undefined ? '' : ' · ' + num(c.level, 0) + '%')) +
+    row('range', c.range ? num(c.range, 0) + ' km' : t('n_a')) + row('from_car', c.when ? esc(ago(c.when)) : t('n_a'));
+  el('carRead').textContent = t(c.busy ? 'updating' : 'car_read'); el('carRead').disabled = !!c.busy;
+  seg(el('carFuel'), c.fuel, function(v){ A.carFuel(v); drawDetails(); });
+  seg(el('carShow'), c.show || 'favorites', function(v){ A.set('carShow', v); drawDetails(); });
+  el('carShowNote').hidden = c.show !== 'favorites' || !!S.favorites.length;
+  drawPaint(c);
+  seg(el('openNotify'), c.openNotify === false ? 0 : 1, function(v){ A.set('openNotify', v); drawDetails(); });
+  el('openNote').textContent = t(c.openSeen === 0 ? 'open_never' : 'open_text');
+  el('sceneBox').hidden = !c.image;
+  var w = c.scene === 'auto' && c.weatherInfo, clock = function(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour: '2-digit', minute: '2-digit'}); };
+  el('weatherInfo').hidden = c.scene !== 'auto';
+  el('weatherInfo').textContent = !w ? t('weather_none') : t('weather_now', t('weather_' + w.kind), clock(w.at)) + ' ' + t('weather_model', num(w.mm, 1), w.code) + ' ' +
+    (w.station === 'ok' ? t(w.wet ? 'weather_wet' : 'weather_dry', w.name, num(w.km, 0), clock(w.seen)) : t('weather_station_' + w.station));
+  if (c.image && !el('scenes').firstChild) el('scenes').innerHTML = SCENES.names.map(function(n){ return '<button data-v="' + n + '"><i>' + carImg(c, '') + '</i>' + t('scene_' + n) + '</button>'; }).join('');
+  [].forEach.call(el('scenes').children, function(b){
+    var on = b.dataset.v === (c.scene || 'none'), i = b.firstChild;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    if (b.dataset.v !== 'none' && !i.style.backgroundImage) i.style.backgroundImage = SCENES.url(b.dataset.v === 'auto' ? 'mountain' : b.dataset.v);
+    // Automatico: metà giorno e metà notte.
+    if (b.dataset.v === 'auto' && !i.querySelector('b')){ var h = document.createElement('b'); h.style.backgroundImage = SCENES.url('city'); i.insertBefore(h, i.firstChild); }
+  });
+  seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
+  var j = c.linked ? parse(A.journal()) || {} : {};
+  seg(el('dueNotify'), j.dueNotify === false ? 0 : 1, function(v){ A.dueNotify(v === '1'); drawDetails(); });
+  el('carKeys').hidden = !j.keys;
+  el('carKeyRows').innerHTML = (j.keys || []).map(function(k){ return '<div class="row"><span>' + t('key_' + k.k.split('.').slice(-2).join('_')) + '</span><b' + (k.on ? '' : ' style="color:var(--muted)"') + '>' + t(k.on ? 'yes' : 'no') + '</b></div>'; }).join('');
+  el('carTest').hidden = !c.notify || c.allowed === false;
+  el('carAllow').hidden = (!c.notify && j.dueNotify === false) || c.allowed !== false;
+}
+el('paints').onclick = function(e){ var b = e.target.closest('button'), v; if (!b) return; v = b.dataset.v; ownPaint = v === 'own'; if (ownPaint) drawDetails(); else setPaint(v); };
+['pHue', 'pSat', 'pLum'].forEach(function(id){ el(id).oninput = drawOwn; el(id).onchange = function(){ setPaint(ownColor()); }; });
+el('scenes').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; A.set('scene', b.dataset.v); arrive = true; drawDetails(); };
+el('carGo').onclick = function(){ el('carGo').disabled = true; A.carConnect(el('carId').value.trim()); };
+el('carOpen').onclick = function(){ A.carOpen(); };
+el('carCancel').onclick = function(){ A.carCancel(); };
+el('carRead').onclick = function(){ el('carRead').disabled = true; A.carRefresh(); };
+el('carOff').onclick = function(){ A.carDisconnect(); };
+el('carTest').onclick = function(){ A.carTest(); };
+el('carAllow').onclick = function(){ A.notificationSettings(); };
+
+// ---- Mappa (Leaflet, riquadri di OpenStreetMap)
+var map = null, marks = null, posKey = '', carMark = null, meMark = null;
+function night(){ return getComputedStyle(document.documentElement).colorScheme === 'dark'; }
+function drawMap(){
+  var c = parse(A.car()) || {}, car = c.linked && c.lat !== undefined ? [c.lat, c.lon] : null, me = S.lat !== undefined ? [S.lat, S.lon] : null;
+  if (!map){
+    map = L.map('map', {zoomControl: false, minZoom: 5, maxZoom: 19, maxBounds: [[34, 4], [49, 21]], attributionControl: false});
+    L.control.attribution({prefix: false}).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+    marks = L.layerGroup().addTo(map);
+    map.setView(me || car || [42.3, 12.6], me || car ? 13 : 6);
+    map.on('moveend', drawMarks);
+  } else {
+    map.invalidateSize();
+    // Zona cambiata mentre la mappa non si vedeva: ci si sposta lì.
+    if (me && posKey && posKey !== String(me) && !(meMark && map.distance(me, meMark.getLatLng()) < 300)) map.setView(me, 13);
+  }
+  posKey = String(me || '');
+  el('map').classList.toggle('night', night());
+  if (meMark) meMark.remove();
+  if (carMark && !carMark.isPopupOpen()){ carMark.remove(); carMark = null; }
+  meMark = me ? L.marker(me, {icon: L.divIcon({className: 'me', iconSize: [20, 20]}), interactive: false, zIndexOffset: 900}).addTo(map) : null;
+  if (car && !carMark) carMark = L.marker(car, {icon: L.divIcon({className: 'mcar', iconSize: [44, 44], html: el('mCar').innerHTML}), alt: t('your_bmw'), zIndexOffset: 1000}).addTo(map)
+    .bindPopup(carImg(c, 'pop') + '<b>' + t('your_bmw') + '</b>' + (c.parked ? '<br>' + t('position_of', esc(ago(c.parked))) : '') + '<button class="btn" data-act="car">' + t('navigate') + '</button>', {minWidth: 180, closeButton: false});
+  el('mCar').hidden = !car;
+  el('mCar').onclick = function(){ map.setView(car, 16); if (carMark) carMark.openPopup(); };
+  el('mMe').onclick = function(){ if (S.place === 'town'){ map.setView(me, 13); return; } if (me) map.setView(me, 14); askGps(); };
+  drawMarks();
+}
+function drawMarks(){
+  if (!map || tabNow() !== 'mappa') return;
+  marks.clearLayers();
+  var b = map.getBounds(), list = S.ready ? parse(A.box(b.getSouth(), b.getWest(), b.getNorth(), b.getEast())) || [] : [];
+  // Dal più economico: il prezzo si scrive dove c'è posto, gli altri diventano puntini (toccali o ingrandisci).
+  var used = [], cut = list.length ? list[Math.min(2, list.length - 1)].price : 0;
+  list.sort(function(x, y){ return isFav(y.id) - isFav(x.id) || x.price - y.price; });
+  list.forEach(function(s){
+    var p = map.latLngToContainerPoint([s.lat, s.lon]), f = isFav(s.id), w = f ? 66 : 52, h = 28;
+    var free = !used.some(function(u){ return Math.abs(u.x - p.x) < (u.w + w) / 2 + 2 && Math.abs(u.y - p.y) < h + 2; });
+    if (free) used.push({x: p.x, y: p.y, w: w});
+    L.marker([s.lat, s.lon], {alt: euro(s.price), icon: L.divIcon(free ? {className: 'pill' + (s.price <= cut ? ' top' : '') + (f ? ' fav' : ''), iconSize: [w, h], html: (f ? '★ ' : '') + euro(s.price)} : {className: 'mdot', iconSize: [14, 14]}), zIndexOffset: free ? 500 : 0})
+      .on('click', function(){ openStation(s.id); }).addTo(marks);
+  });
+}
+
+// ---- Medie
+function drawAverages(){
+  var d = S.ready ? parse(A.averages()) : null;
+  function v(m){ return m && m.n ? euro(m.avg) : t('n_a'); }
+  function table(k, list){
+    return list.length ? '<h2>' + t(k) + '</h2><div class="card">' + list.map(function(r){ return '<div class="row"><span>' + esc(r.name) + '</span><b class="pr">' + euro(r.avg) + '</b></div>'; }).join('') + '</div>' : '';
+  }
+  el('aTiles').innerHTML = d ? tile('self', v(d.self)) + tile('served', v(d.served)) + tile('roads', v(d.road)) + tile('highways', v(d.highway)) : '';
+  el('aList').innerHTML = d ? '<p class="sub">' + t('averages_text', unit()) + '</p>' + table('by_region', d.regions) + table('by_brand', d.brands)
+    : '<div class="card">' + msg(S.busy ? 'downloading' : 'no_data') + '</div>';
+}
+
+// ---- La mia auto: consumo, costo, rifornimenti e scadenze
+var hView = 'prices', J = {};
+function money(v){ return num(v, 2) + ' €'; }
+function day(v, opt){ var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(LOC, opt || {day: 'numeric', month: 'short', year: 'numeric'}); }
+function iso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function drawJournal(){
+  J = parse(A.journal()) || {};
+  var f = J.fills || [], any = J.linked || f.length;
+  el('hView').hidden = !any;
+  if (!any) hView = 'prices';
+  seg(el('hView'), hView, function(v){ hView = v; window.scrollTo(0, 0); draw(); });
+  el('hCar').hidden = hView !== 'car'; el('hPrices').hidden = hView === 'car';
+  if (hView !== 'car') return false;
+  function spent(eur, l){ return !l ? '–' : (eur ? money(eur) : t('n_a')) + '<small style="display:block;color:var(--muted);font-size:12px;font-weight:600">' + num(l, 0) + ' L</small>'; }
+  el('jTiles').innerHTML = tile('real_use', J.used ? num(J.used, 1) + '<small> L/100 km</small>' : '–') + tile('per_km', J.perKm ? num(J.perKm, 2) + '<small> €/km</small>' : '–') +
+    tile('this_month', spent(J.month, J.monthLitres)) + tile('last_month', spent(J.before, J.beforeLitres));
+  el('jNote').textContent = (J.used ? t('use_since', num(J.km, 0), day(J.since + 'T12:00')) : t('use_wait', num(J.need, 0), num(J.kmSoFar || 0, 0))) + (J.life ? ' ' + t('use_life', num(J.life, 1)) : '');
+  var due = J.services || [];
+  el('jDue').innerHTML = due.map(function(x){
+    var v = [];
+    if (x.km !== undefined) v.push(x.km > 0 ? t('in_km', num(x.km, 0)) : t('overdue'));
+    if (x.date) v.push(x.days < 0 ? t('overdue_since', day(x.date + 'T12:00', {month: 'short', year: 'numeric'})) : x.days <= 60 ? t('in_days', x.days) : day(x.date + 'T12:00', {month: 'long', year: 'numeric'}));
+    return '<div class="row due' + x.level + '"><span>' + (x.kind ? t('due_' + x.kind) : esc(x.title)) + '</span><b>' + (v.join('<br>') || t(x.level ? 'due_soon' : 'due_ok')) + '</b></div>';
+  }).join('') + (due.some(function(x){ return x.kind === 'inspection' && x.date && !x.manual; }) ? '' :
+    '<button class="fillRow" id="jInsp"><span>' + t(J.inspection ? 'insp_change' : 'insp_set') + '<small>' + t('insp_text') + '</small></span><span aria-hidden="true">›</span></button>');
+  if (el('jInsp')) el('jInsp').onclick = askInspection;
+  el('jFills').innerHTML = f.length ? f.slice(0, 60).map(function(x){
+    return '<button class="fillRow" data-fill="' + x.id + '"><span><b>' + esc(x.station || t('station_unknown')) + '</b><small>' + day(x.t) + (x.est ? ' · ' + t('estimated') : '') + '</small></span><span class="pr"><b>' + (x.price ? (x.est ? '≈ ' : '') + money(x.price * x.litres) : '–') + '</b><small>' + num(x.litres, 1) + ' L' + (x.price ? ' · ' + euro(x.price) + ' €/L' : '') + '</small></span></button>';
+  }).join('') : '<div class="msg">' + t('no_fills') + '</div>';
+  return true;
+}
+el('jFills').onclick = function(e){ var b = e.target.closest('[data-fill]'); if (b) askFill((J.fills || []).filter(function(x){ return x.id === +b.dataset.fill; })[0]); };
+el('jAdd').onclick = function(){ askFill(null); };
+/** Finestra con campi: go(valori) torna vero se si può chiudere. */
+function form(title, fields, go, alt, onAlt){
+  if (!openId) lastFocus = document.activeElement;
+  openId = -1;
+  el('dT').textContent = title;
+  el('dBody').innerHTML = fields.map(function(f){ return '<label>' + f.label + '<input class="field in" id="' + f.id + '" type="' + f.type + '"' + (f.mode ? ' inputmode="' + f.mode + '"' : '') + (f.max ? ' max="' + f.max + '"' : '') + ' autocomplete="off"></label>'; }).join('') + '<p id="fErr" role="status" style="margin-top:12px;color:var(--low);font-size:14px"></p>';
+  fields.forEach(function(f){ el(f.id).value = f.value; });
+  el('dGo').hidden = false; el('dGo').textContent = t('save');
+  el('dGo').onclick = function(){ if (go()) { closeDialog(); draw(); } else el('fErr').textContent = t('check_fields'); };
+  el('dFav').hidden = !alt; el('dFav').textContent = alt || '';
+  el('dFav').onclick = function(){ onAlt(); closeDialog(); draw(); };
+  showDialog();
+}
+function decimal(id){ var v = el(id).value.trim().replace(',', '.'); return v === '' ? 0 : Number(v); }
+function askFill(x){
+  form(t(x ? 'fill_edit' : 'fill_add'), [
+    {id: 'fDay', label: t('date'), type: 'date', max: iso(new Date()), value: iso(x ? new Date(x.t) : new Date())},
+    {id: 'fL', label: t('litres'), type: 'text', mode: 'decimal', value: x ? num(x.litres, 1) : ''},
+    {id: 'fP', label: t('price_l'), type: 'text', mode: 'decimal', value: x && x.price ? euro(x.price) : ''},
+    {id: 'fS', label: t('station'), type: 'text', value: x && x.station || ''}
+  ], function(){
+    var l = decimal('fL'), p = decimal('fP');
+    return l > 0 && p >= 0 && !!A.editFill(x ? x.id : 0, el('fDay').value, l, p, el('fS').value);
+  }, x ? t('delete') : '', function(){ A.deleteFill(x.id); });
+}
+function askInspection(){
+  form(t('due_inspection'), [{id: 'fM', label: t('insp_month'), type: 'month', value: J.inspection || ''}], function(){
+    if (!/^20\d\d-\d\d$/.test(el('fM').value)) return false;
+    A.setInspection(el('fM').value); return true;
+  }, J.inspection ? t('delete') : '', function(){ A.setInspection(''); });
+}
+
+// ---- Aggiornamento in app
+function notes(s){ return String(s || '').replace(/^\s*[-*] +/gm, '• ').replace(/[*`#]/g, '').trim(); }
+function updLabel(u){ return u.stage === 'downloading' ? t('update_downloading', u.percent) : u.stage === 'installing' ? t('update_installing') : u.stage === 'checking' ? t('update_checking') : u.version ? t('update_install', u.version) : t('update_check'); }
+function drawUpdate(){
+  var u = parse(A.update()) || {}, here = tabNow();
+  if (here === 'vicino'){
+    el('updBox').hidden = !u.version || u.hidden;
+    if (!u.version) return;
+    el('updT').textContent = t('update_new', u.version);
+    el('updN').textContent = u.error ? t('update_err_' + u.error) : notes(u.notes);
+    el('updGo').textContent = u.stage ? updLabel(u) : t('update_go'); el('updGo').disabled = el('updNo').disabled = !!u.stage;
+  }
+  if (here === 'dettagli'){
+    el('updRows').innerHTML = '<div class="row"><span>' + t('update_installed') + '</span><b>' + esc(u.installed) + '</b></div><div class="row"><span>' + t(u.version ? 'update_available' : 'last_check') + '</span><b>' +
+      (u.version ? esc(u.version) : u.checked ? esc(ago(u.checked)) : t('never')) + '</b></div>';
+    el('updNotes').hidden = !u.version || !u.notes; el('updNotes').textContent = notes(u.notes);
+    el('updBtn').textContent = updLabel(u); el('updBtn').disabled = !!u.stage;
+    el('updBtn').onclick = function(){ el('updBtn').disabled = true; if (u.version) A.updateInstall(); else A.updateCheck(); };
+    el('updErr').hidden = !u.error; el('updErr').textContent = u.error ? t('update_err_' + u.error) : '';
+    el('updPage').hidden = !u.error;
+  }
+}
+el('updGo').onclick = function(){ el('updGo').disabled = true; A.updateInstall(); };
+el('updNo').onclick = function(){ A.updateHide(); drawUpdate(); };
+el('updPage').onclick = function(){ A.updatePage(); };
+
+// ---- Dettagli
+function drawDetails(){
+  function row(k, v){ return '<div class="row"><span>' + t(k) + '</span><b>' + v + '</b></div>'; }
+  el('dataBox').innerHTML = row('prices_of', S.date ? longDay(S.date) : t('n_a')) + row('stations', S.stations ? num(S.stations, 0) : t('n_a')) +
+    row('last_check', S.checked ? new Date(S.checked).toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : t('never')) +
+    (S.error ? '<p style="color:var(--low);font-size:14px;padding-bottom:8px">' + t('err_' + S.error) + '</p>' : '');
+  el('refresh').textContent = t(S.busy ? 'updating' : 'update_now');
+  el('refresh').disabled = !!S.busy;
+  setTank();
+  drawCarCard();
+  el('ver').textContent = '© 2026 gipasipoca-source · Fuelly ' + (S.version || '');
+  seg(el('langSeg'), A.getLangPref(), function(v){ A.setLang(v); });
+  seg(el('themeSeg'), A.getTheme(), function(v){ A.setTheme(v); applyTheme(v); drawDetails(); });
+  el('pinBox').hidden = !A.canPin(); setOpa();
+  el('dynNote').hidden = !!A.dynamicSupported();
+}
+(function(){
+  var i = el('wOpa');
+  i.oninput = function(){ i.style.setProperty('--f', i.value / 100); el('wOpaVal').textContent = i.value + '%'; };
+  i.onchange = function(){ A.setOpacity(+i.value); };
+  setOpa = function(){ if (document.activeElement !== i || +i.value !== A.getOpacity()){ i.value = A.getOpacity(); i.oninput(); } };
+})();
+el('pin').onclick = function(){ A.pinWidget(); };
+el('refresh').onclick = function(){ el('refresh').disabled = true; A.refresh(); };
+el('source').onclick = function(){ A.openSource(); };
+window.themeChanged = function(){ applyTheme(A.getTheme()); if (map) el('map').classList.toggle('night', night()); };
+
+// ---- Scheda di un distributore
+var lastFocus = null;
+function openStation(id){
+  if (!openId) lastFocus = document.activeElement;
+  openId = id;
+  if (!drawStation()){ openId = 0; return; }
+  el('dGo').textContent = t('navigate'); el('dFav').hidden = false;
+  el('dGo').onclick = function(){ A.navigate(openId); };
+  el('dFav').onclick = function(){ A.toggleFavorite(openId); draw(); drawStation(); };
+  showDialog();
+}
+function showDialog(){
+  if (el('dlg').hidden){ el('dlg').hidden = false; A.dialogOpen(true); el('dBody').scrollTop = 0; document.querySelector('.dlg').focus(); }
+}
+function drawStation(){
+  var s = parse(A.station(openId));
+  if (!s) return false;
+  el('dT').textContent = title(s);
+  var sub = [where(s)];
+  if (s.km !== undefined) sub.push(dist(s.km));
+  if (s.highway) sub.push(t('highway'));
+  el('dBody').innerHTML = '<p>' + esc(sub.join(' · ')) + '</p>' + (s.name && s.name !== title(s) ? '<p>' + esc(s.name) + '</p>' : '') +
+    (s.prices.length ? s.prices.map(function(p){
+      return '<div class="row"><span>' + esc(p.fuel) + ' · ' + t(p.self ? 'self_l' : 'served_l') + '<small' + (p.doubt ? ' class="old"' : '') + '>' + t(p.doubt ? 'doubt' : 'reported', esc(p.when.slice(0, 16))) +
+        '</small></span><b class="pr">' + euro(p.price) + (p.metano ? ' €/kg' : '') + '</b></div>';
+    }).join('') : msg('no_prices')) + '<h4>' + t('history_fuel', t(S.fuel)) + '</h4><div class="chartBox" id="dHist"></div>';
+  paintChart(el('dHist'), askHistory(openId), 90);
+  el('dFav').textContent = t(isFav(openId) ? 'remove_favorite' : 'add_favorite');
+  return true;
+}
+window.closeDialog = function(){
+  if (!openId) return;
+  openId = 0; el('dlg').hidden = true; el('dBody').innerHTML = ''; A.dialogOpen(false);
+  if (lastFocus && lastFocus.focus) lastFocus.focus({preventScroll: true});
+};
+el('dClose').onclick = closeDialog;
+el('dlg').onclick = function(e){ if (e.target === el('dlg')) closeDialog(); };
+
+
+// Java lo chiama quando cambiano dati, posizione o stato dell'aggiornamento.
+var lastDate = null;
+window.changed = function(){
+  draw(); pullCheck();
+  if (S.date !== lastDate || !S.busy) { lastDate = S.date; H = {}; if (tabNow() === 'storico') drawHistory(); }
+};
+if (/dettagli/.test(location.hash)) openTab(tabs[4], 0); else { document.documentElement.classList.add('pulls'); draw(); }
+</script>
+</body>
+</html>

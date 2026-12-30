@@ -1,0 +1,20 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <ImageView android:id="@+id/w_card" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:src="@drawable/widget_card" android:importantForAccessibility="no" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"
+        android:paddingHorizontal="11dp" android:paddingVertical="4dp" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="11" android:orientation="vertical">
+        <TextView android:id="@+id/w_title" android:includeFontPadding="false" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/widget_title" android:textColor="#FF0B0B0D" android:textSize="14sp" android:textStyle="bold"
+            android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/w_facts" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="1dp"
+            android:text="@string/widget_facts" android:textColor="#FF6B6B74" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+        </LinearLayout>
+        <ImageView android:id="@+id/w_car" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="7" android:layout_marginStart="12dp"
+            android:scaleType="fitCenter" android:src="@mipmap/ic_launcher" android:importantForAccessibility="no" />
+    </LinearLayout>
+</FrameLayout>

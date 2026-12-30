@@ -1,0 +1,3 @@
+<!-- Il livello (0-10000) è la parte piena: la barra si accorcia ma gli angoli restano tondi. -->
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/widget_bar" android:scaleWidth="100%" android:scaleGravity="start" android:level="3200" />

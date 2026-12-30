@@ -1,0 +1,148 @@
+package it.valori.fuelly;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/** Le scelte dell'utente, salvate solo sul telefono. */
+final class Settings {
+    private final SharedPreferences p;
+
+    Settings(Context context) {
+        p = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
+    String fuel() {
+        return p.getString("fuel", "benzina");
+    }
+
+    /** "any" (il più basso tra self e servito), "self" o "served". */
+    String mode() {
+        return p.getString("mode", "any");
+    }
+
+    /** Cosa mostra la scheda dell'auto: "favorites" (senza preferiti, il più economico vicino) o "near". */
+    String carShow() {
+        return p.getString("carShow", "favorites");
+    }
+
+    /** Sfondo dietro l'auto (assets/scenes.js); "none" di partenza. */
+    String scene() {
+        return p.getString("scene", "none");
+    }
+
+    /** Colore della carrozzeria, sei cifre esadecimali; vuoto è quello della foto. */
+    String paint() {
+        return p.getString("paint", "");
+    }
+
+    /** Pacchetto dell'app di navigazione; vuoto: si chiede ogni volta. */
+    String nav() {
+        return p.getString("nav", "");
+    }
+
+    /** Avviso se resta aperto qualcosa. */
+    boolean openNotify() {
+        return p.getBoolean("openNotify", true);
+    }
+
+    int radius() {
+        return p.getInt("radius", 20);
+    }
+
+    /** Litri di un pieno. CarData non li comunica: 50 è quello che mostra My BMW per questa auto, si cambia in Dettagli. */
+    int tank() {
+        return p.getInt("tank", 50);
+    }
+
+    /** "gps", "town" o vuoto se la zona non è ancora stata scelta. */
+    String placeKind() {
+        return p.getString("place", "");
+    }
+
+    String placeName() {
+        return p.getString("placeName", "");
+    }
+
+    double lat() {
+        return Double.longBitsToDouble(p.getLong("lat", Double.doubleToLongBits(Double.NaN)));
+    }
+
+    double lon() {
+        return Double.longBitsToDouble(p.getLong("lon", Double.doubleToLongBits(Double.NaN)));
+    }
+
+    void place(String kind, String name, double lat, double lon) {
+        p.edit().putString("place", kind).putString("placeName", name).putLong("lat", Double.doubleToLongBits(lat))
+                .putLong("lon", Double.doubleToLongBits(lon)).apply();
+    }
+
+    /** Falso se la chiave o il valore non sono validi: la pagina non può scrivere altro. */
+    boolean set(String key, String value) {
+        if (key == null || value == null) return false;
+        SharedPreferences.Editor e = p.edit();
+        try {
+            switch (key) {
+                case "fuel":
+                    if (!Arrays.asList(Prices.FUELS).contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "mode":
+                    if (!Arrays.asList("any", "self", "served").contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "carShow":
+                    if (!Arrays.asList("near", "favorites").contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "scene":
+                    if (!Arrays.asList("none", "auto", "blue", "msport", "sunset", "city", "mountain", "garage").contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "paint":
+                    if (!value.isEmpty() && !value.matches("[0-9a-f]{6}")) return false;
+                    e.putString(key, value);
+                    break;
+                case "nav":
+                    if (!value.matches("[A-Za-z0-9_.]{0,150}")) return false;
+                    e.putString(key, value);
+                    break;
+                case "openNotify":
+                    e.putBoolean(key, "1".equals(value));
+                    break;
+                case "radius":
+                    e.putInt(key, Math.max(1, Math.min(50, Integer.parseInt(value))));
+                    break;
+                case "tank":
+                    e.putInt(key, Math.max(5, Math.min(120, Integer.parseInt(value))));
+                    break;
+                default:
+                    return false;
+            }
+        } catch (NumberFormatException x) {
+            return false;
+        }
+        e.apply();
+        return true;
+    }
+
+    Set<Integer> favorites() {
+        Set<Integer> out = new LinkedHashSet<>();
+        for (String s : p.getString("favorites", "").split(",")) if (!s.isEmpty()) out.add(Integer.parseInt(s));
+        return out;
+    }
+
+    /** Aggiunge o toglie un preferito; vero se ora c'è. */
+    synchronized boolean toggleFavorite(int id) {
+        Set<Integer> f = favorites();
+        boolean on = f.add(id);
+        if (!on) f.remove(id);
+        StringBuilder b = new StringBuilder();
+        for (int i : f) b.append(b.length() > 0 ? "," : "").append(i);
+        p.edit().putString("favorites", b.toString()).apply();
+        return on;
+    }
+}

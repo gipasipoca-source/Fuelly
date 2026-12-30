@@ -1,0 +1,1 @@
+- Cambiando il colore dell'auto, in Dettagli non sparisce più la foto e la pagina non fa più sbalzi.
