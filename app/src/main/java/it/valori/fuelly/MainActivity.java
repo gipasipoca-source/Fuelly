@@ -518,6 +518,37 @@ public class MainActivity extends Activity {
             if (on) main.post(MainActivity.this::askNotifications);
         }
 
+        /** Rifornimenti, consumo, scadenze. */
+        @JavascriptInterface
+        public String journal() {
+            try {
+                return Car.journal(MainActivity.this).toString();
+            } catch (JSONException e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean editFill(int id, String date, double litres, double price, String station) {
+            return litres > 0 && Car.editFill(MainActivity.this, id, date, litres, price, station);
+        }
+
+        @JavascriptInterface
+        public boolean deleteFill(int id) {
+            return Car.editFill(MainActivity.this, id, "", 0, 0, "");
+        }
+
+        @JavascriptInterface
+        public void setInspection(String month) {
+            Car.setInspection(MainActivity.this, month);
+        }
+
+        @JavascriptInterface
+        public void dueNotify(boolean on) {
+            Car.setDueNotify(MainActivity.this, on);
+            if (on) main.post(MainActivity.this::askNotifications);
+        }
+
         // ---- Aggiornamento in app
 
         @JavascriptInterface

@@ -24,9 +24,9 @@ final class Settings {
         return p.getString("mode", "any");
     }
 
-    /** Cosa mostra la scheda dell'auto: "near" (il più economico vicino) o "favorites". */
+    /** Cosa mostra la scheda dell'auto: "favorites" (senza preferiti, il più economico vicino) o "near". */
     String carShow() {
-        return p.getString("carShow", "near");
+        return p.getString("carShow", "favorites");
     }
 
     int radius() {

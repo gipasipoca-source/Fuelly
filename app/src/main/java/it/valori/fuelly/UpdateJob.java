@@ -34,6 +34,7 @@ public class UpdateJob extends JobService {
         boolean prices = params.getJobId() == PRICES;
         Store.refresh(this, prices, ok -> Car.refresh(this, prices ? 0 : Car.STALE, () -> {
             Car.remind(getApplicationContext());
+            Car.remindServices(getApplicationContext());
             Update.check(this, false, () -> {
                 Update.remind(getApplicationContext());
                 Widget.draw(this, () -> jobFinished(params, prices && !ok));

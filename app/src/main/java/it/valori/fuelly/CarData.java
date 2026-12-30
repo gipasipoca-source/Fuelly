@@ -33,6 +33,11 @@ final class CarData {
     private static final String FUEL = "vehicle.drivetrain.fuelSystem.remainingFuel", LEVEL = "vehicle.drivetrain.fuelSystem.level",
             RANGE = "vehicle.drivetrain.lastRemainingRange", ODO = "vehicle.vehicle.travelledDistance",
             LAT = "vehicle.cabin.infotainment.navigation.currentLocation.latitude", LON = "vehicle.cabin.infotainment.navigation.currentLocation.longitude";
+    static final String CBS = "vehicle.status.conditionBasedServices", SERVICE = "vehicle.status.serviceDistance.next",
+            LEGAL = "vehicle.status.serviceTime.inspectionDateLegal", LIFE = "vehicle.drivetrain.fuelSystem.consumptionOverLifeTime.overall.";
+    /** Dati letti una volta al giorno, in un elenco a parte: se BMW ne rifiuta uno, respinge tutto l'elenco, e litri e autonomia non devono fermarsi. */
+    static final String[] EXTRA = {SERVICE, LEGAL, LIFE + "fuel", LIFE + "referenceDistance", CBS};
+    static final String[] MAIN = {FUEL, LEVEL, RANGE, ODO, LAT, LON};
     private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2";
     /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
     private static final int DAILY = 45;
@@ -218,15 +223,50 @@ final class CarData {
         return out;
     }
 
+    /**
+     * Tagliando, revisione e consumo da sempre: una richiesta al giorno. A ottobre 2026 per una settimana BMW ha respinto ogni elenco
+     * con l'elenco degli interventi (CBS): se succede si riprova senza, e con tutto dopo due settimane.
+     */
+    void readExtra(long now) throws Failure, JSONException {
+        if (!s.has("vin")) return;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            boolean plain = now < s.optLong("plainUntil");
+            String key = plain ? "extraPlain" : "extraFull";
+            try {
+                if (!s.has(key)) s.put(key, container(now, plain ? "Service and consumption v1" : "Service details and consumption v1", plain ? java.util.Arrays.copyOf(EXTRA, EXTRA.length - 1) : EXTRA));
+                JSONObject d = call(now, "GET", "/customers/vehicles/" + s.getString("vin") + "/telematicData?containerId=" + s.getString(key), null).object().optJSONObject("telematicData");
+                JSONObject out = new JSONObject();
+                for (String k : EXTRA) {
+                    JSONObject o = d == null ? null : d.optJSONObject(k);
+                    if (o == null || o.isNull("value") || o.get("value").toString().trim().isEmpty()) continue;
+                    String v = o.get("value").toString();
+                    if (v.length() < 20_000) out.put(k, new JSONObject().put("v", v).put("u", o.isNull("unit") ? "" : o.optString("unit")).put("t", time(d, k)));
+                }
+                s.put("extra", out).put("extraAt", now);
+                return;
+            } catch (Failure f) {
+                if ("network".equals(f.why)) throw f;
+                s.put("extraAt", now); // comunque non più di una volta al giorno
+                if (f.http != 400 && f.http != 404) throw f;
+                s.remove(key);
+                if (f.http == 400 && !plain) s.put("plainUntil", now + 14 * 86_400_000L);
+            }
+        }
+    }
+
     private String container(long now) throws Failure, JSONException {
+        return container(now, PURPOSE, MAIN);
+    }
+
+    private String container(long now, String purpose, String[] keys) throws Failure, JSONException {
         JSONArray list = call(now, "GET", "/customers/containers", null).object().optJSONArray("containers");
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject o = list.optJSONObject(i);
-            if (o != null && "ACTIVE".equals(o.optString("state")) && CONTAINER.equals(o.optString("name")) && PURPOSE.equals(o.optString("purpose")))
+            if (o != null && "ACTIVE".equals(o.optString("state")) && CONTAINER.equals(o.optString("name")) && purpose.equals(o.optString("purpose")))
                 return id(o);
         }
-        return id(call(now, "POST", "/customers/containers", new JSONObject().put("name", CONTAINER).put("purpose", PURPOSE)
-                .put("technicalDescriptors", new JSONArray().put(FUEL).put(LEVEL).put(RANGE).put(ODO).put(LAT).put(LON)).toString()).object());
+        return id(call(now, "POST", "/customers/containers", new JSONObject().put("name", CONTAINER).put("purpose", purpose)
+                .put("technicalDescriptors", new JSONArray(java.util.Arrays.asList(keys))).toString()).object());
     }
 
     private static String id(JSONObject o) throws Failure {
@@ -254,6 +294,12 @@ final class CarData {
         put("lat", here ? lat : Double.NaN);
         put("lon", here ? lon : Double.NaN);
         s.put("parked", here ? time(d, LAT) : "");
+        JSONArray sent = new JSONArray();
+        for (String k : MAIN) if (d.optJSONObject(k) != null && !d.optJSONObject(k).isNull("value")) sent.put(k);
+        s.put("sent", sent);
+        // Con le miglia anche il contachilometri va convertito.
+        if (d.optJSONObject(ODO) != null && d.optJSONObject(ODO).optString("unit").toLowerCase(java.util.Locale.ROOT).startsWith("mi")) odo *= 1.609344;
+        put("odo", odo > 0 ? odo : Double.NaN);
         // Un punto al giorno di contachilometri: serve a sapere quanti km fai in media.
         if (odo > 0) {
             String day = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toString();

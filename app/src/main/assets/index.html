@@ -179,6 +179,16 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 #updBox[hidden],#updErr[hidden],.notes[hidden]{display:none}
 .notes{margin:4px 0 8px;white-space:pre-line;font-size:14px}
 #updErr{margin-top:12px;color:var(--low);font-size:14px}
+#jTiles b small{font-size:13px;font-weight:600;color:var(--muted)}
+.fillRow{display:flex;width:100%;justify-content:space-between;align-items:center;gap:14px;padding:15px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--text);font:500 15px system-ui,sans-serif;text-align:left}
+.fillRow:first-child{border-top:0}
+.fillRow small{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:500}
+.fillRow b{font-weight:700}
+.fillRow>span:last-child{flex:none;text-align:right}
+.row.due1 b{color:var(--mid,#c77700)}.row.due2 b{color:var(--low)}
+.dlg label{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
+.dlg label .field.in{margin:6px 0 0;color:var(--text);font-size:16px}
+#carKeys{margin:4px 0 14px}#carKeys summary{padding:10px 0;color:var(--accent);font-weight:700;font-size:14px}
 /* Trascina per aggiornare, solo in Vicino */
 html.pulls{overscroll-behavior-y:none}
 #pull{position:fixed;left:50%;top:calc(var(--hx) - 62px);z-index:4;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.2);opacity:0;pointer-events:none}
@@ -303,6 +313,18 @@ small+.fillAt{margin-top:14px}
 </section>
 
 <section id="t-storico">
+  <div class="seg full" id="hView" hidden><button data-v="prices" class="on" data-i18n="view_prices">Prezzi</button><button data-v="car" data-i18n="view_car">La mia auto</button></div>
+  <div id="hCar" hidden>
+    <div class="grid" id="jTiles"></div>
+    <p class="sub" id="jNote"></p>
+    <h2 data-i18n="services">Scadenze</h2>
+    <div class="card" id="jDue"></div>
+    <div class="hh"><h2 data-i18n="fills">Rifornimenti</h2></div>
+    <div class="card" id="jFills"></div>
+    <button class="btn sec" id="jAdd" style="margin:0 0 14px" data-i18n="fill_add">Aggiungi un rifornimento</button>
+    <p class="sub" data-i18n="fills_text">Fuelly registra un rifornimento quando i litri salgono. Litri, distributore e prezzo sono stimati finché non li correggi: tocca una voce per cambiarla o cancellarla.</p>
+  </div>
+  <div id="hPrices">
   <button class="fuelTag"></button>
   <select class="field" id="hWho" aria-label="Storico di" data-i18n-aria-label="history_of"></select>
   <div class="card pad">
@@ -314,6 +336,7 @@ small+.fillAt{margin-top:14px}
   <h2 data-i18n="averages_long">Medie in Italia</h2>
   <div class="grid" id="aTiles"></div>
   <div id="aList"></div>
+  </div>
 </section>
 
 <section id="t-dettagli">
@@ -348,13 +371,16 @@ small+.fillAt{margin-top:14px}
       <div class="lbl gap"><span data-i18n="car_fuel">Carburante dell'auto</span></div>
       <div class="seg full" id="carFuel"><button data-v="benzina" data-i18n="benzina">Benzina</button><button data-v="gasolio" data-i18n="gasolio">Gasolio</button></div>
       <div class="lbl"><span data-i18n="car_show">Distributori nella scheda dell'auto</span></div>
-      <div class="seg full" id="carShow"><button data-v="near" data-i18n="show_near">Il più economico</button><button data-v="favorites" data-i18n="show_favorites">I miei preferiti</button></div>
+      <div class="seg full" id="carShow"><button data-v="favorites" data-i18n="show_favorites">I miei preferiti</button><button data-v="near" data-i18n="show_near">Il più economico</button></div>
       <p id="carShowNote" hidden style="margin-bottom:14px" data-i18n="show_none">Non hai ancora preferiti: tocca la stella di un distributore. Intanto vedi il più economico vicino.</p>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carTest" hidden style="margin:0 0 14px" data-i18n="test_notification">Invia una notifica di prova</button>
+      <div class="lbl"><span data-i18n="due_notify">Avvisami delle scadenze</span></div>
+      <div class="seg full" id="dueNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carAllow" hidden data-i18n="allow_notifications">Consenti le notifiche</button>
       <p data-i18n="advice_text">Il consiglio guarda litri, autonomia, km che fai al giorno e andamento dei prezzi negli ultimi 7 giorni. Non è una previsione. Controlla i litri di un pieno qui sotto.</p>
+      <details id="carKeys" hidden><summary data-i18n="car_keys">Dati che manda la tua auto</summary><div id="carKeyRows"></div><p data-i18n="car_keys_text">Quelli segnati con "no" non arrivano da questa auto o non sono ancora arrivati: Fuelly nasconde ciò che manca.</p></details>
       <button class="btn sec" id="carOff" data-i18n="car_disconnect">Scollega l'auto</button>
     </div>
     <p id="carErr" role="status" hidden></p>
@@ -740,6 +766,7 @@ window.showHistory = function(id, sel, list){
   if (tabNow() === 'storico' && id === hWho) drawHistory();
 };
 function drawHistory(){
+  if (drawJournal()) return;
   drawAverages();
   var favs = S.ready ? parse(A.favorites()) || [] : [], w = el('hWho');
   if (hWho && !favs.some(function(s){ return s.id === hWho; })) hWho = 0;
@@ -924,11 +951,15 @@ function drawCarCard(){
     row('range', c.range ? num(c.range, 0) + ' km' : t('n_a')) + row('from_car', c.when ? esc(ago(c.when)) : t('n_a'));
   el('carRead').textContent = t(c.busy ? 'updating' : 'car_read'); el('carRead').disabled = !!c.busy;
   seg(el('carFuel'), c.fuel, function(v){ A.carFuel(v); drawDetails(); });
-  seg(el('carShow'), c.show || 'near', function(v){ A.set('carShow', v); drawDetails(); });
+  seg(el('carShow'), c.show || 'favorites', function(v){ A.set('carShow', v); drawDetails(); });
   el('carShowNote').hidden = c.show !== 'favorites' || !!S.favorites.length;
   seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
+  var j = c.linked ? parse(A.journal()) || {} : {};
+  seg(el('dueNotify'), j.dueNotify === false ? 0 : 1, function(v){ A.dueNotify(v === '1'); drawDetails(); });
+  el('carKeys').hidden = !j.keys;
+  el('carKeyRows').innerHTML = (j.keys || []).map(function(k){ return '<div class="row"><span>' + t('key_' + k.k.split('.').slice(-2).join('_')) + '</span><b' + (k.on ? '' : ' style="color:var(--muted)"') + '>' + t(k.on ? 'yes' : 'no') + '</b></div>'; }).join('');
   el('carTest').hidden = !c.notify || c.allowed === false;
-  el('carAllow').hidden = !c.notify || c.allowed !== false;
+  el('carAllow').hidden = (!c.notify && j.dueNotify === false) || c.allowed !== false;
 }
 el('carGo').onclick = function(){ el('carGo').disabled = true; A.carConnect(el('carId').value.trim()); };
 el('carOpen').onclick = function(){ A.carOpen(); };
@@ -995,6 +1026,71 @@ function drawAverages(){
     : '<div class="card">' + msg(S.busy ? 'downloading' : 'no_data') + '</div>';
 }
 
+// ---- La mia auto: consumo, costo, rifornimenti e scadenze
+var hView = 'prices', J = {};
+function money(v){ return num(v, 2) + ' €'; }
+function day(v, opt){ var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(LOC, opt || {day: 'numeric', month: 'short', year: 'numeric'}); }
+function iso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function drawJournal(){
+  J = parse(A.journal()) || {};
+  var f = J.fills || [], any = J.linked || f.length;
+  el('hView').hidden = !any;
+  if (!any) hView = 'prices';
+  seg(el('hView'), hView, function(v){ hView = v; window.scrollTo(0, 0); draw(); });
+  el('hCar').hidden = hView !== 'car'; el('hPrices').hidden = hView === 'car';
+  if (hView !== 'car') return false;
+  function spent(eur, l){ return !l ? '–' : (eur ? money(eur) : t('n_a')) + '<small style="display:block;color:var(--muted);font-size:12px;font-weight:600">' + num(l, 0) + ' L</small>'; }
+  el('jTiles').innerHTML = tile('real_use', J.used ? num(J.used, 1) + '<small> L/100 km</small>' : '–') + tile('per_km', J.perKm ? num(J.perKm, 2) + '<small> €/km</small>' : '–') +
+    tile('this_month', spent(J.month, J.monthLitres)) + tile('last_month', spent(J.before, J.beforeLitres));
+  el('jNote').textContent = (J.used ? t('use_since', num(J.km, 0), day(J.since + 'T12:00')) : t('use_wait', num(J.need, 0), num(J.kmSoFar || 0, 0))) + (J.life ? ' ' + t('use_life', num(J.life, 1)) : '');
+  var due = J.services || [];
+  el('jDue').innerHTML = due.map(function(x){
+    var v = [];
+    if (x.km !== undefined) v.push(x.km > 0 ? t('in_km', num(x.km, 0)) : t('overdue'));
+    if (x.date) v.push(x.days < 0 ? t('overdue_since', day(x.date + 'T12:00', {month: 'short', year: 'numeric'})) : x.days <= 60 ? t('in_days', x.days) : day(x.date + 'T12:00', {month: 'long', year: 'numeric'}));
+    return '<div class="row due' + x.level + '"><span>' + (x.kind ? t('due_' + x.kind) : esc(x.title)) + '</span><b>' + (v.join('<br>') || t(x.level ? 'due_soon' : 'due_ok')) + '</b></div>';
+  }).join('') + (due.some(function(x){ return x.kind === 'inspection' && x.date && !x.manual; }) ? '' :
+    '<button class="fillRow" id="jInsp"><span>' + t(J.inspection ? 'insp_change' : 'insp_set') + '<small>' + t('insp_text') + '</small></span><span aria-hidden="true">›</span></button>');
+  if (el('jInsp')) el('jInsp').onclick = askInspection;
+  el('jFills').innerHTML = f.length ? f.slice(0, 60).map(function(x){
+    return '<button class="fillRow" data-fill="' + x.id + '"><span><b>' + esc(x.station || t('station_unknown')) + '</b><small>' + day(x.t) + (x.est ? ' · ' + t('estimated') : '') + '</small></span><span class="pr"><b>' + (x.price ? (x.est ? '≈ ' : '') + money(x.price * x.litres) : '–') + '</b><small>' + num(x.litres, 1) + ' L' + (x.price ? ' · ' + euro(x.price) + ' €/L' : '') + '</small></span></button>';
+  }).join('') : '<div class="msg">' + t('no_fills') + '</div>';
+  return true;
+}
+el('jFills').onclick = function(e){ var b = e.target.closest('[data-fill]'); if (b) askFill((J.fills || []).filter(function(x){ return x.id === +b.dataset.fill; })[0]); };
+el('jAdd').onclick = function(){ askFill(null); };
+/** Finestra con campi: go(valori) torna vero se si può chiudere. */
+function form(title, fields, go, alt, onAlt){
+  if (!openId) lastFocus = document.activeElement;
+  openId = -1;
+  el('dT').textContent = title;
+  el('dBody').innerHTML = fields.map(function(f){ return '<label>' + f.label + '<input class="field in" id="' + f.id + '" type="' + f.type + '"' + (f.mode ? ' inputmode="' + f.mode + '"' : '') + (f.max ? ' max="' + f.max + '"' : '') + ' autocomplete="off"></label>'; }).join('') + '<p id="fErr" role="status" style="margin-top:12px;color:var(--low);font-size:14px"></p>';
+  fields.forEach(function(f){ el(f.id).value = f.value; });
+  el('dGo').hidden = false; el('dGo').textContent = t('save');
+  el('dGo').onclick = function(){ if (go()) { closeDialog(); draw(); } else el('fErr').textContent = t('check_fields'); };
+  el('dFav').hidden = !alt; el('dFav').textContent = alt || '';
+  el('dFav').onclick = function(){ onAlt(); closeDialog(); draw(); };
+  showDialog();
+}
+function decimal(id){ var v = el(id).value.trim().replace(',', '.'); return v === '' ? 0 : Number(v); }
+function askFill(x){
+  form(t(x ? 'fill_edit' : 'fill_add'), [
+    {id: 'fDay', label: t('date'), type: 'date', max: iso(new Date()), value: iso(x ? new Date(x.t) : new Date())},
+    {id: 'fL', label: t('litres'), type: 'text', mode: 'decimal', value: x ? num(x.litres, 1) : ''},
+    {id: 'fP', label: t('price_l'), type: 'text', mode: 'decimal', value: x && x.price ? euro(x.price) : ''},
+    {id: 'fS', label: t('station'), type: 'text', value: x && x.station || ''}
+  ], function(){
+    var l = decimal('fL'), p = decimal('fP');
+    return l > 0 && p >= 0 && !!A.editFill(x ? x.id : 0, el('fDay').value, l, p, el('fS').value);
+  }, x ? t('delete') : '', function(){ A.deleteFill(x.id); });
+}
+function askInspection(){
+  form(t('due_inspection'), [{id: 'fM', label: t('insp_month'), type: 'month', value: J.inspection || ''}], function(){
+    if (!/^20\d\d-\d\d$/.test(el('fM').value)) return false;
+    A.setInspection(el('fM').value); return true;
+  }, J.inspection ? t('delete') : '', function(){ A.setInspection(''); });
+}
+
 // ---- Aggiornamento in app
 function notes(s){ return String(s || '').replace(/^\s*[-*] +/gm, '• ').replace(/[*`#]/g, '').trim(); }
 function updLabel(u){ return u.stage === 'downloading' ? t('update_downloading', u.percent) : u.stage === 'installing' ? t('update_installing') : u.stage === 'checking' ? t('update_checking') : u.version ? t('update_install', u.version) : t('update_check'); }
@@ -1054,6 +1150,12 @@ function openStation(id){
   if (!openId) lastFocus = document.activeElement;
   openId = id;
   if (!drawStation()){ openId = 0; return; }
+  el('dGo').textContent = t('navigate'); el('dFav').hidden = false;
+  el('dGo').onclick = function(){ A.navigate(openId); };
+  el('dFav').onclick = function(){ A.toggleFavorite(openId); draw(); drawStation(); };
+  showDialog();
+}
+function showDialog(){
   if (el('dlg').hidden){ el('dlg').hidden = false; A.dialogOpen(true); el('dBody').scrollTop = 0; document.querySelector('.dlg').focus(); }
 }
 function drawStation(){
@@ -1079,8 +1181,7 @@ window.closeDialog = function(){
 };
 el('dClose').onclick = closeDialog;
 el('dlg').onclick = function(e){ if (e.target === el('dlg')) closeDialog(); };
-el('dGo').onclick = function(){ A.navigate(openId); };
-el('dFav').onclick = function(){ A.toggleFavorite(openId); draw(); drawStation(); };
+
 
 // Java lo chiama quando cambiano dati, posizione o stato dell'aggiornamento.
 var lastDate = null;

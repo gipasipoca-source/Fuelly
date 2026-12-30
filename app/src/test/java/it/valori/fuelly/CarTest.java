@@ -217,4 +217,75 @@ public class CarTest {
         assertTrue(Double.isNaN(CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-03\",200]]}"))));
         assertEquals(30, CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-05\",150],[\"2026-12-11\",400]]}")), 1e-9);
     }
+
+    @Test
+    public void readsExtraOnceAndSurvivesRefusal() throws Exception {
+        CarData d = linked();
+        reply(200, "{\"containers\":[]}");
+        reply(201, "{\"containerId\":\"X1\"}");
+        reply(400, "{\"exveErrorId\":\"CU-400\"}");
+        reply(200, "{\"containers\":[]}");
+        reply(201, "{\"containerId\":\"X2\"}");
+        reply(200, "{\"telematicData\":{\"" + CarData.SERVICE + "\":{\"timestamp\":null,\"unit\":\"km\",\"value\":\"1200\"},\"" + CarData.LEGAL + "\":{\"timestamp\":null,\"unit\":null,\"value\":null}}}");
+        d.readExtra(NOW);
+        assertTrue(seen.get(1).contains(CarData.CBS));
+        assertFalse(seen.get(4).contains(CarData.CBS));
+        assertEquals("1200", d.s.getJSONObject("extra").getJSONObject(CarData.SERVICE).getString("v"));
+        assertFalse(d.s.getJSONObject("extra").has(CarData.LEGAL));
+        assertEquals("C1", d.s.getString("container"));
+        assertEquals(NOW, d.s.getLong("extraAt"));
+    }
+
+    private static final long DAY = 86_400_000L;
+
+    @Test
+    public void logsFills() throws Exception {
+        Diary y = new Diary(new JSONObject());
+        assertNull(y.reading(NOW, 41000, 30));
+        assertNull("stessa lettura", y.reading(NOW, 41000, 50));
+        assertNull("oscillazione", y.reading(NOW + DAY, 41100, 26));
+        assertNull(y.reading(NOW + 2 * DAY, 41150, 25));
+        JSONObject f = y.reading(NOW + 3 * DAY, 41200, 48);
+        // Fino a prima: 150 km con 5 litri = 3,3 L/100 km; altri 50 km = 1,7 litri oltre ai 23 in più nel serbatoio.
+        assertEquals(24.7, f.getDouble("litres"), 0.01);
+        assertTrue(f.getBoolean("est"));
+        assertNull(y.reading(NOW + 5 * DAY, 41400, 34));
+        // 400 km: 24,7 L messi, 4 L in più nel serbatoio.
+        assertEquals(20.7 / 400 * 100, y.consumption(NOW + 5 * DAY), 0.01);
+        String day = java.time.Instant.ofEpochMilli(NOW + 3 * DAY).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();
+        assertFalse(y.edit(f.getInt("id"), "ieri", 30, 1.8, ""));
+        assertFalse(y.edit(99, day, 30, 1.8, ""));
+        Diary old = new Diary(new JSONObject(y.s.toString()));
+        long past = System.currentTimeMillis();
+        assertTrue(old.edit(0, LocalDate.now().toString(), 32, 1.8, " Tamoil "));
+        assertTrue(old.edit(0, LocalDate.now().minusYears(1).toString(), 10, 0, null));
+        JSONObject s = old.state(past, 1.7);
+        assertEquals(32 * 1.8, s.getDouble("month"), 40); // può esserci anche quello stimato, senza prezzo
+        assertEquals("Tamoil", s.getJSONArray("fills").getJSONObject(s.getJSONArray("fills").getJSONObject(0).optString("station").isEmpty() ? 1 : 0).getString("station"));
+        assertTrue(y.delete(f.getInt("id")));
+        assertFalse(y.delete(f.getInt("id")));
+    }
+
+    @Test
+    public void listsServices() throws Exception {
+        LocalDate today = LocalDate.of(2026, 12, 30);
+        assertEquals(LocalDate.of(2027, 2, 28), Diary.date("2027-02"));
+        assertEquals(LocalDate.of(2018, 9, 30), Diary.date("30.09.2018 23:00 UTC"));
+        assertEquals(LocalDate.of(2018, 9, 30), Diary.date("09/30/2018 23:00 UTC"));
+        assertNull(Diary.date("-"));
+        String cbs = "[{\"type\":\"BRAKE_FLUID\",\"title\":\"Brake fluid\",\"date\":\"2027-03\",\"unitOfLengthRemaining\":\"-\",\"status\":\"OK\"},"
+                + "{\"type\":\"OIL\",\"title\":\"Engine oil\",\"date\":\"2027-01\",\"unitOfLengthRemaining\":\"9000\",\"status\":\"OK\"},{\"title\":\"Bonnet springs\",\"date\":null}]";
+        JSONObject x = new JSONObject().put(CarData.CBS, new JSONObject().put("v", cbs)).put(CarData.SERVICE, new JSONObject().put("v", "-50").put("u", "km"));
+        JSONArray a = Diary.services(x, "2026-11", today);
+        assertEquals(5, a.length());
+        assertEquals("service", a.getJSONObject(0).getString("kind"));
+        assertEquals(2, a.getJSONObject(0).getInt("level"));
+        assertEquals(0, a.getJSONObject(1).getInt("level"));
+        assertEquals(1 + 0, a.getJSONObject(2).getInt("level") + (a.getJSONObject(2).getLong("days") == 32 ? 1 : 0));
+        assertEquals("Bonnet springs", a.getJSONObject(3).getString("title"));
+        assertTrue(a.getJSONObject(4).getBoolean("manual"));
+        assertEquals(2, a.getJSONObject(4).getInt("level"));
+        assertEquals(0, Diary.services(new JSONObject(), "", today).length());
+        assertEquals(1, Diary.services(new JSONObject().put(CarData.CBS, new JSONObject().put("v", "strano")), "2027-05", today).length());
+    }
 }
