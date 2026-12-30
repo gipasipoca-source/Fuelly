@@ -213,6 +213,7 @@ body.mapon{overflow:hidden}
 .lamp:after{width:46px;height:18px;border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
 .lamp.far:before{width:80px;height:70px}
 .lamp.far:after{width:12px;height:14px}
+.wheel{position:absolute;top:0;left:0;width:100%;will-change:transform}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
 .adv h3.good{color:var(--ok)}
@@ -695,10 +696,48 @@ function paintChart(box, all, days){
 function ago(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); }
 function carImg(c, cls){ return c.image ? '<img class="' + cls + '" src="https://auto.fuelly.invalid/auto.png?' + c.image + '" alt="" onerror="this.remove()">' : ''; }
 var carKey = '';
-// All'apertura l'auto entra da sinistra, frena e lampeggia due volte. Una volta sola, senza bloccare niente; mai se Android ha le animazioni spente.
+// All'apertura l'auto arriva dal fondo, frena e lampeggia due volte. Una volta sola, senza bloccare niente; mai se Android ha le animazioni spente.
 var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
 function carStage(c){
   return c.image ? '<div class="carStage" data-k="' + c.image + '"><div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div></div>' : '';
+}
+// Le ruote sulla foto BMW (16:9), viste di tre quarti: centro in % e matrice che trasforma un cerchio nell'ellisse del cerchione.
+// Ogni ruota è la stessa foto ritagliata sul cerchione: raddrizzata, girata e rimessa in prospettiva. A fine corsa l'angolo è 0 e combacia.
+var WHEELS = [{x: 23.408, y: 65.726, m: [32.774, .999, 49.334]}, {x: 59.413, y: 70.138, m: [48.515, 1.454, 59.805]}];
+// Punto di fuga della foto, ricavato dalle due ruote (quella davanti è 1,213 volte quella dietro): avvicinandosi l'auto cresce da lì,
+// cioè si muove proprio nella direzione in cui guarda.
+var FROM = {x: -1.456, y: .45}, DRIVE = 1700, SETTLE = 450;
+function drive(move, img){
+  var w = img.offsetWidth, small = 1 - (.875 * w + move.offsetLeft + 8) / ((.875 - FROM.x) * w), back = 1 / small - 1;
+  // "back" è la strada da fare, in distanze dal punto di vista: un passo dell'auto vale 0,213 e la ruota ha raggio 0,131 passi.
+  var turn = back / .213 / .131 * 180 / Math.PI, time = DRIVE + SETTLE, px = (.234 - FROM.x) * w, py = (.75 - FROM.y) * img.offsetHeight, body = [], roll = [], n = 34;
+  function add(at, left, dip){
+    body.push({offset: at, transform: 'scale(' + (1 / (1 + left * back)).toFixed(5) + ') translate(' + px + 'px,' + py + 'px) rotate(' + dip.toFixed(3) + 'deg) translate(' + -px + 'px,' + -py + 'px)'});
+    roll.push({offset: at, g: -left * turn});
+  }
+  // Frenata costante: la strada che resta cala con il quadrato del tempo; il muso si abbassa (perno sulla ruota dietro) e alla fine torna su.
+  for (var k = 0; k <= n; k++){
+    var q = k / n, e = Math.max(0, (q - .45) / .55);
+    add(q * DRIVE / time, (1 - q) * (1 - q), .55 * e * e * (3 - 2 * e));
+  }
+  add((DRIVE + SETTLE * .45) / time, 0, -.14);
+  add(1, 0, 0);
+  move.style.transformOrigin = FROM.x * 100 + '% ' + FROM.y * 100 + '%';
+  move.animate(body, {duration: time});
+  WHEELS.forEach(function(v){
+    var a = v.m[0], b = v.m[1], d = v.m[2], det = a * d - b * b, pts = [], i = new Image();
+    for (var k = 0; k < 40; k++){
+      var c = Math.cos(k * Math.PI / 20) * .985, s = Math.sin(k * Math.PI / 20) * .985;
+      pts.push((v.x + (a * c + b * s) / 11.69).toFixed(2) + '% ' + (v.y + (b * c + d * s) / 6.57).toFixed(2) + '%');
+    }
+    i.src = img.src; i.alt = ''; i.className = 'wheel';
+    i.style.clipPath = 'polygon(' + pts.join(',') + ')';
+    i.style.transformOrigin = v.x + '% ' + v.y + '%';
+    move.insertBefore(i, img.nextSibling);
+    i.animate(roll.map(function(r){
+      return {offset: r.offset, transform: 'matrix(' + [a / 50, b / 50, b / 50, d / 50, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg) matrix(' + [d / det * 50, -b / det * 50, -b / det * 50, a / det * 50, 0, 0] + ')'};
+    }), {duration: time}).onfinish = function(){ i.remove(); };
+  });
 }
 function calm(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
 function carArrives(){
@@ -710,13 +749,9 @@ function carArrives(){
   var r = st.getBoundingClientRect();
   if (r.top + r.height * .6 > window.innerHeight || r.bottom < 0) return;
   arrive = false;
-  var move = st.querySelector('.carMove'), far = -(move.offsetLeft + move.offsetWidth);
-  move.animate([
-    {transform: 'translateX(' + far + 'px)', easing: 'cubic-bezier(.16,.7,.3,1)'},
-    {transform: 'translateX(0) rotate(.7deg)', offset: .84, easing: 'ease-out'},
-    {transform: 'none'}], {duration: 1300});
+  drive(st.querySelector('.carMove'), img);
   [].forEach.call(st.querySelectorAll('.lamp'), function(l){
-    l.animate([{opacity: 0}, {opacity: 1, offset: .14}, {opacity: 1, offset: .3}, {opacity: 0, offset: .46}, {opacity: 0, offset: .54}, {opacity: 1, offset: .66}, {opacity: 1, offset: .82}, {opacity: 0}], {duration: 850, delay: 1350});
+    l.animate([{opacity: 0}, {opacity: 1, offset: .14}, {opacity: 1, offset: .3}, {opacity: 0, offset: .46}, {opacity: 0, offset: .54}, {opacity: 1, offset: .66}, {opacity: 1, offset: .82}, {opacity: 0}], {duration: 850, delay: DRIVE + SETTLE - 100});
   });
 }
 window.addEventListener('scroll', function(){ if (arrive) carArrives(); }, {passive: true});
@@ -737,9 +772,9 @@ function drawCar(){
   el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carStage(c) + '<h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
     '<div class="track"><i class="' + (a.part <= .2 ? 'low' : '') + '" style="width:' + Math.round(a.part * 100) + '%"></i></div><small class="pr">' + esc(facts.join(' · ')) + (c.when ? '<br>' + t('sent_by_car', esc(ago(c.when))) : '') + '</small>' +
     (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
-    (a.code === 'full' || !a.list || !a.list.length ? '' : c.show === 'favorites' && isFav(a.list[0].id) ? a.list.map(function(s){
-      return '<button class="fillAt" data-id="' + s.id + '"><span><b>★ ' + esc(title(s)) + '</b><small>' + esc(where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
-    }).join('') : '<button class="btn sec" data-id="' + a.list[0].id + '">' + esc(title(a.list[0])) + ' · ' + euro(a.list[0].price) + ' €/L · ' + t('fill_cost', num(a.fill, 0), num(a.list[0].cost, 0)) + '</button>') + '</div>';
+    (a.code === 'full' || !a.list || !a.list.length ? '' : a.list.map(function(s){
+      return '<button class="fillAt" data-id="' + s.id + '"><span><b>' + (isFav(s.id) ? '★ ' : '') + esc(title(s)) + '</b><small>' + esc(where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
+    }).join('')) + '</div>';
   // Stessa foto: si tiene quella già sullo schermo, così un aggiornamento non interrompe l'animazione.
   var now = document.querySelector('.carStage');
   if (old && now && old.dataset.k === now.dataset.k) now.replaceWith(old);
