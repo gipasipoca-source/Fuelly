@@ -1,3 +1,2 @@
-- Colore dell'auto a scelta, in Dettagli: colori pronti oppure uno tuo. Cambia nell'app, nell'animazione e nel widget.
-- Se la tua auto lo comunica, Fuelly ti dice cosa è rimasto aperto: porte, cofano, baule, finestrini e tetto. Lo vedi nella scheda dell'auto e in una notifica, che puoi spegnere in Dettagli.
-- Un nuovo sfondo con i colori M Sport.
+- Lo sfondo Automatico mostra il tempo che fa davvero dove si trova l'auto: nuvole, pioggia, temporali, neve e nebbia, di giorno, al tramonto e di notte.
+- Navigatore a scelta in Dettagli: Google Maps, Waze o un'altra app che hai sul telefono, oppure "Chiedi ogni volta".

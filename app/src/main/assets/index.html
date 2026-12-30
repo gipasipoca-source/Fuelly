@@ -237,6 +237,22 @@ body.mapon{overflow:hidden}
 #paintOwn .sl{margin-bottom:16px;background:var(--bar)}
 .openCar{margin:12px 0 0!important;padding:12px 14px;border-radius:16px;background:rgba(255,107,87,.16);color:var(--text)!important;font-weight:600}
 .openCar small{display:block;margin-top:2px;font-weight:400}
+.picks{margin-bottom:12px}
+.picks button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0;border:0;border-bottom:1px solid var(--edge);background:none;color:var(--text);font:500 16px system-ui,sans-serif;text-align:left}
+.picks button::after{content:"";flex:none;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--muted)}
+.picks .on::after{box-shadow:inset 0 0 0 6px var(--accent)}
+.wx{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(#000 70%,transparent 96%);mask-image:linear-gradient(#000 70%,transparent 96%)}
+.wx i{position:absolute;left:-10px;right:-130px;top:-245px;bottom:0;will-change:transform}
+.rain i{animation:rain .62s linear infinite;opacity:.6}
+.rain.near i{animation-duration:.45s;opacity:.38}
+.snow i{animation:snow 9s linear infinite;opacity:.7}
+.snow.near i{animation-duration:6s;opacity:.85}
+.flash{background:#dfe9ff;opacity:0;animation:flash 11s linear 4s infinite}
+.still .wx,.still .wx i{animation-play-state:paused}
+@keyframes rain{to{transform:translate(-60px,240px)}}
+@keyframes snow{to{transform:translate(0,200px)}}
+@keyframes flash{0%,3.5%,100%{opacity:0}1%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.wx i,.flash{animation:none}}
 .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 10px;margin:8px 0 14px}
 .scenes button{padding:0;border:0;background:none;color:var(--label);font:600 12px system-ui,sans-serif;text-align:center}
 .scenes i{position:relative;display:block;height:60px;margin-bottom:6px;border-radius:16px;background:var(--track) center/cover;box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden}
@@ -294,7 +310,7 @@ small+.fillAt{margin-top:14px}
     </div>
     <div id="askBox" hidden>
       <div id="pct2" style="font-size:26px;font-weight:600" data-i18n="where_are_you">Dove cerchi?</div>
-      <p style="margin-top:8px;font-size:15px" data-i18n="where_text">Usa la posizione del telefono o scegli un comune. La posizione resta sul telefono.</p>
+      <p style="margin-top:8px;font-size:15px" data-i18n="where_text">Usa la posizione del telefono o scegli un comune.</p>
       <button class="btn" data-act="gps" data-i18n="use_my_position">Usa la mia posizione</button>
       <button class="btn sec" data-act="town" data-i18n="choose_town">Scegli un comune</button>
     </div>
@@ -404,6 +420,7 @@ small+.fillAt{margin-top:14px}
         <div class="lbl"><span data-i18n="scene">Sfondo dietro l'auto</span></div>
         <div class="scenes" id="scenes" role="group" aria-label="Sfondo dietro l'auto" data-i18n-aria-label="scene"></div>
         <p style="margin-bottom:14px" data-i18n="scene_text">Automatico segue il sole: montagna di giorno, tramonto all'alba e al tramonto, città di notte.</p>
+        <p style="margin:-8px 0 14px"><a href="https://open-meteo.com/" data-i18n="weather_by">Dati meteo di Open-Meteo.com</a></p>
       </div>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
@@ -425,6 +442,11 @@ small+.fillAt{margin-top:14px}
     <div class="lbl"><span data-i18n="full_tank">Litri di un pieno</span><b id="tankVal"></b></div>
     <input type="range" class="sl" id="tank" min="10" max="100" step="1" aria-label="Litri di un pieno" data-i18n-aria-label="full_tank">
     <p data-i18n="tank_text">Serve a calcolare quanto risparmi su un pieno.</p>
+  </div>
+  <h2 data-i18n="nav">Navigatore</h2>
+  <div class="card pad">
+    <div class="picks" id="navs" role="group" aria-label="Navigatore" data-i18n-aria-label="nav"></div>
+    <p data-i18n="nav_text">Si usa per "Portami lì" verso i distributori e l'auto parcheggiata.</p>
   </div>
   <h2 translate="no">Language · Lingua</h2>
   <div class="card pad" translate="no">
@@ -864,8 +886,11 @@ function carImg(c, cls){ return c.image ? '<img class="' + cls + '" src="https:/
 var carKey = '', carShown = {fuel: '', ids: []};
 // All'apertura l'auto arriva dal fondo, frena e lampeggia due volte. Una volta sola, senza bloccare niente; mai se Android ha le animazioni spente.
 var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
+// Il sole si calcola dove sta l'auto, come il meteo.
+function sceneOf(c){ var car = c.lat !== undefined && c.lon !== undefined; return SCENES.now(c.scene, car ? c.lat : S.lat, car ? c.lon : S.lon, c.weather); }
 function carStage(c){
-  return c.image ? '<div class="carStage" data-k="' + c.image + c.scene + SCENES.now(c.scene, S.lat, S.lon) + '">' + (SCENES.now(c.scene, S.lat, S.lon) ? '<div class="scene"></div>' : '') + '<div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div></div>' : '';
+  var n = sceneOf(c), fall = SCENES.falling(n);
+  return c.image ? '<div class="carStage" data-k="' + c.image + c.scene + n + '">' + (n ? '<div class="scene"></div>' : '') + fall[0] + '<div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div>' + fall[1] + '</div>' : '';
 }
 // Le ruote sulla foto BMW (1125 x 675), viste di tre quarti: centro del cerchione, matrice che trasforma un cerchio nella sua ellisse e mozzo.
 var PHOTO = {w: 1125, h: 675}, WHEELS = [{x: 252, y: 435.8, m: [33.8, 1, 50.4], hub: [.05, -.005]}, {x: 672.5, y: 464.7, m: [49.8, 1.4, 61.2], hub: [.015, 0]}];
@@ -954,7 +979,7 @@ document.addEventListener('visibilitychange', function(){
   if (hiddenAt && Date.now() - hiddenAt > 60000){ arrive = true; carArrives(); }
 });
 function drawCar(){
-  var c = parse(A.car()) || {}, a = c.advice, scene = SCENES.now(c.scene, S.lat, S.lon), key = JSON.stringify([c, S.fuel, scene]);
+  var c = parse(A.car()) || {}, a = c.advice, scene = sceneOf(c), key = JSON.stringify([c, S.fuel, scene]);
   if (key === carKey){ carArrives(); return; }     // niente di nuovo: la foto non lampeggia
   carKey = key;
   var mine = c.show === 'favorites', rows = a && a.list && (mine || a.code !== 'full') ? a.list : [];
@@ -976,9 +1001,18 @@ function drawCar(){
   var now = document.querySelector('.carStage');
   if (old && now && old.dataset.k === now.dataset.k) now.replaceWith(old);
   else if (old && old.querySelector('.wheel')) arrive = true;     // era partita quella di prima (altro colore o sfondo)
+  if (seenStage){ seenStage.disconnect(); now = document.querySelector('.carStage'); if (now && now.querySelector('.wx')) seenStage.observe(now); }
   carArrives();
 }
+// Pioggia e neve si fermano quando la scheda non si vede.
+var seenStage = window.IntersectionObserver && new IntersectionObserver(function(l){ var e = l[l.length - 1]; e.target.classList.toggle('still', !e.isIntersecting); });
 function carError(c){ return t('car_err_' + c.error, c.http || ''); }
+// Se l'app scelta non c'è più, torna "Chiedi ogni volta" (lo stesso fa Java).
+function drawNav(){
+  var n = A.navApps && parse(A.navApps()) || {}, apps = n.apps || [], now = apps.some(function(a){ return a.p === n.chosen; }) ? n.chosen : '';
+  el('navs').innerHTML = [{p: '', n: t('nav_ask')}].concat(apps).map(function(a){ return '<button data-v="' + esc(a.p) + '" aria-pressed="' + (a.p === now) + '"' + (a.p === now ? ' class="on"' : '') + '><span>' + esc(a.n) + '</span></button>'; }).join('');
+}
+el('navs').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; A.set('nav', b.dataset.v); drawNav(); };
 // Colore della carrozzeria: lo applica Android alla foto (Photo.java); qui si sceglie soltanto.
 var PAINTS = ['', '17181b', '6e7379', '1c4fa0', 'b3141c', '1f5a3c', 'd8601a'], ownPaint = false;
 function hsl(h, s, l){ s /= 100; l /= 100; return [0, 8, 4].map(function(n){ var k = (n + h / 30) % 12; return ('0' + Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16)).slice(-2); }).join(''); }
@@ -1008,6 +1042,7 @@ function drawPaint(c){
 }
 function setPaint(x){ A.set('paint', x); arrive = true; drawDetails(); }
 function drawCarCard(){
+  drawNav();
   var c = parse(A.car()) || {};
   el('carNone').hidden = c.linked || !!c.code; el('carWait').hidden = !c.code; el('carOn').hidden = !c.linked || !!c.code;
   if (document.activeElement !== el('carId') && !el('carId').value) el('carId').value = c.client || '';
