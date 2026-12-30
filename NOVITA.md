@@ -1,1 +1,2 @@
-- Abbaglio: la luce del faro lontano esce dal bordo dell'auto e non copre più la griglia.
+- Mappa più fluida quando fai zoom e quando la sposti, soprattutto con tanti distributori e con il tema scuro.
+- La mappa segue subito il passaggio del telefono da chiaro a scuro.

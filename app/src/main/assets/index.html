@@ -205,8 +205,9 @@ html.pulls{overscroll-behavior-y:none}
 #t-vicino.back{transition:transform .3s cubic-bezier(.2,.8,.3,1)}
 /* Mappa: tutto lo schermo sotto la testata piccola */
 body.mapon{overflow:hidden}
+/* Sulla mappa niente sfocatura: andrebbe rifatta a ogni passo dello zoom. */
+.mapon nav{-webkit-backdrop-filter:none;backdrop-filter:none}
 #map{position:fixed;top:var(--hc);left:0;right:0;bottom:0;z-index:0;background:var(--track);font:inherit}
-#map.night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88)}
 #mapTop{position:fixed;top:calc(var(--hc) + 10px);left:14px;right:14px;z-index:2}
 #mapTop .fuelTag{margin:0;box-shadow:0 2px 12px rgba(0,0,0,.18)}
 #mapBtns{position:fixed;right:14px;bottom:128px;z-index:2;display:flex;flex-direction:column;gap:10px}
@@ -222,7 +223,7 @@ body.mapon{overflow:hidden}
 :root[data-theme=dark] .pill.top,:root[data-theme=amoled] .pill.top{color:#04140b}
 @media (prefers-color-scheme:dark){:root:not([data-theme]) .pill.top{color:#04140b}}
 .pill.fav{box-shadow:inset 0 0 0 2px var(--accent),0 1px 6px rgba(0,0,0,.35)}
-.mdot{border-radius:50%;background:var(--muted);border:2px solid var(--card)}
+.mdot{fill:var(--muted);stroke:var(--card)}
 .me{border-radius:50%;background:#0a6cff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,108,255,.22),0 1px 4px rgba(0,0,0,.4)}
 .mcar{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--accent);color:var(--onacc);border:3px solid var(--card);box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--card);color:var(--text)}
@@ -1126,24 +1127,34 @@ el('carTest').onclick = function(){ A.carTest(); };
 el('carAllow').onclick = function(){ A.notificationSettings(); };
 
 // ---- Mappa (Leaflet, riquadri di OpenStreetMap)
-var map = null, marks = null, posKey = '', carMark = null, meMark = null;
+var map = null, marks = null, dots = null, marksLater = 0, onMap = {}, posKey = '', carMark = null, meMark = null;
 function night(){ return getComputedStyle(document.documentElement).colorScheme === 'dark'; }
+// Mappa scura: i riquadri arrivano già scuriti (Tiles.dark). Un filtro sulla mappa intera si rifarebbe a ogni fotogramma.
+var ground = null;
+function groundUrl(){ return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' + (night() ? '?scura' : ''); }
+function nightMap(){ if (ground && ground._url !== groundUrl()) ground.setUrl(groundUrl()); }
+// Il telefono passa da chiaro a scuro con la mappa aperta.
+matchMedia('(prefers-color-scheme:dark)').addListener(nightMap);
 function drawMap(){
   var c = parse(A.car()) || {}, car = c.linked && c.lat !== undefined ? [c.lat, c.lon] : null, me = S.lat !== undefined ? [S.lat, S.lon] : null;
   if (!map){
     map = L.map('map', {zoomControl: false, minZoom: 5, maxZoom: 19, maxBounds: [[34, 4], [49, 21]], attributionControl: false});
     L.control.attribution({prefix: false}).addTo(map);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
+    ground = L.tileLayer(groundUrl(), {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(map);
     marks = L.layerGroup().addTo(map);
     map.setView(me || car || [42.3, 12.6], me || car ? 13 : 6);
-    map.on('moveend', drawMarks);
+    // I puntini stanno tutti su un solo disegno: come elementi separati andrebbero spostati uno per uno a ogni passo dello zoom.
+    dots = L.svg({padding: .3}).addTo(map);
+    // Si ridisegna a gesto finito, non tra un pizzico e il successivo.
+    map.on('movestart zoomstart', function(){ clearTimeout(marksLater); });
+    map.on('moveend', function(){ clearTimeout(marksLater); marksLater = setTimeout(drawMarks, 90); });
   } else {
     map.invalidateSize();
     // Zona cambiata mentre la mappa non si vedeva: ci si sposta lì.
     if (me && posKey && posKey !== String(me) && !(meMark && map.distance(me, meMark.getLatLng()) < 300)) map.setView(me, 13);
   }
   posKey = String(me || '');
-  el('map').classList.toggle('night', night());
+  nightMap();
   if (meMark) meMark.remove();
   if (carMark && !carMark.isPopupOpen()){ carMark.remove(); carMark = null; }
   meMark = me ? L.marker(me, {icon: L.divIcon({className: 'me', iconSize: [20, 20]}), interactive: false, zIndexOffset: 900}).addTo(map) : null;
@@ -1154,20 +1165,26 @@ function drawMap(){
   el('mMe').onclick = function(){ if (S.place === 'town'){ map.setView(me, 13); return; } if (me) map.setView(me, 14); askGps(); };
   drawMarks();
 }
+// Le etichette non si sovrappongono: Leaflet ne ricalcolerebbe l'ordine a ogni passo dello zoom, per niente.
+var Pill = L.Marker.extend({_updateZIndex: function(){ if (this._icon && !this._icon.style.zIndex) this._icon.style.zIndex = 500; }});
 function drawMarks(){
   if (!map || tabNow() !== 'mappa') return;
-  marks.clearLayers();
   var b = map.getBounds(), list = S.ready ? parse(A.box(b.getSouth(), b.getWest(), b.getNorth(), b.getEast())) || [] : [];
   // Dal più economico: il prezzo si scrive dove c'è posto, gli altri diventano puntini (toccali o ingrandisci).
-  var used = [], cut = list.length ? list[Math.min(2, list.length - 1)].price : 0;
+  var next = {}, used = [], cut = list.length ? list[Math.min(2, list.length - 1)].price : 0;
   list.sort(function(x, y){ return isFav(y.id) - isFav(x.id) || x.price - y.price; });
   list.forEach(function(s){
     var p = map.latLngToContainerPoint([s.lat, s.lon]), f = isFav(s.id), w = f ? 66 : 52, h = 28;
     var free = !used.some(function(u){ return Math.abs(u.x - p.x) < (u.w + w) / 2 + 2 && Math.abs(u.y - p.y) < h + 2; });
     if (free) used.push({x: p.x, y: p.y, w: w});
-    L.marker([s.lat, s.lon], {alt: euro(s.price), icon: L.divIcon(free ? {className: 'pill' + (s.price <= cut ? ' top' : '') + (f ? ' fav' : ''), iconSize: [w, h], html: (f ? '★ ' : '') + euro(s.price)} : {className: 'mdot', iconSize: [14, 14]}), zIndexOffset: free ? 500 : 0})
-      .on('click', function(){ openStation(s.id); }).addTo(marks);
+    var look = free ? 'pill' + (s.price <= cut ? ' top' : '') + (f ? ' fav' : '') : 'mdot', key = [s.id, look, s.price].join('|');
+    // Chi c'è già e non cambia resta dov'è.
+    next[key] = onMap[key] || (free ? new Pill([s.lat, s.lon], {alt: euro(s.price), icon: L.divIcon({className: look, iconSize: [w, h], html: (f ? '★ ' : '') + euro(s.price)})})
+      : L.circleMarker([s.lat, s.lon], {renderer: dots, className: 'mdot', radius: 6, weight: 2, fillOpacity: 1})).on('click', function(){ openStation(s.id); });
   });
+  Object.keys(onMap).forEach(function(k){ if (!next[k]) marks.removeLayer(onMap[k]); });
+  Object.keys(next).forEach(function(k){ if (!onMap[k]) marks.addLayer(next[k]); });
+  onMap = next;
 }
 
 // ---- Medie
@@ -1299,7 +1316,7 @@ function drawDetails(){
 el('pin').onclick = function(){ A.pinWidget(); };
 el('refresh').onclick = function(){ el('refresh').disabled = true; A.refresh(); };
 el('source').onclick = function(){ A.openSource(); };
-window.themeChanged = function(){ applyTheme(A.getTheme()); if (map) el('map').classList.toggle('night', night()); };
+window.themeChanged = function(){ applyTheme(A.getTheme()); nightMap(); };
 
 // ---- Scheda di un distributore
 var lastFocus = null;

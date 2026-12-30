@@ -20,6 +20,14 @@ import java.util.regex.Pattern;
  */
 final class Tiles {
     static final String BASE = "https://tile.openstreetmap.org/";
+    /** In coda all'indirizzo quando la pagina vuole il riquadro scuro. */
+    static final String DARK = "?scura";
+    /** Come invert(1) hue-rotate(180deg) brightness(.95) contrast(.88), in un passaggio solo. */
+    static final float[] NIGHT = {
+            .480f, -1.195f, -.121f, 0, 228.5f,
+            -.356f, -.359f, -.121f, 0, 228.5f,
+            -.356f, -1.195f, .715f, 0, 228.5f,
+            0, 0, 0, 1, 0};
     private static final Pattern PATH = Pattern.compile("(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png");
     private static final long FRESH = 7 * 24 * 3600_000L, MAX = 60L << 20;
 
