@@ -353,6 +353,13 @@ small+.fillAt{margin-top:14px}
     <p id="dynNote" hidden data-i18n="dynamic_note">Dinamico richiede Android 12 o superiore.</p>
     <p data-i18n="theme_text">Automatico segue il tema di Android. Dinamico usa i colori del tuo sfondo.</p>
   </div>
+  <div id="pinBox" hidden>
+    <h2>Widget</h2>
+    <div class="card pad">
+      <p data-i18n="widget_text">Litri, consiglio e distributore nella schermata Home. Per ridimensionarlo tienilo premuto.</p>
+      <button class="btn" id="pin" data-i18n="widget_add">Aggiungi il widget</button>
+    </div>
+  </div>
   <h2 data-i18n="info">Informazioni</h2>
   <div class="card pad">
     <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuelly non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
@@ -876,8 +883,10 @@ function drawDetails(){
   el('ver').textContent = 'Fuelly ' + (S.version || '');
   seg(el('langSeg'), A.getLangPref(), function(v){ A.setLang(v); });
   seg(el('themeSeg'), A.getTheme(), function(v){ A.setTheme(v); applyTheme(v); drawDetails(); });
+  el('pinBox').hidden = !A.canPin();
   el('dynNote').hidden = !!A.dynamicSupported();
 }
+el('pin').onclick = function(){ A.pinWidget(); };
 el('refresh').onclick = function(){ el('refresh').disabled = true; A.refresh(); };
 el('source').onclick = function(){ A.openSource(); };
 window.themeChanged = function(){ applyTheme(A.getTheme()); if (map) el('map').classList.toggle('night', night()); };

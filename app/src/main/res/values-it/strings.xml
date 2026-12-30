@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_text">Carburante dell\'auto, quando fare il pieno e dove</string>
+    <string name="widget_title">Puoi aspettare</string>
+    <string name="widget_facts">16 litri · 221 km</string>
+</resources>

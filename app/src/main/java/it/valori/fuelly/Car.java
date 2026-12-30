@@ -264,9 +264,7 @@ final class Car {
             if (hour < 7 || hour >= 22) return;
             boolean it = "it".equals(Lang.get(c));
             Locale l = it ? Locale.ITALY : Locale.US;
-            String title = "now".equals(code) ? it ? "Fai il pieno adesso" : "Fill up now"
-                    : "good".equals(code) ? it ? "Buon momento per il pieno" : "Good time to fill up"
-                    : it ? "Fai il pieno nei prossimi giorni" : "Fill up in the next few days";
+            String title = advice(code, it);
             StringBuilder t = new StringBuilder(String.format(l, it ? "Restano %.0f litri" : "%.0f litres left", d.s.getDouble("litres")));
             if (d.s.has("range")) t.append(String.format(l, " (%.0f km)", d.s.getDouble("range")));
             JSONObject b = a.optJSONObject("best");
@@ -282,6 +280,22 @@ final class Car {
             p.edit().putString("told", code).putLong("toldAt", now).apply();
         } catch (JSONException e) {
             // dati incompleti: nessun avviso
+        }
+    }
+
+    /** Il consiglio in parole, per notifica e widget (gli stessi testi di assets/i18n.js). */
+    static String advice(String code, boolean it) {
+        switch (code) {
+            case "now":
+                return it ? "Fai il pieno adesso" : "Fill up now";
+            case "good":
+                return it ? "Buon momento per il pieno" : "Good time to fill up";
+            case "soon":
+                return it ? "Fai il pieno nei prossimi giorni" : "Fill up in the next few days";
+            case "full":
+                return it ? "Serbatoio quasi pieno" : "Tank almost full";
+            default:
+                return it ? "Puoi aspettare" : "You can wait";
         }
     }
 
