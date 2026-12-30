@@ -329,6 +329,7 @@ small+.fillAt{margin-top:14px}
       <p id="carShowNote" hidden style="margin-bottom:14px" data-i18n="show_none">Non hai ancora preferiti: tocca la stella di un distributore. Intanto vedi il più economico vicino.</p>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
+      <button class="btn sec" id="carTest" hidden style="margin:0 0 14px" data-i18n="test_notification">Invia una notifica di prova</button>
       <button class="btn sec" id="carAllow" hidden data-i18n="allow_notifications">Consenti le notifiche</button>
       <p data-i18n="advice_text">Il consiglio guarda litri, autonomia, km che fai al giorno e andamento dei prezzi negli ultimi 7 giorni. Non è una previsione. Controlla i litri di un pieno qui sotto.</p>
       <button class="btn sec" id="carOff" data-i18n="car_disconnect">Scollega l'auto</button>
@@ -759,6 +760,7 @@ function drawCarCard(){
   seg(el('carShow'), c.show || 'near', function(v){ A.set('carShow', v); drawDetails(); });
   el('carShowNote').hidden = c.show !== 'favorites' || !!S.favorites.length;
   seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
+  el('carTest').hidden = !c.notify || c.allowed === false;
   el('carAllow').hidden = !c.notify || c.allowed !== false;
 }
 el('carGo').onclick = function(){ el('carGo').disabled = true; A.carConnect(el('carId').value.trim()); };
@@ -766,6 +768,7 @@ el('carOpen').onclick = function(){ A.carOpen(); };
 el('carCancel').onclick = function(){ A.carCancel(); };
 el('carRead').onclick = function(){ el('carRead').disabled = true; A.carRefresh(); };
 el('carOff').onclick = function(){ A.carDisconnect(); };
+el('carTest').onclick = function(){ A.carTest(); };
 el('carAllow').onclick = function(){ A.notificationSettings(); };
 
 // ---- Mappa (Leaflet, riquadri di OpenStreetMap)

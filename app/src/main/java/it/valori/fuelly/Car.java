@@ -258,8 +258,10 @@ final class Car {
             }
             long now = System.currentTimeMillis();
             if (code.equals(p.getString("told", "")) && now - p.getLong("toldAt", 0) < REMIND) return;
-            NotificationManager m = c.getSystemService(NotificationManager.class);
-            if (!m.areNotificationsEnabled()) return;
+            if (!c.getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
+            // Di notte si aspetta: ci pensa il primo controllo del mattino.
+            int hour = java.time.LocalTime.now().getHour();
+            if (hour < 7 || hour >= 22) return;
             boolean it = "it".equals(Lang.get(c));
             Locale l = it ? Locale.ITALY : Locale.US;
             String title = "now".equals(code) ? it ? "Fai il pieno adesso" : "Fill up now"
@@ -276,13 +278,25 @@ final class Car {
                                 : it ? ". Il più economico in zona: %s, %.3f €/L, %s" : ". Cheapest in your area: %s, %.3f €/L, %s",
                         name.isEmpty() ? b.optString("name") : name, b.getDouble("price"), b.optString("address")));
             }
-            m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Quando fare il pieno" : "When to fill up", NotificationManager.IMPORTANCE_DEFAULT));
-            m.notify(1, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_fuel).setContentTitle(title).setContentText(t)
-                    .setStyle(new Notification.BigTextStyle().bigText(t)).setAutoCancel(true)
-                    .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
+            show(c, title, t.toString());
             p.edit().putString("told", code).putLong("toldAt", now).apply();
         } catch (JSONException e) {
             // dati incompleti: nessun avviso
         }
+    }
+
+    /** Notifica di Android, visibile anche con l'app chiusa. */
+    private static void show(Context c, String title, String text) {
+        NotificationManager m = c.getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel(CHANNEL, "it".equals(Lang.get(c)) ? "Quando fare il pieno" : "When to fill up", NotificationManager.IMPORTANCE_DEFAULT));
+        m.notify(1, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_fuel).setContentTitle(title).setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
+    }
+
+    /** Notifica di prova, chiesta da Dettagli. */
+    static void test(Context c) {
+        boolean it = "it".equals(Lang.get(c));
+        show(c, it ? "Le notifiche funzionano" : "Notifications work", it ? "Quando sarà ora di fare il pieno, Fuelly ti avviserà così." : "Fuelly will alert you like this when it's time to fill up.");
     }
 }

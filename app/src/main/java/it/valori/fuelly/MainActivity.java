@@ -503,6 +503,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void carTest() {
+            Car.test(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void notificationSettings() {
             open(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));

@@ -7,16 +7,23 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** Aggiorna i prezzi e, se è collegata, l'auto in secondo piano, circa ogni 12 ore e solo con la rete, anche con l'app chiusa e dopo un riavvio. */
+/** In secondo piano, solo con la rete, anche con l'app chiusa e dopo un riavvio: i prezzi circa ogni 12 ore, l'auto (se collegata) circa ogni 3. */
 public class UpdateJob extends JobService {
-    private static final int ID = 1;
+    private static final int PRICES = 1, CAR = 2;
 
     static void schedule(Context c) {
         JobScheduler s = c.getSystemService(JobScheduler.class);
-        // Se è già programmato non si tocca: riprogrammarlo a ogni apertura farebbe ripartire le 12 ore da capo.
-        if (s == null || s.getPendingJob(ID) != null) return;
-        s.schedule(new JobInfo.Builder(ID, new ComponentName(c, UpdateJob.class))
-                .setPeriodic(12 * 3600_000L)
+        if (s == null) return;
+        plan(c, s, PRICES, 12);
+        // Il serbatoio può scendere in mezza giornata: per avvisare in tempo l'auto si legge più spesso.
+        plan(c, s, CAR, 3);
+    }
+
+    private static void plan(Context c, JobScheduler s, int id, int hours) {
+        // Se è già programmato non si tocca: riprogrammarlo a ogni apertura farebbe ripartire l'attesa da capo.
+        if (s.getPendingJob(id) != null) return;
+        s.schedule(new JobInfo.Builder(id, new ComponentName(c, UpdateJob.class))
+                .setPeriodic(hours * 3600_000L)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
                 .setPersisted(true)
                 .build());
@@ -24,9 +31,10 @@ public class UpdateJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
-        Store.refresh(this, true, ok -> Car.refresh(this, true, () -> {
+        boolean prices = params.getJobId() == PRICES;
+        Store.refresh(this, prices, ok -> Car.refresh(this, prices, () -> {
             Car.remind(getApplicationContext());
-            jobFinished(params, !ok);
+            jobFinished(params, prices && !ok);
         }));
         return true;
     }
