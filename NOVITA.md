@@ -1,1 +1,1 @@
-- Abbaglio: la luce del faro lontano esce dal bordo dell'auto e non copre più la griglia.
+- Nelle impostazioni di Android, tra le categorie di notifiche, ora ci sono da subito tutte le voci: anche gli aggiornamenti dell'app, l'auto lasciata aperta e le scadenze.

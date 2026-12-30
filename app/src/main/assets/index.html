@@ -1133,6 +1133,8 @@ function night(){ return getComputedStyle(document.documentElement).colorScheme 
 var ground = null;
 function groundUrl(){ return 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' + (night() ? '?scura' : ''); }
 function nightMap(){ if (ground && ground._url !== groundUrl()) ground.setUrl(groundUrl()); }
+// Il telefono passa da chiaro a scuro con la mappa aperta.
+matchMedia('(prefers-color-scheme:dark)').addListener(nightMap);
 function drawMap(){
   var c = parse(A.car()) || {}, car = c.linked && c.lat !== undefined ? [c.lat, c.lon] : null, me = S.lat !== undefined ? [S.lat, S.lon] : null;
   if (!map){

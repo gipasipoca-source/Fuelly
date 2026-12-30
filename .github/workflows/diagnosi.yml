@@ -1,4 +1,4 @@
-name: Diagnosi mappa
+name: Diagnosi categorie
 on:
   push:
     branches: [diagnosi-180]
@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: |
           ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk new.apk
-          git checkout -q 08304066a3391f19248495c95632ca9185e913a8 -- app; ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk old.apk
+          git rm -q --cached app/src/main/java/it/valori/fuelly/Channels.java; rm app/src/main/java/it/valori/fuelly/Channels.java; git checkout -q 84c43952053167fda46dc6fd585fe57bc3f844a2 -- app; ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk old.apk
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -39,21 +39,14 @@ jobs:
           sleep 8; set +e
           P=it.valori.fuelly
           shot() { adb exec-out screencap -p > s.png; convert s.png -resize 45% -quality 75 s.jpg; echo "== IMG $1"; base64 -w 4000 s.jpg | sed 's/^/B64 /'; echo "== FINE"; }
-          adb shell cmd uimode night yes; adb emu geo fix 9.19 45.464
-          S=$(adb shell wm size | grep -oE "[0-9]+x[0-9]+" | tail -1); W=${S%x*}; H=${S#*x}
-          for v in old new; do
-            adb uninstall $P > /dev/null 2>&1; adb install $v.apk
-            for x in ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION POST_NOTIFICATIONS; do adb shell pm grant $P android.permission.$x 2>/dev/null; done
-            adb logcat -c; adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 30; adb emu geo fix 9.19 45.464
-            [ $v = new ] && shot casa-${{ matrix.api }}
-            adb shell uiautomator dump /sdcard/u.xml > /dev/null; B=$(adb shell cat /sdcard/u.xml | grep -oE '(text|content-desc)="(Mappa|Map)"[^>]*bounds="[^"]*"' | grep -oE '[0-9]+' | tail -4 | tr '\n' ' '); echo "HOST mappa a $B di $S"
-            set -- $B; X=$(( (${1:-$((W*28/100))} + ${3:-$((W*32/100))}) / 2 )); Y=$(( (${2:-$((H*91/100))} + ${4:-$((H*92/100))}) / 2 ))
-            adb shell input tap $X $Y; sleep 12; shot mappa-$v-${{ matrix.api }}
-            adb shell dumpsys gfxinfo $P reset > /dev/null
-            for i in 1 2 3 4; do adb shell input swipe $((W*7/10)) $((H/2)) $((W*3/10)) $((H*4/10)) 700; adb shell input swipe $((W*3/10)) $((H*4/10)) $((W*7/10)) $((H/2)) 700; done
-            echo "HOST $v"; adb shell dumpsys gfxinfo $P | grep -E "Total frames|Janky frames:|percentile" | sed 's/^/HOST /'
-            sleep 3; [ $v = new ] && shot dopo-${{ matrix.api }}
-            adb logcat -d | grep -E "FATAL|AndroidRuntime.*(valori|Exception)|chromium.*rror" | cut -c1-300
-          done
-          adb shell cmd uimode night no; sleep 6; shot chiara-${{ matrix.api }}
+          ch() { echo "HOST == $1"; adb shell dumpsys notification | sed -n "/AppSettings: $P /,/AppSettings: /p" | grep -oE "NotificationChannel\{mId='[^']*', mName=[^,]*,.*mImportance=[0-9]|mDeleted=[a-z]*" | sed -E "s/mDescription.*mImp/mImp/; s/^/HOST /"; }
+          grant() { [ ${{ matrix.api }} -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS; }
+          open() { adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 12; adb shell input keyevent HOME; sleep 2; }
+          adb logcat -c
+          adb install old.apk; grant; open; ch "1.8.10 aperta"
+          adb install -r new.apk; sleep 10; ch "aggiornata, mai aperta"
+          open; ch "aggiornata, aperta"
+          adb uninstall $P; adb install new.apk; grant; open; ch "installata da zero"
+          adb shell am start -a android.settings.APP_NOTIFICATION_SETTINGS --es android.provider.extra.APP_PACKAGE $P > /dev/null; sleep 5; adb shell input swipe 160 500 160 150 300; sleep 2; shot voci-${{ matrix.api }}
+          adb logcat -d | grep -E "FATAL|AndroidRuntime.*(valori|Exception)" | cut -c1-300
           exit 0
