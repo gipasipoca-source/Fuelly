@@ -44,6 +44,8 @@ final class Prices {
     static final class Station {
         int id;
         String brand, name, address, town, prov, text;
+        /** Il comune come lo confronta la ricerca, preparato una volta sola. */
+        String plainTown;
         boolean highway;
         /** NaN se il gestore non le ha indicate o sono fuori dall'Italia. */
         double lat, lon;
@@ -136,6 +138,7 @@ final class Prices {
 
     // idImpianto|Gestore|Bandiera|Tipo Impianto|Nome Impianto|Indirizzo|Comune|Provincia|Latitudine|Longitudine
     private void readStations(String s) {
+        Map<String, String> towns = new HashMap<>();
         rows(s, false, f -> {
             int n = f.length;
             if (n < 10) return;
@@ -156,6 +159,7 @@ final class Prices {
             t.lon = number(f[n - 1]);
             if (!(t.lat > 35 && t.lat < 47.5 && t.lon > 6 && t.lon < 19)) t.lat = t.lon = Double.NaN;
             t.text = plain(t.brand + " " + t.name + " " + t.address + " " + t.town + " " + t.prov);
+            t.plainTown = towns.computeIfAbsent(t.town, Prices::plain);
             stations.put(t.id, t);
         });
     }

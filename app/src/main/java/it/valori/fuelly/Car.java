@@ -194,7 +194,7 @@ final class Car {
     static JSONObject state(Context c) throws JSONException {
         CarData d = open(c);
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
-                .put("fuel", fuel(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
+                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified());
@@ -234,9 +234,10 @@ final class Car {
         double litres = d.s.getDouble("litres"), range = d.s.optDouble("range", Double.NaN);
         JSONObject a = Advice.of(litres, range, Math.max(s.tank(), litres), CarData.kmPerDay(d.s), italy);
         Prices db = Store.db;
-        if (db != null && !Double.isNaN(s.lat())) {
-            JSONObject best = Engine.near(db, fuel, mode, s.lat(), s.lon(), s.radius(), "price", 1).optJSONObject("best");
-            if (best != null) a.put("best", best).put("cost", best.getDouble("price") * a.getDouble("fill"));
+        if (db != null) {
+            JSONArray list = Engine.fillAt(db, "favorites".equals(s.carShow()) ? s.favorites() : null, fuel, mode, s.lat(), s.lon(), s.radius(), a.getDouble("fill"));
+            a.put("list", list);
+            if (list.length() > 0) a.put("best", list.getJSONObject(0));
         }
         return a;
     }
@@ -269,7 +270,10 @@ final class Car {
             JSONObject b = a.optJSONObject("best");
             if (b != null) {
                 String name = b.optString("brand");
-                t.append(String.format(l, it ? ". Il più economico in zona: %s, %.3f €/L, %s" : ". Cheapest in your area: %s, %.3f €/L, %s",
+                Settings s = new Settings(c);
+                boolean mine = "favorites".equals(s.carShow()) && s.favorites().contains(b.getInt("id"));
+                t.append(String.format(l, mine ? it ? ". Il più economico tra i preferiti: %s, %.3f €/L, %s" : ". Cheapest of your favourites: %s, %.3f €/L, %s"
+                                : it ? ". Il più economico in zona: %s, %.3f €/L, %s" : ". Cheapest in your area: %s, %.3f €/L, %s",
                         name.isEmpty() ? b.optString("name") : name, b.getDouble("price"), b.optString("address")));
             }
             m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Quando fare il pieno" : "When to fill up", NotificationManager.IMPORTANCE_DEFAULT));

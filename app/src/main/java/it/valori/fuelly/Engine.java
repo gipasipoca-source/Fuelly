@@ -131,7 +131,7 @@ final class Engine {
             for (String w : words) all &= s.text.contains(w);
             if (all) hits.add(new Hit(s, s.best(fuel, mode), distance(s, lat, lon)));
             if (Double.isNaN(s.lat)) continue;
-            String town = Prices.plain(s.town);
+            String town = s.plainTown;
             if (!town.startsWith(q) && !town.contains(" " + q)) continue;
             Town t = found.computeIfAbsent((town.equals(q) ? "0" : town.startsWith(q) ? "1" : "2") + town + "|" + s.prov, k -> new Town());
             t.name = s.town;
@@ -151,6 +151,24 @@ final class Engine {
         });
         for (Hit h : hits.subList(0, Math.min(40, hits.size()))) stations.put(h.json());
         return o.put("found", hits.size());
+    }
+
+    /**
+     * Dove fare il pieno, con il costo di "fill" litri: i preferiti con un prezzo, dal più economico (al massimo 6),
+     * oppure, se non ce ne sono o "favorites" è null, il più economico della zona.
+     */
+    static JSONArray fillAt(Prices db, Collection<Integer> favorites, String fuel, String mode, double lat, double lon, double radius, double fill) throws JSONException {
+        JSONArray out = new JSONArray();
+        if (favorites != null) {
+            JSONArray all = pick(db, favorites, fuel, mode, lat, lon);
+            for (int i = 0; i < all.length() && out.length() < 6; i++) if (all.getJSONObject(i).has("price")) out.put(all.getJSONObject(i));
+        }
+        if (out.length() == 0 && !Double.isNaN(lat)) {
+            JSONObject best = near(db, fuel, mode, lat, lon, radius, "price", 1).optJSONObject("best");
+            if (best != null) out.put(best);
+        }
+        for (int i = 0; i < out.length(); i++) out.getJSONObject(i).put("cost", out.getJSONObject(i).getDouble("price") * fill);
+        return out;
     }
 
     /** I distributori indicati (preferiti), dal più economico; quelli senza prezzo in fondo. */

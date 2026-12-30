@@ -150,6 +150,13 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 select.field{padding-right:14px;text-overflow:ellipsis}
 .field::placeholder{color:var(--muted)}
 .field:focus-visible,button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Dentro il campo: fuori finirebbe sotto la testata, che lo taglia. */
+.field:focus-visible{outline-offset:-2px}
+.fuelTag{display:inline-flex;align-items:center;gap:8px;height:36px;margin-bottom:14px;padding:0 16px;border:0;border-radius:18px;background:var(--card);color:var(--accent);font:600 14px system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+.fuelTag svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#locMsg{margin-top:12px;text-align:center;font-size:14px}
+#locMsg.bad{color:var(--low)}
+#locMsg[hidden]{display:none}
 .field::-webkit-search-cancel-button{display:none}
 #note{margin-bottom:14px;padding:0 22px;font-size:13px}
 #note.bad{color:var(--low);font-weight:600}
@@ -172,7 +179,7 @@ body.mapon{overflow:hidden}
 #map{position:fixed;top:var(--hc);left:0;right:0;bottom:0;z-index:0;background:var(--track);font:inherit}
 #map.night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.88)}
 #mapTop{position:fixed;top:calc(var(--hc) + 10px);left:14px;right:14px;z-index:2}
-#mapTop .seg{margin:0;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+#mapTop .fuelTag{margin:0;box-shadow:0 2px 12px rgba(0,0,0,.18)}
 #mapBtns{position:fixed;right:14px;bottom:128px;z-index:2;display:flex;flex-direction:column;gap:10px}
 #mapBtns button{width:48px;height:48px;border:0;border-radius:24px;background:var(--card);color:var(--text);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.25)}
 #mapBtns button[hidden]{display:none}
@@ -195,6 +202,17 @@ body.mapon{overflow:hidden}
 .leaflet-popup-content .btn{height:40px;font-size:14px;margin-top:10px}
 .leaflet-popup-content img{display:block;width:100%;margin-bottom:6px}
 .carImg{display:block;width:100%;max-width:300px;margin:-6px auto 10px}
+.carStage{position:relative;margin:-22px -22px 0;padding:16px 22px 0;border-radius:28px 28px 0 0;overflow:hidden}
+.carMove{position:relative;max-width:300px;margin:0 auto}
+.carMove .carImg{margin:0 auto 10px;max-width:none}
+/* Fari: posizione sulla foto di tre quarti che manda BMW */
+.lamp{position:absolute;left:71.4%;top:52%;width:0;height:0;opacity:0;pointer-events:none}
+.lamp.far{left:86.2%}
+.lamp:before,.lamp:after{content:"";position:absolute;transform:translate(-50%,-50%)}
+.lamp:before{width:150px;height:110px;background:radial-gradient(closest-side,rgba(214,232,255,.85),rgba(170,205,255,.32) 45%,transparent)}
+.lamp:after{width:46px;height:18px;border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
+.lamp.far:before{width:80px;height:70px}
+.lamp.far:after{width:12px;height:14px}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
 .adv h3.good{color:var(--ok)}
@@ -204,6 +222,12 @@ body.mapon{overflow:hidden}
 .adv .track i.low{background:var(--low)}
 .adv small{display:block;margin-top:8px;color:var(--muted);font-size:12px}
 .adv .btn{margin-top:14px}
+.fillAt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px;padding:10px 18px;border:0;border-radius:22px;background:var(--track);color:var(--text);font:14px system-ui,sans-serif;text-align:left}
+small+.fillAt{margin-top:14px}
+.fillAt span:first-child{min-width:0}
+.fillAt span:last-child{flex:none;text-align:right}
+.fillAt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.adv .fillAt small{margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -211,7 +235,6 @@ body.mapon{overflow:hidden}
 <p id="note" role="status" hidden></p>
 
 <section class="on" id="t-vicino">
-  <div class="seg full fuelSeg"></div>
   <div id="favBox"></div>
   <div id="carBox"></div>
   <div class="card pad" id="hero">
@@ -235,7 +258,7 @@ body.mapon{overflow:hidden}
 
 <section id="t-mappa">
   <div id="map"></div>
-  <div id="mapTop"><div class="seg full fuelSeg"></div></div>
+  <div id="mapTop"><button class="fuelTag"></button></div>
   <div id="mapBtns"><button id="mCar" hidden aria-label="La tua BMW" data-i18n-aria-label="your_bmw"><svg viewBox="0 0 24 24"><path d="M4 16v-3.500l2-5.500h12l2 5.500V16z"/><path d="M4 12.500h16M6 16v2.500M18 16v2.500"/></svg></button><button id="mMe" aria-label="Centro della zona" data-i18n-aria-label="center"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2.500V6M12 18v3.500M2.500 12H6M18 12h3.500"/></svg></button></div>
 </section>
 
@@ -245,7 +268,8 @@ body.mapon{overflow:hidden}
   <h2 data-i18n="search_area">Zona di ricerca</h2>
   <div class="card pad">
     <div class="lbl"><span data-i18n="center">Centro</span><b id="placeVal"></b></div>
-    <button class="btn" data-act="gps" data-i18n="use_my_position">Usa la mia posizione</button>
+    <button class="btn" id="gpsBtn" data-act="gps">Usa la mia posizione</button>
+    <p id="locMsg" role="status" hidden></p>
     <button class="btn sec" id="locSet" hidden data-i18n="open_settings">Apri le impostazioni</button>
     <div class="lbl gap"><span data-i18n="radius">Raggio</span><b id="radVal"></b></div>
     <input type="range" class="sl" id="rad" min="1" max="50" step="1" aria-label="Raggio" data-i18n-aria-label="radius">
@@ -256,7 +280,7 @@ body.mapon{overflow:hidden}
 </section>
 
 <section id="t-storico">
-  <div class="seg full fuelSeg"></div>
+  <button class="fuelTag"></button>
   <select class="field" id="hWho" aria-label="Storico di" data-i18n-aria-label="history_of"></select>
   <div class="card pad">
     <div class="seg" id="hRange"><button data-v="30" class="on" data-i18n="d30">30 giorni</button><button data-v="90" data-i18n="d90">90 giorni</button><button data-v="180" data-i18n="d180">6 mesi</button></div>
@@ -270,6 +294,11 @@ body.mapon{overflow:hidden}
 </section>
 
 <section id="t-dettagli">
+  <h2 data-i18n="my_fuel">Carburante preferito</h2>
+  <div class="card pad">
+    <div class="seg full fuelSeg"></div>
+    <p data-i18n="my_fuel_text">Vale per tutta l'app: prezzi vicini, mappa, ricerca e storico.</p>
+  </div>
   <h2 data-i18n="price_data">Dati dei prezzi</h2>
   <div class="card pad">
     <div id="dataBox"></div>
@@ -295,6 +324,9 @@ body.mapon{overflow:hidden}
       <button class="btn" id="carRead"></button>
       <div class="lbl gap"><span data-i18n="car_fuel">Carburante dell'auto</span></div>
       <div class="seg full" id="carFuel"><button data-v="benzina" data-i18n="benzina">Benzina</button><button data-v="gasolio" data-i18n="gasolio">Gasolio</button></div>
+      <div class="lbl"><span data-i18n="car_show">Distributori nella scheda dell'auto</span></div>
+      <div class="seg full" id="carShow"><button data-v="near" data-i18n="show_near">Il più economico</button><button data-v="favorites" data-i18n="show_favorites">I miei preferiti</button></div>
+      <p id="carShowNote" hidden style="margin-bottom:14px" data-i18n="show_none">Non hai ancora preferiti: tocca la stella di un distributore. Intanto vedi il più economico vicino.</p>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carAllow" hidden data-i18n="allow_notifications">Consenti le notifiche</button>
@@ -416,8 +448,12 @@ tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
     big.style.opacity = Math.max(0, 1 - p / 0.55).toFixed(3);
     small.style.opacity = Math.min(1, Math.max(0, (p - 0.25) / 0.6)).toFixed(3);
   }
+  // Con la tastiera aperta la finestra si accorcia ma la larghezza no: la testata resta com'è, così la pagina non salta.
+  var wide = 0, tall = 0;
   function layout(){
-    hx = Math.round(Math.max(190, Math.min(280, window.innerHeight * 0.27)));
+    if (window.innerWidth === wide && window.innerHeight <= tall) return;
+    wide = window.innerWidth; tall = window.innerHeight;
+    hx = Math.round(Math.max(190, Math.min(280, tall * 0.27)));
     document.documentElement.style.setProperty('--hx', hx + 'px');
     paint();
   }
@@ -456,7 +492,8 @@ document.addEventListener('click', function(e){
   var r = e.target.closest('[data-id]');
   if (r){ openStation(+r.dataset.id); return; }
   var a = e.target.closest('[data-act]');
-  if (a && a.dataset.act === 'gps') A.useGps();
+  if (a && a.dataset.act === 'gps') askGps();
+  if (e.target.closest('.fuelTag')) openTab(tabs[4], 1);
   if (a && a.dataset.act === 'car') A.carGo();
   if (a && a.dataset.act === 'town'){ openTab(tabs[2], 1); el('q').focus(); }
 });
@@ -481,17 +518,36 @@ function seg(box, now, pick){
 function draw(){
   S = parse(A && A.state()) || {};
   [].forEach.call(document.querySelectorAll('.fuelSeg'), function(b){ seg(b, S.fuel, function(v){ A.set('fuel', v); draw(); }); });
+  [].forEach.call(document.querySelectorAll('.fuelTag'), function(b){ b.innerHTML = t(S.fuel) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; b.setAttribute('aria-label', t('my_fuel') + ': ' + t(S.fuel)); });
+  checkGps();
   drawNote();
   ({vicino: drawNear, mappa: drawMap, cerca: drawSearch, storico: drawHistory, dettagli: drawDetails})[tabNow()]();
+}
+// "Usa la mia posizione" in Cerca: il pulsante dice cosa sta succedendo e, trovata la posizione, si passa a Vicino come con un comune.
+var gpsAsked = -1, gpsDone = 0;
+function askGps(){
+  if (S.locating && gpsAsked >= 0) return;
+  gpsAsked = S.fixes || 0;
+  A.useGps();
+}
+function checkGps(){
+  if (gpsAsked < 0) return;
+  if ((S.fixes || 0) > gpsAsked){
+    gpsAsked = -1; gpsDone = Date.now();
+    setTimeout(drawNote, 3100);
+    if (tabNow() === 'cerca') setTimeout(function(){ if (tabNow() === 'cerca') openTab(tabs[0], -1); }, 0);
+  } else if (S.locationError) gpsAsked = -1;
 }
 // Riga sotto il titolo: solo se c'è qualcosa da sapere (niente posizione, errore, dati vecchi).
 function drawNote(){
   var k = '', n = el('note'), bad = true;
   var age = S.date ? Math.floor((Date.now() - dayOf(S.date)) / 86400000) : 0;
-  if (S.locationError) k = t('loc_' + S.locationError);
+  var here = tabNow() === 'cerca';   // lì lo dicono già il pulsante e la riga sotto
+  if (S.locationError && !here) k = t('loc_' + S.locationError);
   else if (!S.ready && S.error) k = t('err_' + S.error);
   else if (S.ready && age > 3) k = t('old_data', longDay(S.date));
-  else if (S.ready && S.locating){ k = t('locating'); bad = false; }
+  else if (S.ready && S.locating && !here){ k = t('locating'); bad = false; }
+  else if (S.ready && Date.now() - gpsDone < 3000){ k = t('position_updated'); bad = false; }
   n.hidden = !k; n.textContent = k; n.className = bad ? 'bad' : '';
 }
 function drawNear(){
@@ -504,7 +560,7 @@ function drawNear(){
   if (b) hero.dataset.id = b.id; else delete hero.dataset.id;
   if (b){
     p.innerHTML = euro(b.price) + '<small>' + unit() + '</small>';
-    el('state').textContent = [t(b.self ? 'self' : 'served'), title(b), b.address, dist(b.km)].join(' · ');
+    el('state').textContent = [t(S.fuel) + ' ' + t(b.self ? 'self_l' : 'served_l'), title(b), b.address, dist(b.km)].join(' · ');
   } else {
     p.textContent = t(!S.ready ? (S.busy ? 'downloading' : 'no_data') : S.locating && !S.place ? 'locating' : 'none_here');
     el('state').textContent = !S.ready ? (S.busy ? t('first_download') : t('retry_details')) : S.place ? t('widen') : '';
@@ -521,7 +577,7 @@ function drawNear(){
   el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + '</div>' : '';
   el('tiles').innerHTML = b ? tile('area_average', euro(d.avg)) + tile('saving', num((d.avg - b.price) * S.tank, 2) + ' €') +
     tile('nearest', dist(d.nearest.km)) + tile('stations', d.count) : '';
-  el('listT').textContent = S.place ? t(S.place === 'gps' ? 'within_you' : 'within_town', S.radius, S.placeName) : t('stations');
+  el('listT').textContent = t(S.fuel) + ' · ' + (S.place ? t(S.place === 'gps' ? 'within_you' : 'within_town', S.radius, S.placeName).replace(/^./, function(c){ return c.toLowerCase(); }) : t('stations').toLowerCase());
   // I preferiti sono già in cima: qui solo gli altri.
   var rest = d ? d.list.filter(function(s){ return !isFav(s.id); }) : [];
   el('list').innerHTML = rest.length ? rest.map(item).join('') : msg(!S.ready ? (S.busy ? 'downloading' : 'no_data') : !S.place ? 'choose_area' : d && d.count ? 'only_favorites' : 'none_here');
@@ -529,9 +585,15 @@ function drawNear(){
 }
 
 var towns = [], qTimer = 0;
-el('q').oninput = function(){ clearTimeout(qTimer); qTimer = setTimeout(function(){ qText = el('q').value.trim(); drawFound(); }, 200); };
+el('q').oninput = function(){ clearTimeout(qTimer); qTimer = setTimeout(function(){ qText = el('q').value.trim(); drawFound(); }, 150); };
+// La ricerca gira fuori dalla pagina: la risposta arriva a showFound e la tastiera non aspetta.
 function drawFound(){
-  var r = qText.length > 1 && S.ready ? parse(A.search(qText)) : null, h = '';
+  if (qText.length > 1 && S.ready) A.search(qText); else paintFound(null);
+}
+window.showFound = function(q, r){ if (q === qText && tabNow() === 'cerca') paintFound(r); };
+var foundHtml = '';
+function paintFound(r){
+  var h = '';
   towns = r ? r.towns : [];
   if (r){
     if (towns.length) h += '<h2>' + t('towns') + '</h2><div class="card">' + towns.map(function(w, i){
@@ -540,7 +602,7 @@ function drawFound(){
     if (r.stations.length) h += '<h2>' + t('stations') + (r.found > r.stations.length ? ' · ' + t('first_of', r.stations.length, r.found) : '') + '</h2><div class="card">' + r.stations.map(item).join('') + '</div>';
     if (!h) h = '<div class="card">' + msg('nothing_found') + '</div>';
   } else if (!S.ready) h = '<div class="card">' + msg(S.busy ? 'downloading' : 'no_data') + '</div>';
-  el('found').innerHTML = h;
+  if (h !== foundHtml) el('found').innerHTML = foundHtml = h;
 }
 function slide(id, key, show){
   var i = el(id);
@@ -553,6 +615,10 @@ var setTank = slide('tank', 'tank', function(v){ el('tankVal').textContent = v +
 function drawSearch(){
   drawFound();
   el('placeVal').textContent = S.locating ? t('locating') : S.place === 'gps' ? t('my_position') : S.placeName || t('not_chosen');
+  el('gpsBtn').textContent = t(S.locating ? 'locating' : 'use_my_position');
+  el('gpsBtn').disabled = !!S.locating;
+  var le = S.locationError;
+  el('locMsg').hidden = !le; el('locMsg').textContent = le ? t('loc_' + le) : ''; el('locMsg').className = 'bad';
   el('locSet').hidden = S.locationError !== 'denied' && S.locationError !== 'off';
   setRad();
   seg(el('modeSeg'), S.mode, function(v){ A.set('mode', v); draw(); });
@@ -628,18 +694,55 @@ function paintChart(box, all, days){
 function ago(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); }
 function carImg(c, cls){ return c.image ? '<img class="' + cls + '" src="https://auto.fuelly.invalid/auto.png?' + c.image + '" alt="" onerror="this.remove()">' : ''; }
 var carKey = '';
+// All'apertura l'auto entra da sinistra, frena e lampeggia due volte. Una volta sola, senza bloccare niente; mai se Android ha le animazioni spente.
+var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
+function carStage(c){
+  return c.image ? '<div class="carStage" data-k="' + c.image + '"><div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div></div>' : '';
+}
+function calm(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function carArrives(){
+  var st = document.querySelector('.carStage'), img = st && st.querySelector('img');
+  if (!arrive || !img || !img.animate || tabNow() !== 'vicino') return;
+  if (calm()){ arrive = false; return; }
+  if (!img.complete || !img.naturalWidth){ img.style.opacity = 0; img.onload = function(){ img.style.opacity = ''; carArrives(); }; return; }
+  // Con molti preferiti l'auto può stare più in basso: si aspetta che si veda.
+  var r = st.getBoundingClientRect();
+  if (r.top + r.height * .6 > window.innerHeight || r.bottom < 0) return;
+  arrive = false;
+  var move = st.querySelector('.carMove'), far = -(move.offsetLeft + move.offsetWidth);
+  move.animate([
+    {transform: 'translateX(' + far + 'px)', easing: 'cubic-bezier(.16,.7,.3,1)'},
+    {transform: 'translateX(0) rotate(.7deg)', offset: .84, easing: 'ease-out'},
+    {transform: 'none'}], {duration: 1300});
+  [].forEach.call(st.querySelectorAll('.lamp'), function(l){
+    l.animate([{opacity: 0}, {opacity: 1, offset: .14}, {opacity: 1, offset: .3}, {opacity: 0, offset: .46}, {opacity: 0, offset: .54}, {opacity: 1, offset: .66}, {opacity: 1, offset: .82}, {opacity: 0}], {duration: 850, delay: 1350});
+  });
+}
+window.addEventListener('scroll', function(){ if (arrive) carArrives(); }, {passive: true});
+// Anche tornando nell'app dopo un po', non dopo una breve uscita (navigatore, permessi).
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden){ hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt > 60000){ arrive = true; carArrives(); }
+});
 function drawCar(){
   var c = parse(A.car()) || {}, a = c.advice, key = JSON.stringify([c, S.fuel]);
-  if (key === carKey) return;     // niente di nuovo: la foto non lampeggia
+  if (key === carKey){ carArrives(); return; }     // niente di nuovo: la foto non lampeggia
   carKey = key;
   if (!a){ el('carBox').innerHTML = ''; return; }
   var facts = [t('litres_left', num(c.litres, 0))];
   if (c.range) facts.push(num(c.range, 0) + ' km');
   if (a.days) facts.push(t('about_days', Math.max(1, Math.floor(a.days))));
-  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carImg(c, 'carImg') + '<h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
+  var old = document.querySelector('.carStage');
+  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carStage(c) + '<h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
     '<div class="track"><i class="' + (a.part <= .2 ? 'low' : '') + '" style="width:' + Math.round(a.part * 100) + '%"></i></div><small class="pr">' + esc(facts.join(' · ')) + (c.when ? '<br>' + t('sent_by_car', esc(ago(c.when))) : '') + '</small>' +
     (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
-    (a.best && a.code !== 'full' ? '<button class="btn sec" data-id="' + a.best.id + '">' + esc(title(a.best)) + ' · ' + euro(a.best.price) + ' €/L · ' + t('fill_cost', num(a.fill, 0), num(a.cost, 0)) + '</button>' : '') + '</div>';
+    (a.code === 'full' || !a.list || !a.list.length ? '' : c.show === 'favorites' && isFav(a.list[0].id) ? a.list.map(function(s){
+      return '<button class="fillAt" data-id="' + s.id + '"><span><b>★ ' + esc(title(s)) + '</b><small>' + esc(where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
+    }).join('') : '<button class="btn sec" data-id="' + a.list[0].id + '">' + esc(title(a.list[0])) + ' · ' + euro(a.list[0].price) + ' €/L · ' + t('fill_cost', num(a.fill, 0), num(a.list[0].cost, 0)) + '</button>') + '</div>';
+  // Stessa foto: si tiene quella già sullo schermo, così un aggiornamento non interrompe l'animazione.
+  var now = document.querySelector('.carStage');
+  if (old && now && old.dataset.k === now.dataset.k) now.replaceWith(old);
+  carArrives();
 }
 function carError(c){ return t('car_err_' + c.error, c.http || ''); }
 function drawCarCard(){
@@ -653,6 +756,8 @@ function drawCarCard(){
     row('range', c.range ? num(c.range, 0) + ' km' : t('n_a')) + row('from_car', c.when ? esc(ago(c.when)) : t('n_a'));
   el('carRead').textContent = t(c.busy ? 'updating' : 'car_read'); el('carRead').disabled = !!c.busy;
   seg(el('carFuel'), c.fuel, function(v){ A.carFuel(v); drawDetails(); });
+  seg(el('carShow'), c.show || 'near', function(v){ A.set('carShow', v); drawDetails(); });
+  el('carShowNote').hidden = c.show !== 'favorites' || !!S.favorites.length;
   seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
   el('carAllow').hidden = !c.notify || c.allowed !== false;
 }
@@ -689,7 +794,7 @@ function drawMap(){
     .bindPopup(carImg(c, 'pop') + '<b>' + t('your_bmw') + '</b>' + (c.parked ? '<br>' + t('position_of', esc(ago(c.parked))) : '') + '<button class="btn" data-act="car">' + t('navigate') + '</button>', {minWidth: 180, closeButton: false});
   el('mCar').hidden = !car;
   el('mCar').onclick = function(){ map.setView(car, 16); if (carMark) carMark.openPopup(); };
-  el('mMe').onclick = function(){ if (S.place === 'town'){ map.setView(me, 13); return; } if (me) map.setView(me, 14); A.useGps(); };
+  el('mMe').onclick = function(){ if (S.place === 'town'){ map.setView(me, 13); return; } if (me) map.setView(me, 14); askGps(); };
   drawMarks();
 }
 function drawMarks(){

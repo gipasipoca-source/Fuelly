@@ -105,6 +105,17 @@ public class EngineTest {
     }
 
     @Test
+    public void whereToFill() throws Exception {
+        JSONArray f = Engine.fillAt(db(), Arrays.asList(1, 5, 6), "benzina", "any", 45.4642, 9.19, 5, 30);
+        assertEquals("solo i preferiti con un prezzo", 2, f.length());
+        assertEquals("anche fuori zona, dal più economico", 1, f.getJSONObject(0).getInt("id"));
+        assertEquals(57, f.getJSONObject(0).getDouble("cost"), 1e-9);
+        assertEquals("nessun preferito: il più economico vicino", 2, Engine.fillAt(db(), Arrays.asList(6), "benzina", "any", 45.4642, 9.19, 5, 30).getJSONObject(0).getInt("id"));
+        assertEquals(2, Engine.fillAt(db(), null, "benzina", "any", 45.4642, 9.19, 5, 30).getJSONObject(0).getInt("id"));
+        assertEquals(0, Engine.fillAt(db(), null, "benzina", "any", Double.NaN, Double.NaN, 5, 30).length());
+    }
+
+    @Test
     public void favoritesAndStation() throws Exception {
         JSONArray f = Engine.pick(db(), Arrays.asList(1, 6, 2, 12345), "benzina", "any", 45.4642, 9.19);
         assertEquals(3, f.length());

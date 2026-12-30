@@ -50,10 +50,17 @@ public class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     /** Lo storico si legge su un thread suo, per non fermare la pagina. */
     private final ExecutorService files = Executors.newSingleThreadExecutor();
+    /** Anche la ricerca ha un thread suo: mentre si scrive la tastiera non deve aspettare. */
+    private final ExecutorService lookups = Executors.newSingleThreadExecutor();
+    private volatile String wanted = "";
     private WebView web;
     private Tiles tiles;
     private Settings settings;
     private volatile boolean locating;
+    /** Quante volte la posizione è stata trovata: la pagina capisce così che la sua richiesta è finita. */
+    private volatile int fixes;
+    /** Ultima posizione nota al telefono, usata se quella nuova non arriva in tempo. */
+    private Location fallback;
     /** Perché la posizione non c'è: "denied", "off" o "timeout"; vuoto se tutto bene. */
     private volatile String locationError = "";
     private boolean dialog;
@@ -118,7 +125,7 @@ public class MainActivity extends Activity {
         Store.refresh(this, false, null);
         Car.refresh(this, false, null);
         changed(); // il permesso delle notifiche può essere cambiato nelle impostazioni
-        if ("gps".equals(settings.placeKind()) && allowed()) locate();
+        if ("gps".equals(settings.placeKind()) && allowed()) locate(300);
     }
 
     @Override
@@ -127,6 +134,7 @@ public class MainActivity extends Activity {
         Car.listen(null);
         stopLocating();
         files.shutdown();
+        lookups.shutdownNow();
         web.destroy();
         super.onDestroy();
     }
@@ -194,13 +202,19 @@ public class MainActivity extends Activity {
         }
     };
     private final Runnable timeout = () -> {
+        Location l = fallback;
+        if (l != null) {
+            found(l);
+            return;
+        }
         stopLocating();
         locationError = "timeout";
         changed();
     };
 
+    /** Una posizione nota da meno di maxAgeSeconds va già bene; altrimenti se ne aspetta una nuova. */
     @SuppressLint("MissingPermission")
-    private void locate() {
+    private void locate(int maxAgeSeconds) {
         if (locating) return;
         LocationManager m = getSystemService(LocationManager.class);
         Location last = null;
@@ -225,7 +239,8 @@ public class MainActivity extends Activity {
             locating = true;
             main.postDelayed(timeout, 25_000);
             long age = last == null ? Long.MAX_VALUE : android.os.SystemClock.elapsedRealtimeNanos() - last.getElapsedRealtimeNanos();
-            if (age < 5 * 60_000_000_000L) {
+            fallback = age < 10 * 60_000_000_000L ? last : null;
+            if (age < maxAgeSeconds * 1_000_000_000L) {
                 found(last);
                 return;
             }
@@ -236,6 +251,7 @@ public class MainActivity extends Activity {
     private void found(Location l) {
         stopLocating();
         locationError = "";
+        fixes++;
         settings.place("gps", "", l.getLatitude(), l.getLongitude());
         changed();
     }
@@ -255,7 +271,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (allowed()) {
-            locate();
+            locate(30);
         } else {
             locationError = "denied";
             changed();
@@ -303,7 +319,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject o = new JSONObject().put("fuel", settings.fuel()).put("mode", settings.mode()).put("radius", settings.radius())
                         .put("tank", settings.tank()).put("place", settings.placeKind()).put("placeName", settings.placeName())
-                        .put("favorites", new JSONArray(settings.favorites())).put("locating", locating).put("locationError", locationError)
+                        .put("favorites", new JSONArray(settings.favorites())).put("locating", locating).put("fixes", fixes).put("locationError", locationError)
                         .put("busy", Store.busy).put("error", Store.error).put("checked", Store.checked(MainActivity.this))
                         .put("ready", db != null)
                         .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
@@ -331,9 +347,19 @@ public class MainActivity extends Activity {
             return orEmpty(db -> Engine.box(db, settings.fuel(), settings.mode(), south, west, north, east, settings.favorites(), 250));
         }
 
+        /** La risposta arriva a showFound() nella pagina; se nel frattempo si è scritto altro, questa ricerca si salta. */
         @JavascriptInterface
-        public String search(String q) {
-            return orEmpty(db -> Engine.search(db, q == null ? "" : q, settings.fuel(), settings.mode(), settings.lat(), settings.lon()));
+        public void search(String q) {
+            String text = q == null ? "" : q;
+            wanted = text;
+            lookups.execute(() -> {
+                if (!text.equals(wanted)) return;
+                String json = orEmpty(db -> Engine.search(db, text, settings.fuel(), settings.mode(), settings.lat(), settings.lon()));
+                String answer = "window.showFound && showFound(" + JSONObject.quote(text) + "," + (json.isEmpty() ? "null" : json) + ")";
+                main.post(() -> {
+                    if (!isDestroyed() && text.equals(wanted)) web.evaluateJavascript(answer, null);
+                });
+            });
         }
 
         @JavascriptInterface
@@ -386,7 +412,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void useGps() {
             main.post(() -> {
-                if (allowed()) locate();
+                if (allowed()) locate(30);
                 else requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, 1);
             });
         }

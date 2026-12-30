@@ -24,6 +24,11 @@ final class Settings {
         return p.getString("mode", "any");
     }
 
+    /** Cosa mostra la scheda dell'auto: "near" (il più economico vicino) o "favorites". */
+    String carShow() {
+        return p.getString("carShow", "near");
+    }
+
     int radius() {
         return p.getInt("radius", 10);
     }
@@ -66,6 +71,10 @@ final class Settings {
                     break;
                 case "mode":
                     if (!Arrays.asList("any", "self", "served").contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "carShow":
+                    if (!Arrays.asList("near", "favorites").contains(value)) return false;
                     e.putString(key, value);
                     break;
                 case "radius":
