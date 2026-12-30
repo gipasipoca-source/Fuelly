@@ -189,6 +189,11 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 .dlg label{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
 .dlg label .field.in{margin:6px 0 0;color:var(--text);font-size:16px}
 #carKeys{margin:4px 0 14px}#carKeys summary{padding:10px 0;color:var(--accent);font-weight:700;font-size:14px}
+#guide{margin:-6px 0 12px}#guide summary{padding:10px 0;color:var(--accent);font-weight:700;font-size:15px}
+#guide h4{margin:14px 0 6px;font-size:15px}
+#guide ol,#guide ul{margin:0;padding-left:22px;color:var(--label);font-size:14px;line-height:1.45}
+#guide li{margin-bottom:8px;overflow-wrap:break-word}
+#guide li b{color:var(--text)}
 /* Trascina per aggiornare, solo in Vicino */
 html.pulls{overscroll-behavior-y:none}
 #pull{position:fixed;left:50%;top:calc(var(--hx) - 62px);z-index:4;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.2);opacity:0;pointer-events:none}
@@ -263,9 +268,10 @@ body.mapon{overflow:hidden}
 .carMove{position:relative;max-width:300px;margin:0 auto}
 .carMove .carImg{margin:0 auto 10px;max-width:none}
 /* Fari: posizione sulla foto di tre quarti che manda BMW */
-/* Centro dei fari misurato sulla foto BMW (1125 x 675): 810, 364 quello vicino; 992, 389 il filo che si vede di quello lontano. */
+/* Centro dei fari misurato sulla foto BMW (1125 x 675): 810, 364 quello vicino. Quello lontano è nascosto:
+   si mette sul bordo della calandra, alla stessa altezza. */
 .lamp{position:absolute;left:72%;top:54%;width:0;height:0;opacity:0;pointer-events:none}
-.lamp.far{left:88.2%;top:57.6%}
+.lamp.far{left:87.8%;top:54.4%}
 .lamp:before,.lamp:after{content:"";position:absolute;transform:translate(-50%,-50%)}
 .lamp:before{width:150px;height:110px;background:radial-gradient(closest-side,rgba(214,232,255,.85),rgba(170,205,255,.32) 45%,transparent)}
 .lamp:after{width:42px;height:15px;transform:translate(-50%,-50%) rotate(8deg);border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
@@ -387,10 +393,11 @@ small+.fillAt{margin-top:14px}
   </div>
   <h2 data-i18n="your_bmw">La tua BMW</h2>
   <div class="card pad">
+    <details id="guide"><summary data-i18n="guide">Come collegare l'auto, passo per passo</summary><div id="guideBody"></div></details>
     <div id="carNone">
       <p data-i18n="car_text">Collega l'auto e Fuel for my BMW ti dice quando conviene fare il pieno. Usa il servizio ufficiale BMW CarData, in sola lettura.</p>
       <input class="field in" id="carId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID" aria-label="Client ID">
-      <p data-i18n="car_how">Il Client ID è nel portale My BMW, in BMW CarData. L'interruttore "Richiedi accesso all'API CarData" deve essere acceso.</p>
+      <p data-i18n="car_how">Il Client ID si crea su bmw.it, in BMW CarData, dove si chiama "ID client". La guida qui sopra spiega tutti i passaggi.</p>
       <button class="btn" id="carGo" data-i18n="car_connect">Collega l'auto</button>
     </div>
     <div id="carWait" hidden>
@@ -1057,7 +1064,19 @@ function drawPaint(c){
   if (own && el('paintOwn').dataset.k !== now){ var v = toHsl(now || '1c4fa0'); el('paintOwn').dataset.k = now; if (ownColor() !== now){ el('pHue').value = v[0]; el('pSat').value = v[1]; el('pLum').value = v[2]; } drawOwn(); }
 }
 function setPaint(x){ A.set('paint', x); arrive = true; drawDetails(); }
+// La guida: ogni testo è un elenco, una riga per voce; "Titolo | spiegazione" mette il titolo in grassetto.
+function drawGuide(){
+  if (el('guideBody').dataset.k === LOC) return;
+  el('guideBody').dataset.k = LOC;
+  el('guideBody').innerHTML = [['need', 'ul'], ['bmw', 'ol'], ['app', 'ol'], ['after', 'ul'], ['help', 'ul']].map(function(g){
+    return '<h4>' + t('guide_' + g[0]) + '</h4><' + g[1] + '>' + t('guide_' + g[0] + '_list').split('\n').map(function(x){
+      var p = x.split(' | ');
+      return '<li>' + (p[1] ? '<b>' + esc(p[0]) + '</b><br>' : '') + esc(p[1] || p[0]).replace('www.bmw.it', '<a href="https://www.bmw.it/">www.bmw.it</a>') + '</li>';
+    }).join('') + '</' + g[1] + '>';
+  }).join('');
+}
 function drawCarCard(){
+  drawGuide();
   drawNav();
   var c = parse(A.car()) || {};
   el('carNone').hidden = c.linked || !!c.code; el('carWait').hidden = !c.code; el('carOn').hidden = !c.linked || !!c.code;

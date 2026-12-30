@@ -1,2 +1,2 @@
-- L'abbaglio ora parte dal centro dei fari, non più dal bordo del cofano.
-- In Dettagli, tra gli aggiornamenti, vedi quando è partito l'ultimo controllo automatico e se gli avvisi possono suonare.
+- In Dettagli, in La tua BMW, c'è una guida passo per passo per collegare l'auto, con le soluzioni ai problemi più comuni.
+- Abbaglio: il faro lontano è un po' più in alto, alla stessa altezza di quello vicino.
