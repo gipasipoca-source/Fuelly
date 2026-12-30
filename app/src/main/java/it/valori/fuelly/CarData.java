@@ -38,7 +38,15 @@ final class CarData {
     /** Dati letti una volta al giorno, in un elenco a parte: se BMW ne rifiuta uno, respinge tutto l'elenco, e litri e autonomia non devono fermarsi. */
     static final String[] EXTRA = {SERVICE, LEGAL, LIFE + "fuel", LIFE + "referenceDistance", CBS};
     static final String[] MAIN = {FUEL, LEVEL, RANGE, ODO, LAT, LON};
-    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2";
+    /** Cosa può restare aperto: nome usato da Fuelly e dato di BMW. */
+    static final String[][] OPENINGS = {
+            {"door_fl", "vehicle.cabin.door.row1.driver.isOpen"}, {"door_fr", "vehicle.cabin.door.row1.passenger.isOpen"},
+            {"door_rl", "vehicle.cabin.door.row2.driver.isOpen"}, {"door_rr", "vehicle.cabin.door.row2.passenger.isOpen"},
+            {"hood", "vehicle.body.hood.isOpen"}, {"trunk", "vehicle.body.trunk.isOpen"},
+            {"window_fl", "vehicle.cabin.window.row1.driver.status"}, {"window_fr", "vehicle.cabin.window.row1.passenger.status"},
+            {"window_rl", "vehicle.cabin.window.row2.driver.status"}, {"window_rr", "vehicle.cabin.window.row2.passenger.status"},
+            {"sunroof", "vehicle.cabin.sunroof.overallStatus"}};
+    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2", WITH_OPENINGS = "Fuel level, position and openings v1";
     /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
     private static final int DAILY = 45;
     private static final int LOG = 60;
@@ -176,12 +184,32 @@ final class CarData {
 
     /** Legge litri, livello, autonomia e chilometri. La prima volta trova anche l'auto e prepara l'elenco dei dati da chiedere. */
     void read(long now, double tank) throws Failure, JSONException {
-        if (!s.has("vin") || !s.has("container")) {
-            if (!s.has("container")) s.put("container", container(now));
+        // Una sola richiesta per tutto. Se BMW respinge l'elenco con porte e finestrini si torna a quello di prima, e si riprova dopo tre giorni.
+        boolean openings = now >= s.optLong("openingsFrom");
+        String key = openings ? "containerOpen" : "container";
+        try {
+            read(now, tank, key, openings);
+        } catch (Failure f) {
+            if (!openings || f.http != 400) throw f;
+            s.remove("containerOpen");
+            s.put("openingsFrom", now + 3 * 86_400_000L);
+            s.remove("open");
+            s.remove("openSeen");
+            read(now, tank, "container", false);
+        }
+    }
+
+    private void read(long now, double tank, String key, boolean openings) throws Failure, JSONException {
+        if (!s.has("vin") || !s.has(key)) {
+            if (!s.has(key)) s.put(key, openings ? container(now, WITH_OPENINGS, withOpenings()) : container(now, PURPOSE, MAIN));
+            if (s.has("vin")) {
+                fetch(now, s.getString("vin"), tank, key, openings);
+                return;
+            }
             Failure last = new Failure("nocar", 0);
             for (String vin : cars(now)) {
                 try {
-                    fetch(now, vin, tank);
+                    fetch(now, vin, tank, key, openings);
                     s.put("vin", vin);
                     return;
                 } catch (Failure f) {
@@ -192,12 +220,13 @@ final class CarData {
             throw last;
         }
         try {
-            fetch(now, s.getString("vin"), tank);
+            fetch(now, s.getString("vin"), tank, key, openings);
         } catch (Failure f) {
+            if (openings && f.http == 400) throw f;
             // Auto cambiata o elenco cancellato dal portale: la prossima volta si ricomincia da capo.
             if (f.http == 404 || f.http == 400) {
                 s.remove("vin");
-                s.remove("container");
+                s.remove(key);
             }
             throw f;
         }
@@ -254,8 +283,10 @@ final class CarData {
         }
     }
 
-    private String container(long now) throws Failure, JSONException {
-        return container(now, PURPOSE, MAIN);
+    private static String[] withOpenings() {
+        List<String> all = new ArrayList<>(java.util.Arrays.asList(MAIN));
+        for (String[] o : OPENINGS) all.add(o[1]);
+        return all.toArray(new String[0]);
     }
 
     private String container(long now, String purpose, String[] keys) throws Failure, JSONException {
@@ -275,14 +306,15 @@ final class CarData {
         return id;
     }
 
-    private void fetch(long now, String vin, double tank) throws Failure, JSONException {
-        JSONObject d = call(now, "GET", "/customers/vehicles/" + vin + "/telematicData?containerId=" + s.getString("container"), null)
+    private void fetch(long now, String vin, double tank, String container, boolean openings) throws Failure, JSONException {
+        JSONObject d = call(now, "GET", "/customers/vehicles/" + vin + "/telematicData?containerId=" + s.getString(container), null)
                 .object().optJSONObject("telematicData");
         double litres = value(d, FUEL), level = value(d, LEVEL), range = value(d, RANGE), odo = value(d, ODO);
         String unit = d == null || d.optJSONObject(RANGE) == null ? "" : d.optJSONObject(RANGE).optString("unit");
         if (unit.toLowerCase(java.util.Locale.ROOT).startsWith("mi")) range *= 1.609344;
         if (!(litres >= 0 && litres <= 150)) litres = level >= 0 && level <= 100 ? tank * level / 100 : Double.NaN;
         if (Double.isNaN(litres)) throw new Failure("nofuel", 200);
+        double before = s.optDouble("odo", Double.NaN);
         String when = time(d, FUEL);
         if (when.isEmpty()) when = time(d, LEVEL);
         put("litres", litres);
@@ -300,6 +332,10 @@ final class CarData {
         // Con le miglia anche il contachilometri va convertito.
         if (d.optJSONObject(ODO) != null && d.optJSONObject(ODO).optString("unit").toLowerCase(java.util.Locale.ROOT).startsWith("mi")) odo *= 1.609344;
         put("odo", odo > 0 ? odo : Double.NaN);
+        if (openings) openings(d);
+        String heard = latest(d);
+        // Usata da poco: qualcosa è cambiato dalla lettura di prima.
+        s.put("moved", s.has("heard") && !heard.equals(s.optString("heard")) || odo > before).put("heard", heard);
         // Un punto al giorno di contachilometri: serve a sapere quanti km fai in media.
         if (odo > 0) {
             String day = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toString();
@@ -308,6 +344,34 @@ final class CarData {
             for (int i = Math.max(0, n - LOG); i < n; i++) if (!day.equals(old.getJSONArray(i).getString(0))) log.put(old.getJSONArray(i));
             s.put("log", log.put(new JSONArray().put(day).put(odo)));
         }
+    }
+
+    /** open: cosa risulta aperto; openSeen: di cosa l'auto dà notizia. Valori: OPEN, INTERMEDIATE, CLOSED, INVALID, oppure true e false. */
+    private void openings(JSONObject d) throws JSONException {
+        JSONArray open = new JSONArray(), seen = new JSONArray();
+        for (String[] k : OPENINGS) {
+            JSONObject o = d.optJSONObject(k[1]);
+            String v = o == null || o.isNull("value") ? "" : o.get("value").toString().trim().toUpperCase(java.util.Locale.ROOT);
+            boolean half = v.contains("INTERMEDIATE") || v.contains("TILT") || v.contains("VENT"), on = half || v.startsWith("OPEN") || v.equals("TRUE");
+            if (on || v.contains("CLOSED") || v.equals("FALSE")) seen.put(k[0]);
+            if (on) open.put(new JSONObject().put("k", k[0]).put("half", half).put("t", time(d, k[1])));
+        }
+        s.put("open", open).put("openSeen", seen);
+    }
+
+    /** L'ora più recente tra tutti i dati: quando l'auto si è fatta sentire. */
+    private static String latest(JSONObject d) {
+        String best = "";
+        long at = 0;
+        for (java.util.Iterator<String> i = d.keys(); i.hasNext(); ) {
+            String t = time(d, i.next());
+            long ms = Diary.time(t, 0);
+            if (ms > at) {
+                at = ms;
+                best = t;
+            }
+        }
+        return best;
     }
 
     /** La foto dell'auto fatta da BMW, o null se non c'è. Una richiesta: si chiede una volta e si conserva. */

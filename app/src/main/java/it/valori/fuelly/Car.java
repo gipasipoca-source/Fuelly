@@ -29,6 +29,7 @@ final class Car {
     /** Aprendo l'app o trascinando la pagina si rilegge l'auto al massimo ogni mezz'ora: BMW concede 50 richieste al giorno e ogni lettura ne usa una. */
     static final long STALE = 30 * 60_000L;
     private static final int FROM_APP = 30;
+    private static final long QUIET = 10 * 60_000L;
     private static final long REMIND = 3 * 24 * 3600_000L;
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
 
@@ -196,6 +197,8 @@ final class Car {
         if (d.linked() && d.s.has("read")) {
             JSONArray keys = new JSONArray(), sent = d.s.optJSONArray("sent");
             for (String k : CarData.MAIN) keys.put(new JSONObject().put("k", k).put("on", sent != null && sent.toString().contains("\"" + k + "\"")));
+            JSONArray seen = d.s.optJSONArray("openSeen");
+            if (seen != null) for (String[] g : new String[][]{{"door"}, {"window"}, {"hood"}, {"trunk"}, {"sunroof"}}) keys.put(new JSONObject().put("k", "open." + g[0]).put("on", seen.toString().contains("\"" + g[0])));
             if (d.s.has("extra")) for (String k : CarData.EXTRA) keys.put(new JSONObject().put("k", k).put("on", x.has(k)));
             o.put("keys", keys);
         }
@@ -291,23 +294,101 @@ final class Car {
         return new File(c.getFilesDir(), "auto.png");
     }
 
-    /** La foto da mostrare: quella di BMW senza targa. Si prepara una volta e resta solo sul telefono. */
+    /** La foto da mostrare: quella di BMW senza targa e, se scelto, con un altro colore. Si prepara una volta e resta solo sul telefono. */
     static synchronized File shown(Context c) {
-        File f = image(c), out = new File(c.getFilesDir(), "auto-1.png");
+        String paint = new Settings(c).paint();
+        File f = image(c), out = new File(c.getFilesDir(), "auto-2-" + paint + ".png");
         if (!f.exists() || out.lastModified() == f.lastModified()) return out.exists() ? out : f;
         Bitmap b = BitmapFactory.decodeFile(f.getPath());
         if (b == null) return f;
         int w = b.getWidth(), h = b.getHeight();
         int[] px = new int[w * h];
         b.getPixels(px, 0, w, 0, 0, w, h);
-        if (!Photo.plate(px, w, h)) return f;
+        boolean plate = Photo.plate(px, w, h), can = Photo.mask(px, w, h) != null;
+        prefs(c).edit().putBoolean("paintable", can).apply();
+        if (can && !paint.isEmpty()) Photo.paint(px, w, h, Integer.parseInt(paint, 16));
+        else if (!plate) return f;
         File tmp = new File(c.getFilesDir(), "auto.tmp");
         try (FileOutputStream o = new FileOutputStream(tmp)) {
             Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, o);
         } catch (IOException e) {
             return f;
         }
+        forgetShown(c);
         return tmp.setLastModified(f.lastModified()) && tmp.renameTo(out) ? out : f;
+    }
+
+    private static void forgetShown(Context c) {
+        File[] old = c.getFilesDir().listFiles((dir, name) -> name.startsWith("auto-"));
+        if (old != null) for (File x : old) x.delete();
+    }
+
+    // ---- Porte, cofano, baule e finestrini
+
+    private static String opening(JSONObject o, boolean it) {
+        String k = o.optString("k");
+        boolean half = o.optBoolean("half");
+        switch (k) {
+            case "door_fl": return it ? "porta del guidatore aperta" : "driver's door open";
+            case "door_fr": return it ? "porta del passeggero aperta" : "passenger door open";
+            case "door_rl": return it ? "porta posteriore lato guida aperta" : "rear door open, driver's side";
+            case "door_rr": return it ? "porta posteriore lato passeggero aperta" : "rear door open, passenger side";
+            case "hood": return it ? "cofano aperto" : "bonnet open";
+            case "trunk": return it ? "baule aperto" : "boot open";
+            case "sunroof": return it ? half ? "tetto socchiuso" : "tetto aperto" : half ? "sunroof partly open" : "sunroof open";
+            default:
+                String how = it ? half ? "un po' abbassato" : "abbassato" : half ? "partly open" : "open";
+                switch (k) {
+                    case "window_fl": return (it ? "finestrino del guidatore " : "driver's window ") + how;
+                    case "window_fr": return (it ? "finestrino del passeggero " : "passenger window ") + how;
+                    case "window_rl": return (it ? "finestrino posteriore lato guida " : "rear window, driver's side, ") + how;
+                    default: return (it ? "finestrino posteriore lato passeggero " : "rear window, passenger side, ") + how;
+                }
+        }
+    }
+
+    /** Un avviso per ogni cosa lasciata aperta, anche di notte: solo se l'auto tace da almeno dieci minuti, cioè sembra ferma. */
+    static void remindOpen(Context c) {
+        try {
+            CarData d = open(c);
+            JSONArray open = d.s.optJSONArray("open");
+            SharedPreferences p = prefs(c);
+            NotificationManager m = c.getSystemService(NotificationManager.class);
+            if (!d.linked() || open == null) return;
+            if (open.length() == 0) {
+                p.edit().remove("openTold").apply();
+                m.cancel(4);
+                return;
+            }
+            if (!new Settings(c).openNotify() || !m.areNotificationsEnabled()) return;
+            long heard = Diary.time(d.s.optString("heard"), 0);
+            if (heard == 0 || System.currentTimeMillis() - heard < QUIET) return;
+            boolean it = "it".equals(Lang.get(c)), fresh = false;
+            java.util.Set<String> told = p.getStringSet("openTold", new java.util.HashSet<>()), now = new java.util.HashSet<>();
+            StringBuilder t = new StringBuilder();
+            for (int i = 0; i < open.length(); i++) {
+                JSONObject o = open.getJSONObject(i);
+                now.add(o.getString("k"));
+                fresh |= !told.contains(o.getString("k"));
+                t.append(i > 0 ? ", " : "").append(opening(o, it));
+            }
+            if (fresh) {
+                String at = java.time.Instant.ofEpochMilli(heard).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(it ? "d MMM, HH:mm" : "MMM d, HH:mm", it ? Locale.ITALY : Locale.US));
+                show(c, 4, "aperto", it ? "Auto lasciata aperta" : "Car left open", it ? "Hai lasciato aperto qualcosa?" : "Did you leave something open?",
+                        Character.toUpperCase(t.charAt(0)) + t.substring(1) + (it ? ". Ultimo dato dell'auto: " : ". Last data from the car: ") + at + ".");
+            }
+            p.edit().putStringSet("openTold", now).apply();
+        } catch (JSONException e) {
+            // dati incompleti: nessun avviso
+        }
+    }
+
+    /** Dopo una lettura decide se riguardare l'auto prima delle solite tre ore, senza consumare le richieste del giorno. */
+    private static void follow(Context c, CarData d) {
+        if (!new Settings(c).openNotify() || d.s.optJSONArray("openSeen") == null || d.s.optJSONArray("openSeen").length() == 0 || d.used(System.currentTimeMillis()) >= FROM_APP) return;
+        boolean open = d.s.optJSONArray("open") != null && d.s.optJSONArray("open").length() > 0;
+        if (open && System.currentTimeMillis() - Diary.time(d.s.optString("heard"), 0) < QUIET) UpdateJob.soon(c, 12);
+        else if (d.s.optBoolean("moved")) UpdateJob.soon(c, 45);
     }
 
     private static void error(CarData d, String why, int http) {
@@ -375,7 +456,7 @@ final class Car {
             String client = load(c).optString("client");
             prefs(c).edit().clear().putString("state", client.isEmpty() ? "{}" : "{\"client\":" + JSONObject.quote(client) + "}").commit();
             image(c).delete();
-            new File(c.getFilesDir(), "auto-1.png").delete();
+            forgetShown(c);
             Diary y = diary(c);
             y.forgetCar();
             save(c, y);
@@ -390,7 +471,11 @@ final class Car {
         WORK.execute(() -> {
             CarData d = open(c);
             long age = System.currentTimeMillis() - d.s.optLong("read");
-            if (d.linked() && (maxAge == 0 || age > maxAge || age < 0)) read(c);
+            if (d.linked() && (maxAge == 0 || age > maxAge || age < 0)) {
+                read(c);
+                d = open(c);
+                if (d.linked() && !d.s.has("error")) follow(c, d);
+            }
             complete(c);
             if (done != null) done.run();
         });
@@ -410,7 +495,13 @@ final class Car {
                 .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
-        if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified());
+        if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified() + "-" + new Settings(c).paint()).put("paint", new Settings(c).paint()).put("paintable", prefs(c).getBoolean("paintable", true));
+        o.put("openNotify", new Settings(c).openNotify());
+        if (d.linked() && d.s.has("open")) {
+            JSONArray open = d.s.getJSONArray("open"), words = new JSONArray();
+            for (int i = 0; i < open.length(); i++) words.put(opening(open.getJSONObject(i), "it".equals(Lang.get(c))));
+            o.put("open", words).put("openAt", d.s.optString("heard")).put("openSeen", d.s.getJSONArray("openSeen").length());
+        }
         if (d.linked() && d.s.has("litres")) {
             JSONObject a = advice(c, d);
             if (a != null) o.put("advice", a.put("phrase", Phrase.of(a.getString("code"), a.getDouble("part"), "it".equals(Lang.get(c)), java.time.LocalDate.now())));

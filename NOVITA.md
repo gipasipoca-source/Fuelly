@@ -1,4 +1,2 @@
-- Sfondi dietro l'auto: Blu BMW, Tramonto, Città di notte, Montagna, Garage, oppure Automatico che segue il sole. Si scelgono in Dettagli.
-- Consigli più simpatici: una frase diversa ogni giorno, uguale nell'app, nel widget e nelle notifiche. Sotto resta la spiegazione chiara.
-- Widget: scritte più grandi, che si adattano allo spazio, e barra più corta in quello largo.
-- Foto dell'auto senza targa.
+- Colore dell'auto a scelta, in Dettagli: colori pronti oppure uno tuo. Cambia nell'app, nell'animazione e nel widget.
+- Se la tua auto lo comunica, Fuelly ti dice cosa è rimasto aperto: porte, cofano, baule, finestrini e tetto. Lo vedi nella scheda dell'auto e in una notifica, che puoi spegnere in Dettagli.

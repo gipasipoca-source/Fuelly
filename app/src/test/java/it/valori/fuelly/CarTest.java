@@ -84,7 +84,7 @@ public class CarTest {
 
     private CarData linked() throws Exception {
         return new CarData(url, url, new JSONObject().put("client", CLIENT).put("access", "A1").put("refresh", "R1").put("accessUntil", NOW + 3_000_000)
-                .put("vin", VIN).put("container", "C1"));
+                .put("vin", VIN).put("container", "C1").put("containerOpen", "C1"));
     }
 
     private static String why(org.junit.function.ThrowingRunnable r) {
@@ -240,6 +240,65 @@ public class CarTest {
             assertTrue(Photo.plate(px, w, h));
             for (int p : px) assertEquals(0xFFC8C8C8, p);
         }
+    }
+
+    private static String withOpenings(String at, String trunk, String window) {
+        return car("16", "31").replace("{\"telematicData\":{", "{\"telematicData\":{\"vehicle.body.trunk.isOpen\":{\"timestamp\":\"" + at + "\",\"unit\":null,\"value\":" + trunk + "},"
+                + "\"vehicle.body.hood.isOpen\":{\"timestamp\":null,\"unit\":null,\"value\":\"INVALID\"},\"vehicle.cabin.door.row1.driver.isOpen\":{\"timestamp\":null,\"unit\":null,\"value\":false},"
+                + "\"vehicle.cabin.window.row1.driver.status\":{\"timestamp\":null,\"unit\":null,\"value\":\"" + window + "\"},");
+    }
+
+    @Test
+    public void readsOpenings() throws Exception {
+        CarData d = linked();
+        reply(200, withOpenings("2026-12-29T18:30:00Z", "\"OPEN\"", "INTERMEDIATE"));
+        d.read(NOW, 50);
+        assertEquals("[\"trunk\",\"window_fl\"]", new JSONArray().put(d.s.getJSONArray("open").getJSONObject(0).get("k")).put(d.s.getJSONArray("open").getJSONObject(1).get("k")).toString());
+        assertTrue(d.s.getJSONArray("open").getJSONObject(1).getBoolean("half"));
+        assertEquals("cofano non valido: non si sa", "[\"door_fl\",\"trunk\",\"window_fl\"]", d.s.getJSONArray("openSeen").toString());
+        assertEquals("2026-12-29T18:30:00Z", d.s.getString("heard"));
+        assertFalse("prima lettura", d.s.getBoolean("moved"));
+        reply(200, withOpenings("2026-12-29T18:30:00Z", "true", "CLOSED"));
+        d.read(NOW, 50);
+        assertEquals(1, d.s.getJSONArray("open").length());
+        assertFalse(d.s.getBoolean("moved"));
+        reply(200, withOpenings("2026-12-29T19:30:00Z", "false", "CLOSED"));
+        d.read(NOW, 50);
+        assertEquals(0, d.s.getJSONArray("open").length());
+        assertTrue(d.s.getBoolean("moved"));
+    }
+
+    @Test
+    public void fallsBackWithoutOpenings() throws Exception {
+        CarData d = linked();
+        d.s.remove("containerOpen");
+        reply(200, "{\"containers\":[]}");
+        reply(400, "{}");
+        reply(200, car("16", "31"));
+        d.read(NOW, 50);
+        assertTrue(seen.get(1).contains("vehicle.body.trunk.isOpen"));
+        assertEquals("C1", d.s.getString("container"));
+        assertEquals(16, d.s.getDouble("litres"), 0);
+        assertFalse(d.s.has("open"));
+        reply(200, car("15", "30"));
+        d.read(NOW + 1000, 50);
+        assertEquals("per tre giorni non si riprova", 4, seen.size());
+    }
+
+    @Test
+    public void paintsOnlyLightCars() {
+        int w = Photo.W, h = Photo.H;
+        int[] px = new int[w * h];
+        java.util.Arrays.fill(px, 0xFFE0E0E0);
+        assertTrue(Photo.paint(px, w, h, 0xB3141C));
+        int body = px[380 * w + 450], glass = px[250 * w + 380], light = px[360 * w + 800], tyre = px[436 * w + 252];
+        assertTrue("carrozzeria rossa", (body >> 16 & 255) > 120 && (body & 255) < 70);
+        assertEquals(0xFFE0E0E0, glass);
+        assertEquals(0xFFE0E0E0, light);
+        assertEquals(0xFFE0E0E0, tyre);
+        java.util.Arrays.fill(px, 0xFF303030);
+        assertFalse("auto già scura", Photo.paint(px, w, h, 0xB3141C));
+        assertEquals(0xFF303030, px[380 * w + 450]);
     }
 
     @Test
