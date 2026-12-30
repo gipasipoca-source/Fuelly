@@ -113,6 +113,7 @@ public class MainActivity extends Activity {
         applyChrome();
         Store.listen(this::changed);
         Car.listen(this::changed);
+        Update.listen(this::changed);
         Car.resume(this);
         UpdateJob.schedule(this);
     }
@@ -124,6 +125,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.themeChanged && themeChanged()", null);
         Store.refresh(this, false, null);
         Car.refreshFromApp(this);
+        Update.check(this, false, null);
         changed(); // il permesso delle notifiche può essere cambiato nelle impostazioni
         if ("gps".equals(settings.placeKind()) && allowed()) locate(300);
     }
@@ -138,6 +140,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         Store.listen(null);
         Car.listen(null);
+        Update.listen(null);
         stopLocating();
         files.shutdown();
         lookups.shutdownNow();
@@ -515,9 +518,50 @@ public class MainActivity extends Activity {
             if (on) main.post(MainActivity.this::askNotifications);
         }
 
+        // ---- Aggiornamento in app
+
+        @JavascriptInterface
+        public String update() {
+            try {
+                return Update.state(MainActivity.this).toString();
+            } catch (JSONException e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void updateCheck() {
+            Update.check(MainActivity.this, true, null);
+        }
+
+        @JavascriptInterface
+        public void updateInstall() {
+            Update.install(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void updateHide() {
+            Update.hide(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void updatePage() {
+            open(new Intent(Intent.ACTION_VIEW, Uri.parse(Update.PAGE)));
+        }
+
         @JavascriptInterface
         public boolean canPin() {
             return Widget.canPin(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public int getOpacity() {
+            return Widget.opacity(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setOpacity(int percent) {
+            Widget.setOpacity(MainActivity.this, percent);
         }
 
         @JavascriptInterface

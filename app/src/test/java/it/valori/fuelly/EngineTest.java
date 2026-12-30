@@ -165,4 +165,19 @@ public class EngineTest {
         assertFalse(new File(dir, "2026-01-05.gz").exists());
         assertTrue(new File(dir, "2026-01-06.gz").exists());
     }
+
+    @Test
+    public void updates() throws Exception {
+        assertTrue(Update.newer("1.10.0", "1.9.2"));
+        assertTrue(Update.newer("1.4.0.1", "1.4"));
+        assertFalse(Update.newer("1.4", "1.4.0"));
+        assertFalse(Update.newer("1.4-beta", "1.3"));
+        String apk = "{\"browser_download_url\":\"https://github.com/gipasipoca-source/Fuelly/releases/download/v1.4.0/Fuelly-1.4.0.apk\",\"size\":5}";
+        JSONObject r = Update.release("{\"tag_name\":\"v1.4.0\",\"body\":null,\"assets\":[" + apk + "]}");
+        assertEquals("1.4.0", r.getString("version"));
+        assertEquals("", r.getString("notes"));
+        assertNull("due APK", Update.release("{\"tag_name\":\"v1.4.0\",\"assets\":[" + apk + "," + apk + "]}"));
+        assertNull("altro repository", Update.release("{\"tag_name\":\"v1.4.0\",\"assets\":[" + apk.replace("source/Fuelly", "source/Altro") + "]}"));
+        assertNull("bozza", Update.release("{\"tag_name\":\"v1.4.0\",\"draft\":true,\"assets\":[" + apk + "]}"));
+    }
 }

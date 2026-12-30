@@ -12,6 +12,7 @@ import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -30,6 +31,8 @@ import java.util.concurrent.Executors;
  * Senza un'auto collegata mostra solo il distributore. Si ridisegna dopo ogni aggiornamento in secondo piano e quando si lascia l'app.
  */
 public class Widget extends AppWidgetProvider {
+    static final String PREFS = "widget";
+    static final int DEFAULT_OPACITY = 30;
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
 
     @Override
@@ -72,7 +75,7 @@ public class Widget extends AppWidgetProvider {
         Locale l = it ? Locale.ITALY : Locale.US;
         Settings s = new Settings(c);
         JSONObject car = Car.state(c), a = car.optJSONObject("advice"), o = new JSONObject().put("car", a != null);
-        SharedPreferences p = c.getSharedPreferences("widget", Context.MODE_PRIVATE);
+        SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Prices db = Store.db;
         String key = (a != null) + "|" + (a == null ? s.fuel() : Car.fuel(c)) + "|" + s.mode() + "|" + s.carShow();
         JSONObject best = null;
@@ -91,9 +94,10 @@ public class Widget extends AppWidgetProvider {
             price = String.format(l, "%.3f €", best.getDouble("price"));
         }
         if (a != null) {
-            String facts = String.format(l, it ? "%.0f litri" : "%.0f litres", car.getDouble("litres"));
-            if (car.has("range")) facts += String.format(l, " · %.0f km", car.getDouble("range"));
-            o.put("title", Car.advice(a.getString("code"), it)).put("facts", facts).put("part", a.getDouble("part")).put("station", station).put("price", price);
+            double litres = car.getDouble("litres"), full = litres + a.getDouble("fill");
+            String range = car.has("range") ? String.format(l, " · %.0f km", car.getDouble("range")) : "";
+            o.put("title", Car.advice(a.getString("code"), it)).put("facts", String.format(l, it ? "%.0f / %.0f litri" : "%.0f / %.0f litres", litres, full) + range)
+                    .put("short", String.format(l, "%.0f/%.0f L", litres, full) + range).put("part", a.getDouble("part")).put("station", station).put("price", price);
         } else if (best != null) {
             o.put("title", price).put("facts", station).put("station", best.optString("address")).put("price", "");
         } else {
@@ -105,11 +109,12 @@ public class Widget extends AppWidgetProvider {
     private static RemoteViews views(Context c, JSONObject data, Bitmap car, Bundle options) throws JSONException {
         // Dalla misura più piccola alla più grande, in dp.
         Map<SizeF, RemoteViews> all = new LinkedHashMap<>();
-        all.put(new SizeF(100, 40), fill(c, R.layout.widget_strip, data, null));
-        all.put(new SizeF(180, 40), fill(c, R.layout.widget_strip, data, car));
-        all.put(new SizeF(100, 105), fill(c, R.layout.widget_small, data, car));
-        all.put(new SizeF(230, 105), fill(c, R.layout.widget_wide, data, car));
-        all.put(new SizeF(200, 210), fill(c, R.layout.widget_tall, data, car));
+        all.put(new SizeF(100, 40), fill(c, R.layout.widget_strip, data, null, 14, 12));
+        all.put(new SizeF(180, 40), fill(c, R.layout.widget_strip, data, car, 15, 13));
+        all.put(new SizeF(100, 105), fill(c, R.layout.widget_small, data, car, 14, 12));
+        all.put(new SizeF(135, 125), fill(c, R.layout.widget_small, data, car, 17, 14.5f));
+        all.put(new SizeF(230, 105), fill(c, R.layout.widget_wide, data, car, 18, 14.5f));
+        all.put(new SizeF(200, 210), fill(c, R.layout.widget_tall, data, car, 21, 16));
         if (Build.VERSION.SDK_INT >= 31) return new RemoteViews(all);
         int w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
         if (w == 0 || h == 0) return all.get(new SizeF(230, 105));
@@ -118,10 +123,14 @@ public class Widget extends AppWidgetProvider {
         return best;
     }
 
-    private static RemoteViews fill(Context c, int layout, JSONObject d, Bitmap car) throws JSONException {
+    private static RemoteViews fill(Context c, int layout, JSONObject d, Bitmap car, float title, float facts) throws JSONException {
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         v.setTextViewText(R.id.w_title, d.getString("title"));
-        v.setTextViewText(R.id.w_facts, d.getString("facts"));
+        // Dove c'è poco posto "16/51 L · 221 km", così i caratteri possono essere più grandi.
+        boolean narrow = layout == R.layout.widget_small || layout == R.layout.widget_strip;
+        v.setTextViewText(R.id.w_facts, narrow ? d.optString("short", d.getString("facts")) : d.getString("facts"));
+        v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, title);
+        v.setTextViewTextSize(R.id.w_facts, TypedValue.COMPLEX_UNIT_SP, facts);
         v.setTextViewText(R.id.w_station, d.optString("station"));
         v.setTextViewText(R.id.w_price, d.optString("price"));
         v.setViewVisibility(R.id.w_where, d.optString("station").isEmpty() ? View.GONE : View.VISIBLE);
@@ -130,9 +139,18 @@ public class Widget extends AppWidgetProvider {
         if (car != null) v.setImageViewBitmap(R.id.w_car, car);
         double part = d.optDouble("part", 0);
         v.setInt(R.id.w_fill, "setImageLevel", (int) Math.max(300, Math.min(10000, part * 10000)));
-        int[] day = colors(c, false), night = colors(c, true);
+        int opacity = opacity(c);
+        int[] day = colors(c, false, opacity), night = colors(c, true, opacity);
         int gauge = part <= 0.2 ? LOW : OK;
-        paint(c, v, R.id.w_card, "setColorFilter", day, night, CARD);
+        // Come in Voltly: opacità 0–100 → alfa 1–254 (One UI sfoca lo sfondo solo in questo intervallo); a 0% lo sfondo sparisce del tutto.
+        int alpha = opacity <= 0 ? 0 : 1 + Math.round(opacity * 253 / 100f);
+        if (Build.VERSION.SDK_INT >= 31) {
+            v.setViewVisibility(R.id.w_card, View.GONE);
+            v.setColorInt(android.R.id.background, "setBackgroundColor", day[CARD] & 0xFFFFFF | alpha << 24, night[CARD] & 0xFFFFFF | alpha << 24);
+        } else {
+            paint(c, v, R.id.w_card, "setColorFilter", day, night, CARD);
+            v.setInt(R.id.w_card, "setImageAlpha", alpha);
+        }
         paint(c, v, R.id.w_track, "setColorFilter", day, night, TRACK);
         paint(c, v, R.id.w_fill, "setColorFilter", day, night, gauge);
         paint(c, v, R.id.w_title, "setTextColor", day, night, TEXT);
@@ -143,27 +161,37 @@ public class Widget extends AppWidgetProvider {
         return v;
     }
 
-    // ---- Colori: gli stessi dei temi della pagina
+    /** Opacità dello sfondo, 0–100: la stessa per tutti i widget. */
+    static int opacity(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("opacity", DEFAULT_OPACITY);
+    }
+
+    static void setOpacity(Context c, int percent) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("opacity", Math.max(0, Math.min(100, percent))).apply();
+        draw(c, null);
+    }
+
+    // ---- Colori: come il widget di Voltly, un velo bianco o nero; con il tema dinamico prende le tinte dello sfondo
 
     private static final int CARD = 0, TEXT = 1, MUTED = 2, LABEL = 3, TRACK = 4, OK = 5, LOW = 6;
-    private static final int[] LIGHT = {0xFFFCFCFE, 0xFF0B0B0D, 0xFF6B6B74, 0xFF33333A, 0xFFE3E3E8, 0xFF179A58, 0xFFD93F2B},
-            DARK = {0xFF17171A, 0xFFFAFAFF, 0xFF9B9BA4, 0xFFD2D2D9, 0xFF2D2D33, 0xFF3DDC84, 0xFFFF6B57};
+    private static final int[] LIGHT = {0xFFFFFFFF, 0xFF0B0B0D, 0xFF4E4E57, 0xFF33333A, 0x2E0B0B0D, 0xFF179A58, 0xFFD93F2B},
+            DARK = {0xFF000000, 0xFFFAFAFF, 0xFFC2C2CB, 0xFFD2D2D9, 0x38FFFFFF, 0xFF3DDC84, 0xFFFF6B57},
+            // Senza sfondo i testi sono sempre bianchi, in ogni tema.
+            CLEAR = {0xFF000000, 0xFFFFFFFF, 0xD9FFFFFF, 0xD9FFFFFF, 0x4DFFFFFF, 0xFF3DDC84, 0xFFFF6B57};
 
     /** Colori da usare quando Android è chiaro (night falso) o scuro: con un tema fisso sono gli stessi. */
-    private static int[] colors(Context c, boolean night) {
+    private static int[] colors(Context c, boolean night, int opacity) {
+        if (opacity <= 0) return CLEAR;
         String t = Theme.get(c);
         if ("light".equals(t)) return LIGHT;
         if ("dark".equals(t)) return DARK;
         int[] base = (night || "amoled".equals(t) ? DARK : LIGHT).clone();
-        if ("amoled".equals(t)) base[CARD] = 0xFF000000;
         if ("dynamic".equals(t)) {
             DynamicColors.Result r = Theme.dynamic(c, night);
             if (r != null) {
                 base[CARD] = r.card;
                 base[TEXT] = r.text;
-                base[MUTED] = r.muted;
-                base[LABEL] = r.label;
-                base[TRACK] = r.track;
+                base[MUTED] = base[LABEL] = r.label;
             }
         }
         return base;

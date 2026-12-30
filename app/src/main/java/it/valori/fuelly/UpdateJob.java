@@ -7,7 +7,7 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** In secondo piano, solo con la rete, anche con l'app chiusa e dopo un riavvio: i prezzi circa ogni 12 ore, l'auto (se collegata) circa ogni 3. */
+/** In secondo piano, solo con la rete, anche con l'app chiusa e dopo un riavvio: i prezzi circa ogni 12 ore, l'auto (se collegata) circa ogni 3, le versioni nuove di Fuelly circa ogni 6. */
 public class UpdateJob extends JobService {
     private static final int PRICES = 1, CAR = 2;
 
@@ -34,7 +34,10 @@ public class UpdateJob extends JobService {
         boolean prices = params.getJobId() == PRICES;
         Store.refresh(this, prices, ok -> Car.refresh(this, prices ? 0 : Car.STALE, () -> {
             Car.remind(getApplicationContext());
-            Widget.draw(this, () -> jobFinished(params, prices && !ok));
+            Update.check(this, false, () -> {
+                Update.remind(getApplicationContext());
+                Widget.draw(this, () -> jobFinished(params, prices && !ok));
+            });
         }));
         return true;
     }

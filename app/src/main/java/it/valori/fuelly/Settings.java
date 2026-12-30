@@ -33,8 +33,9 @@ final class Settings {
         return p.getInt("radius", 20);
     }
 
+    /** Litri di un pieno. BMW non li comunica: 51 è la scheda tecnica della X2 sDrive18i (F39), si cambia in Dettagli. */
     int tank() {
-        return p.getInt("tank", 50);
+        return p.getInt("tank", 51);
     }
 
     /** "gps", "town" o vuoto se la zona non è ancora stata scelta. */

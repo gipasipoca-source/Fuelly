@@ -1,0 +1,15 @@
+# Librerie e dati di terzi
+
+## Leaflet 1.9.4
+Mappa (`app/src/main/assets/leaflet.js` e `leaflet.css`). Licenza BSD a 2 clausole, il testo è in [`leaflet-license.txt`](app/src/main/assets/leaflet-license.txt) e dentro l'app.
+
+## OpenStreetMap
+I riquadri della mappa sono di © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), dati con licenza ODbL.
+
+## Prezzi dei carburanti
+Ministero delle Imprese e del Made in Italy, [prezzi praticati e anagrafica degli impianti](https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti), licenza [IODL 2.0](https://www.dati.gov.it/iodl/2.0/). Fuelly calcola medie, distanze e classifiche a partire da questi dati e non è un'app del Ministero.
+
+## Gradle Wrapper
+`gradlew`, `gradlew.bat` e `gradle/wrapper`: licenza Apache 2.0. Serve solo a compilare.
+
+BMW e My BMW sono marchi di BMW AG. Fuelly non è un'app di BMW.

@@ -21,8 +21,11 @@ Usa il servizio ufficiale BMW CarData, in sola lettura. In My BMW, sezione BMW C
 
 Il consiglio guarda carburante rimasto, km al giorno e media dei prezzi negli ultimi 7 giorni: non è una previsione.
 
+## Installare e aggiornare
+L'APK è tra le [Release](https://github.com/gipasipoca-source/Fuelly/releases). Poi ci pensa l'app: controlla le Release di questo repository, avvisa quando ce n'è una nuova, la scarica, verifica che abbia la stessa firma e la passa ad Android, che chiede conferma.
+
 ## Compilare
-A ogni push, GitHub Actions ("Fuelly APK") prova i calcoli e crea l'APK. La firma di prova resta nella cache di GitHub: gli APK di prova si installano uno sopra l'altro finché la cache esiste (GitHub la elimina dopo 7 giorni senza compilazioni; poi va disinstallata la versione precedente). Con i segreti `KEYSTORE_B64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD` (gli stessi di Voltly) si ottiene anche l'APK firmato, che si aggiorna senza perdere i dati.
+A ogni push su `main` o `app-fuelly`, GitHub Actions ("Fuelly APK") prova i calcoli e crea l'APK. Con i segreti `KEYSTORE_B64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` e `RELEASE_KEY_PASSWORD` l'APK ha la firma definitiva e, se la versione è nuova, esce una Release con le novità di `NOVITA.md`. Senza segreti esce solo un APK di prova. La chiave di firma non va mai nel repository.
 
 ## Licenza
-GNU GPL-3.0, come Voltly. La mappa usa [Leaflet](https://leafletjs.com) (BSD-2) e i dati di © OpenStreetMap contributors.
+Tutti i diritti riservati, vedi [LICENSE](LICENSE). Librerie e dati di terzi hanno le loro licenze: vedi [THIRD_PARTY.md](THIRD_PARTY.md).

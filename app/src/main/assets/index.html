@@ -174,6 +174,11 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 #carCode{margin:16px 0 4px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
 #carErr{margin-top:12px;color:var(--low);font-size:14px}
 #carNone[hidden],#carWait[hidden],#carOn[hidden],#carErr[hidden]{display:none}
+#updBox h3{font-size:17px}
+#updBox p{margin-top:4px;white-space:pre-line;font-size:14px}
+#updBox[hidden],#updErr[hidden],.notes[hidden]{display:none}
+.notes{margin:4px 0 8px;white-space:pre-line;font-size:14px}
+#updErr{margin-top:12px;color:var(--low);font-size:14px}
 /* Trascina per aggiornare, solo in Vicino */
 html.pulls{overscroll-behavior-y:none}
 #pull{position:fixed;left:50%;top:calc(var(--hx) - 62px);z-index:4;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.2);opacity:0;pointer-events:none}
@@ -222,7 +227,7 @@ body.mapon{overflow:hidden}
 .lamp:after{width:46px;height:18px;border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
 .lamp.far:before{width:80px;height:70px}
 .lamp.far:after{width:12px;height:14px}
-.wheel{position:absolute;top:0;left:0;width:100%;will-change:transform}
+.wheel{position:absolute;width:240px;height:240px;will-change:transform}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
 .adv h3.good{color:var(--ok)}
@@ -246,6 +251,11 @@ small+.fillAt{margin-top:14px}
 <p id="note" role="status" hidden></p>
 
 <section class="on" id="t-vicino">
+  <div class="card pad" id="updBox" hidden>
+    <h3 id="updT"></h3>
+    <p id="updN"></p>
+    <div class="nbtns"><button class="alt" id="updNo" data-i18n="later">Non ora</button><button id="updGo"></button></div>
+  </div>
   <div id="favBox"></div>
   <div id="carBox"></div>
   <div class="card pad" id="hero">
@@ -352,7 +362,7 @@ small+.fillAt{margin-top:14px}
   <h2 data-i18n="tank">Serbatoio</h2>
   <div class="card pad">
     <div class="lbl"><span data-i18n="full_tank">Litri di un pieno</span><b id="tankVal"></b></div>
-    <input type="range" class="sl" id="tank" min="10" max="100" step="5" aria-label="Litri di un pieno" data-i18n-aria-label="full_tank">
+    <input type="range" class="sl" id="tank" min="10" max="100" step="1" aria-label="Litri di un pieno" data-i18n-aria-label="full_tank">
     <p data-i18n="tank_text">Serve a calcolare quanto risparmi su un pieno.</p>
   </div>
   <h2 translate="no">Language · Lingua</h2>
@@ -365,18 +375,30 @@ small+.fillAt{margin-top:14px}
     <p id="dynNote" hidden data-i18n="dynamic_note">Dinamico richiede Android 12 o superiore.</p>
     <p data-i18n="theme_text">Automatico segue il tema di Android. Dinamico usa i colori del tuo sfondo.</p>
   </div>
-  <div id="pinBox" hidden>
-    <h2>Widget</h2>
-    <div class="card pad">
-      <p data-i18n="widget_text">Litri, consiglio e distributore nella schermata Home. Per ridimensionarlo tienilo premuto.</p>
+  <h2>Widget</h2>
+  <div class="card pad">
+    <div class="lbl"><span data-i18n="background_opacity">Opacità dello sfondo</span><b id="wOpaVal"></b></div>
+    <input type="range" class="sl" id="wOpa" min="0" max="100" step="5" aria-label="Opacità dello sfondo del widget" data-i18n-aria-label="widget_background_opacity">
+    <p data-i18n="opacity_text">Più è bassa, più si vede lo sfondo del telefono. A 0% il widget è del tutto trasparente.</p>
+    <div id="pinBox" hidden>
+      <p style="margin-top:12px" data-i18n="widget_text">Litri, consiglio e distributore nella schermata Home. Per ridimensionarlo tienilo premuto.</p>
       <button class="btn" id="pin" data-i18n="widget_add">Aggiungi il widget</button>
     </div>
+  </div>
+  <h2 data-i18n="updates">Aggiornamenti</h2>
+  <div class="card pad">
+    <div id="updRows"></div>
+    <p id="updNotes" class="notes" hidden></p>
+    <button class="btn" id="updBtn"></button>
+    <p id="updErr" role="status" hidden></p>
+    <button class="btn sec" id="updPage" hidden data-i18n="update_page">Apri la pagina di GitHub</button>
   </div>
   <h2 data-i18n="info">Informazioni</h2>
   <div class="card pad">
     <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuelly non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
     <p style="margin-top:8px" data-i18n="privacy_text">Nessuna pubblicità e nessun tracciamento: posizione, preferiti e storico restano sul telefono.</p>
     <button class="btn sec" id="source" data-i18n="open_source">Apri la fonte dei dati</button>
+    <p style="margin-top:8px" data-i18n="credits">Mappa: Leaflet (licenza BSD) e © OpenStreetMap contributors. Fuelly non è un'app di BMW.</p>
     <p id="ver" style="margin-top:12px;text-align:center"></p>
   </div>
 </section>
@@ -593,6 +615,7 @@ function draw(){
   [].forEach.call(document.querySelectorAll('.fuelSeg'), function(b){ seg(b, S.fuel, function(v){ A.set('fuel', v); draw(); }); });
   [].forEach.call(document.querySelectorAll('.fuelTag'), function(b){ b.innerHTML = t(S.fuel) + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'; b.setAttribute('aria-label', t('my_fuel') + ': ' + t(S.fuel)); });
   checkGps();
+  drawUpdate();
   drawNote();
   ({vicino: drawNear, mappa: drawMap, cerca: drawSearch, storico: drawHistory, dettagli: drawDetails})[tabNow()]();
 }
@@ -690,6 +713,7 @@ function slide(id, key, show){
   i.onchange = function(){ A.set(key, i.value); S[key] = +i.value; if (key === 'radius') drawList(); };
   return function(){ if (document.activeElement !== i || i.value !== String(S[key])){ i.value = S[key]; i.oninput(); } };
 }
+var setOpa;
 var setRad = slide('rad', 'radius', function(v){ el('radVal').textContent = v + ' km'; });
 var setTank = slide('tank', 'tank', function(v){ el('tankVal').textContent = v + ' L'; });
 function drawSearch(){
@@ -780,32 +804,45 @@ var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
 function carStage(c){
   return c.image ? '<div class="carStage" data-k="' + c.image + '"><div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div></div>' : '';
 }
-// Le ruote sulla foto BMW (16:9), viste di tre quarti: centro in % e matrice che trasforma un cerchio nell'ellisse del cerchione.
-// Ogni ruota è la stessa foto ritagliata sul fianco della gomma (1,2 volte il cerchione): raddrizzata, girata e rimessa in prospettiva. A fine corsa l'angolo è 0 e combacia.
-var WHEELS = [{x: 23.408, y: 65.726, m: [32.774, .999, 49.334]}, {x: 59.413, y: 70.138, m: [48.515, 1.454, 59.805]}];
-// Punto di fuga della foto, ricavato dalle due ruote (quella davanti è 1,213 volte quella dietro): avvicinandosi l'auto cresce da lì,
+// Le ruote sulla foto BMW (1125 x 675), viste di tre quarti: centro del cerchione, matrice che trasforma un cerchio nella sua ellisse e mozzo.
+var PHOTO = {w: 1125, h: 675}, WHEELS = [{x: 252, y: 435.8, m: [33.8, 1, 50.4], hub: [.05, -.005]}, {x: 672.5, y: 464.7, m: [49.8, 1.4, 61.2], hub: [.015, 0]}];
+// Punto di fuga della foto, ricavato dalle due ruote (quella davanti è 1,214 volte quella dietro): avvicinandosi l'auto cresce da lì,
 // cioè si muove proprio nella direzione in cui guarda.
-var FROM = {x: -1.456, y: .45}, DRIVE = 1700, SETTLE = 450;
-var TYRE = 1.2;
-// La gomma è quasi tutta nera e girando non si noterebbe: due scritte chiare sul fianco girano con lei e svaniscono mentre l'auto si ferma.
-function lettering(v){
-  var a = v.m[0], b = v.m[1], d = v.m[2], path = '';
-  function at(r, g){ var c = r * Math.cos(g * Math.PI / 180), s = r * Math.sin(g * Math.PI / 180); return (v.x * 11.69 + a * c + b * s).toFixed(1) + ',' + (v.y * 6.57 + b * c + d * s).toFixed(1); }
-  [[0, 9], [185, 6]].forEach(function(w){
-    for (var k = 0; k < w[1]; k++){ var g = w[0] + k * 6.5; path += 'M' + at(1.06, g) + 'L' + at(1.06, g + 4) + 'L' + at(1.145, g + 4) + 'L' + at(1.145, g) + 'Z'; }
-  });
-  var i = document.createElement('i');
-  i.innerHTML = '<svg viewBox="0 0 1169 657" preserveAspectRatio="none" width="100%" height="100%"><path fill="#dfe3e8" d="' + path + '"/></svg>';
-  i.style.height = '100%';
-  return i;
+var FROM = {x: -1.522, y: .446}, DRIVE = 1700, SETTLE = 450, TYRE = 1.2, PX = 240;
+// Il cerchione ha 5 gruppi di razze uguali: se ne prende uno senza freno dietro (a sinistra) e si ripete, così disco e pinza non girano con le razze.
+function wheelArt(img, v){
+  var c = document.createElement('canvas'), g = c.getContext('2d'), r = PX / 2 / TYRE, a = v.m[0], b = v.m[1], d = v.m[2], det = a * d - b * b, rad = Math.PI / 180, k;
+  c.width = c.height = PX;
+  g.translate(PX / 2, PX / 2); g.scale(r, r);
+  function photo(x, y){ g.transform(d / det, -b / det, -b / det, a / det, 0, 0); g.drawImage(img, -v.x - (a * x + b * y), -v.y - (b * x + d * y), PHOTO.w, PHOTO.h); }
+  // La gomma è nera e girando non si noterebbe: appena un accenno di scritta sul fianco.
+  g.strokeStyle = 'rgba(190,196,204,.3)'; g.lineWidth = .05;
+  [20, 200].forEach(function(x){ g.beginPath(); g.arc(0, 0, 1.1, x * rad, (x + 42) * rad); g.stroke(); });
+  g.fillStyle = '#0c0c0d'; g.beginPath(); g.arc(0, 0, .99, 0, 7); g.fill();
+  for (k = 0; k < 5; k++){
+    g.save(); g.rotate(k * 72 * rad);
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1.01, 163.5 * rad, 236.5 * rad); g.closePath(); g.clip();
+    photo(0, 0); g.restore();
+    // Un angolo del disco spunta vicino al mozzo: si copre.
+    g.save(); g.rotate(k * 72 * rad); g.strokeStyle = '#0c0c0d'; g.lineWidth = .3; g.beginPath(); g.arc(0, 0, .43, 229 * rad, 238 * rad); g.stroke(); g.restore();
+  }
+  g.save(); g.beginPath(); g.arc(0, 0, .13, 0, 7); g.clip(); photo(v.hub[0], v.hub[1]); g.restore();
+  return c;
+}
+// La stessa ruota mossa, come in una foto: a velocità piena le razze nitide sembrerebbero girare a scatti o al contrario.
+function blurred(art, arc){
+  var c = document.createElement('canvas'), g = c.getContext('2d'), n = 24;
+  c.width = c.height = PX; g.translate(PX / 2, PX / 2);
+  for (var k = 0; k < n; k++){ g.save(); g.rotate((k / (n - 1) - .5) * arc * Math.PI / 180); g.globalAlpha = 1 / (k + 1); g.drawImage(art, -PX / 2, -PX / 2); g.restore(); }
+  return c;
 }
 function drive(move, img){
-  var w = img.offsetWidth, small = 1 - (.875 * w + move.offsetLeft + 8) / ((.875 - FROM.x) * w), back = 1 / small - 1;
-  // "back" è la strada da fare, in distanze dal punto di vista: un passo dell'auto vale 0,213 e la ruota ha raggio 0,131 passi.
-  var turn = back / .213 / .131 * 180 / Math.PI, time = DRIVE + SETTLE, px = (.234 - FROM.x) * w, py = (.75 - FROM.y) * img.offsetHeight, body = [], roll = [], n = 34;
+  var w = img.offsetWidth, small = 1 - (.887 * w + move.offsetLeft + 8) / ((.887 - FROM.x) * w), back = 1 / small - 1;
+  // "back" è la strada da fare, in distanze dal punto di vista: un passo dell'auto vale 0,214 e la ruota ha raggio 0,131 passi.
+  var turn = back / .214 / .131 * 180 / Math.PI, time = DRIVE + SETTLE, px = (.224 - FROM.x) * w, py = (.735 - FROM.y) * img.offsetHeight, body = [], roll = [], n = 68;
   function add(at, left, dip){
     body.push({offset: at, transform: 'scale(' + (1 / (1 + left * back)).toFixed(5) + ') translate(' + px + 'px,' + py + 'px) rotate(' + dip.toFixed(3) + 'deg) translate(' + -px + 'px,' + -py + 'px)'});
-    roll.push({offset: at, g: -left * turn, o: Math.min(.62, Math.sqrt(left) * 1.7)});
+    roll.push({offset: at, g: -left * turn, speed: Math.sqrt(left)});
   }
   // Frenata costante: la strada che resta cala con il quadrato del tempo; il muso si abbassa (perno sulla ruota dietro) e alla fine torna su.
   for (var k = 0; k <= n; k++){
@@ -816,24 +853,20 @@ function drive(move, img){
   add(1, 0, 0);
   move.style.transformOrigin = FROM.x * 100 + '% ' + FROM.y * 100 + '%';
   move.animate(body, {duration: time});
+  // Se BMW mandasse una foto di altre proporzioni le ruote non sarebbero lì: meglio ferme che storte.
+  if (Math.abs(img.naturalWidth / img.naturalHeight - PHOTO.w / PHOTO.h) > .015) return;
   WHEELS.forEach(function(v){
-    var a = v.m[0], b = v.m[1], d = v.m[2], det = a * d - b * b, pts = [], i = new Image();
-    for (var k = 0; k < 40; k++){
-      var c = Math.cos(k * Math.PI / 20) * TYRE, s = Math.sin(k * Math.PI / 20) * TYRE;
-      pts.push((v.x + (a * c + b * s) / 11.69).toFixed(2) + '% ' + (v.y + (b * c + d * s) / 6.57).toFixed(2) + '%');
-    }
-    i.src = img.src; i.alt = ''; i.className = 'wheel';
-    i.style.clipPath = 'polygon(' + pts.join(',') + ')';
-    i.style.transformOrigin = v.x + '% ' + v.y + '%';
-    var tag = lettering(v); tag.className = 'wheel'; tag.style.transformOrigin = i.style.transformOrigin;
-    move.insertBefore(tag, img.nextSibling);
-    move.insertBefore(i, tag);
-    var turns = roll.map(function(r){
-      return {offset: r.offset, opacity: r.o, transform: 'matrix(' + [a / 50, b / 50, b / 50, d / 50, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg) matrix(' + [d / det * 50, -b / det * 50, -b / det * 50, a / det * 50, 0, 0] + ')'};
+    var art = wheelArt(img, v), size = w / PHOTO.w * TYRE * 2 / PX;
+    [art, blurred(art, 26)].forEach(function(c, soft){
+      c.className = 'wheel';
+      c.style.left = (v.x / PHOTO.w * w - PX / 2) + 'px'; c.style.top = (v.y / PHOTO.w * w - PX / 2) + 'px';
+      move.insertBefore(c, move.querySelector('.lamp'));
+      c.animate(roll.map(function(r, k){
+        // Quella mossa copre la nitida ad alta velocità; da ferma la ruota disegnata lascia il posto alla foto.
+        var shown = soft ? Math.max(0, Math.min(1, (r.speed - .22) / .3)) : k > n ? 0 : 1;
+        return {offset: r.offset, opacity: shown, transform: 'matrix(' + [v.m[0] * size, v.m[1] * size, v.m[1] * size, v.m[2] * size, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg)'};
+      }), {duration: time}).onfinish = function(){ c.remove(); };
     });
-    tag.animate(turns, {duration: time}).onfinish = function(){ tag.remove(); };
-    turns.forEach(function(k){ delete k.opacity; });
-    i.animate(turns, {duration: time}).onfinish = function(){ i.remove(); };
   });
 }
 function calm(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
@@ -864,7 +897,7 @@ function drawCar(){
   var mine = c.show === 'favorites', rows = a && a.list && (mine || a.code !== 'full') ? a.list : [];
   carShown = {fuel: c.fuel, ids: mine ? rows.map(function(s){ return s.id; }) : []};
   if (!a){ el('carBox').innerHTML = ''; return; }
-  var facts = [t('litres_left', num(c.litres, 0))];
+  var facts = [t('litres_left', num(c.litres, 0), num(c.litres + a.fill, 0))];
   if (c.range) facts.push(num(c.range, 0) + ' km');
   if (a.days) facts.push(t('about_days', Math.max(1, Math.floor(a.days))));
   var old = document.querySelector('.carStage');
@@ -962,6 +995,32 @@ function drawAverages(){
     : '<div class="card">' + msg(S.busy ? 'downloading' : 'no_data') + '</div>';
 }
 
+// ---- Aggiornamento in app
+function notes(s){ return String(s || '').replace(/^\s*[-*] +/gm, '• ').replace(/[*`#]/g, '').trim(); }
+function updLabel(u){ return u.stage === 'downloading' ? t('update_downloading', u.percent) : u.stage === 'installing' ? t('update_installing') : u.stage === 'checking' ? t('update_checking') : u.version ? t('update_install', u.version) : t('update_check'); }
+function drawUpdate(){
+  var u = parse(A.update()) || {}, here = tabNow();
+  if (here === 'vicino'){
+    el('updBox').hidden = !u.version || u.hidden;
+    if (!u.version) return;
+    el('updT').textContent = t('update_new', u.version);
+    el('updN').textContent = u.error ? t('update_err_' + u.error) : notes(u.notes);
+    el('updGo').textContent = u.stage ? updLabel(u) : t('update_go'); el('updGo').disabled = el('updNo').disabled = !!u.stage;
+  }
+  if (here === 'dettagli'){
+    el('updRows').innerHTML = '<div class="row"><span>' + t('update_installed') + '</span><b>' + esc(u.installed) + '</b></div><div class="row"><span>' + t(u.version ? 'update_available' : 'last_check') + '</span><b>' +
+      (u.version ? esc(u.version) : u.checked ? esc(ago(u.checked)) : t('never')) + '</b></div>';
+    el('updNotes').hidden = !u.version || !u.notes; el('updNotes').textContent = notes(u.notes);
+    el('updBtn').textContent = updLabel(u); el('updBtn').disabled = !!u.stage;
+    el('updBtn').onclick = function(){ el('updBtn').disabled = true; if (u.version) A.updateInstall(); else A.updateCheck(); };
+    el('updErr').hidden = !u.error; el('updErr').textContent = u.error ? t('update_err_' + u.error) : '';
+    el('updPage').hidden = !u.error;
+  }
+}
+el('updGo').onclick = function(){ el('updGo').disabled = true; A.updateInstall(); };
+el('updNo').onclick = function(){ A.updateHide(); drawUpdate(); };
+el('updPage').onclick = function(){ A.updatePage(); };
+
 // ---- Dettagli
 function drawDetails(){
   function row(k, v){ return '<div class="row"><span>' + t(k) + '</span><b>' + v + '</b></div>'; }
@@ -972,12 +1031,18 @@ function drawDetails(){
   el('refresh').disabled = !!S.busy;
   setTank();
   drawCarCard();
-  el('ver').textContent = 'Fuelly ' + (S.version || '');
+  el('ver').textContent = '© 2026 gipasipoca-source · Fuelly ' + (S.version || '');
   seg(el('langSeg'), A.getLangPref(), function(v){ A.setLang(v); });
   seg(el('themeSeg'), A.getTheme(), function(v){ A.setTheme(v); applyTheme(v); drawDetails(); });
-  el('pinBox').hidden = !A.canPin();
+  el('pinBox').hidden = !A.canPin(); setOpa();
   el('dynNote').hidden = !!A.dynamicSupported();
 }
+(function(){
+  var i = el('wOpa');
+  i.oninput = function(){ i.style.setProperty('--f', i.value / 100); el('wOpaVal').textContent = i.value + '%'; };
+  i.onchange = function(){ A.setOpacity(+i.value); };
+  setOpa = function(){ if (document.activeElement !== i || +i.value !== A.getOpacity()){ i.value = A.getOpacity(); i.oninput(); } };
+})();
 el('pin').onclick = function(){ A.pinWidget(); };
 el('refresh').onclick = function(){ el('refresh').disabled = true; A.refresh(); };
 el('source').onclick = function(){ A.openSource(); };
