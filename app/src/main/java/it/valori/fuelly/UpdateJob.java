@@ -32,7 +32,7 @@ public class UpdateJob extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         boolean prices = params.getJobId() == PRICES;
-        Store.refresh(this, prices, ok -> Car.refresh(this, prices, () -> {
+        Store.refresh(this, prices, ok -> Car.refresh(this, prices ? 0 : Car.STALE, () -> {
             Car.remind(getApplicationContext());
             Widget.draw(this, () -> jobFinished(params, prices && !ok));
         }));

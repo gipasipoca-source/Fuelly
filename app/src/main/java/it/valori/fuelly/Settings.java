@@ -30,7 +30,7 @@ final class Settings {
     }
 
     int radius() {
-        return p.getInt("radius", 10);
+        return p.getInt("radius", 20);
     }
 
     int tank() {

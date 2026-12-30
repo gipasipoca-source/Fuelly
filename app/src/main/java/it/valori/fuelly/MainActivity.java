@@ -123,7 +123,7 @@ public class MainActivity extends Activity {
         applyChrome();
         web.evaluateJavascript("window.themeChanged && themeChanged()", null);
         Store.refresh(this, false, null);
-        Car.refresh(this, false, null);
+        Car.refreshFromApp(this);
         changed(); // il permesso delle notifiche può essere cambiato nelle impostazioni
         if ("gps".equals(settings.placeKind()) && allowed()) locate(300);
     }
@@ -435,6 +435,13 @@ public class MainActivity extends Activity {
             Store.refresh(MainActivity.this, true, null);
         }
 
+        /** Pagina principale trascinata verso il basso: controlla prezzi e auto (questa al massimo ogni mezz'ora). */
+        @JavascriptInterface
+        public void pull() {
+            Store.refresh(MainActivity.this, true, null);
+            Car.refreshFromApp(MainActivity.this);
+        }
+
         /** Apre l'app di mappe scelta dall'utente. */
         @JavascriptInterface
         public void navigate(int id) {
@@ -494,7 +501,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void carRefresh() {
-            Car.refresh(MainActivity.this, true, null);
+            Car.refresh(MainActivity.this, 0, null);
         }
 
         @JavascriptInterface

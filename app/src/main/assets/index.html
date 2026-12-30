@@ -174,6 +174,15 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 #carCode{margin:16px 0 4px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
 #carErr{margin-top:12px;color:var(--low);font-size:14px}
 #carNone[hidden],#carWait[hidden],#carOn[hidden],#carErr[hidden]{display:none}
+/* Trascina per aggiornare, solo in Vicino */
+html.pulls{overscroll-behavior-y:none}
+#pull{position:fixed;left:50%;top:calc(var(--hx) - 62px);z-index:4;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.2);opacity:0;pointer-events:none}
+#pull svg{width:22px;height:22px;margin:11px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
+#pull.go{opacity:1}
+#pull.go svg{animation:spin .8s linear infinite}
+#pull.end{transition:opacity .25s}
+@keyframes spin{to{transform:rotate(360deg)}}
+#t-vicino.back{transition:transform .3s cubic-bezier(.2,.8,.3,1)}
 /* Mappa: tutto lo schermo sotto la testata piccola */
 body.mapon{overflow:hidden}
 #map{position:fixed;top:var(--hc);left:0;right:0;bottom:0;z-index:0;background:var(--track);font:inherit}
@@ -233,6 +242,7 @@ small+.fillAt{margin-top:14px}
 </head>
 <body>
 <header id="hdr"><h1 id="title" data-i18n="app_name">Fuelly</h1><div id="bar" data-i18n="app_name">Fuelly</div></header>
+<div id="pull" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.200-5.300"/><path d="M19.500 3.500v4h-4"/></svg></div>
 <p id="note" role="status" hidden></p>
 
 <section class="on" id="t-vicino">
@@ -253,8 +263,6 @@ small+.fillAt{margin-top:14px}
     </div>
   </div>
   <div class="grid" id="tiles"></div>
-  <div class="hh"><h2 id="listT"></h2><div class="seg" id="sortSeg"><button data-v="price" class="on" data-i18n="price">Prezzo</button><button data-v="km" data-i18n="distance">Distanza</button></div></div>
-  <div class="card" id="list"></div>
 </section>
 
 <section id="t-mappa">
@@ -277,6 +285,10 @@ small+.fillAt{margin-top:14px}
     <div class="scale" style="padding-bottom:6px"><span>1 km</span><span>50 km</span></div>
     <div class="lbl"><span data-i18n="service">Servizio</span></div>
     <div class="seg full" id="modeSeg" style="margin-bottom:0"><button data-v="any" data-i18n="cheapest">Più basso</button><button data-v="self" data-i18n="self">Self</button><button data-v="served" data-i18n="served">Servito</button></div>
+  </div>
+  <div id="nearBox">
+    <div class="hh"><h2 id="listT"></h2><div class="seg" id="sortSeg"><button data-v="price" class="on" data-i18n="price">Prezzo</button><button data-v="km" data-i18n="distance">Distanza</button></div></div>
+    <div class="card" id="list"></div>
   </div>
 </section>
 
@@ -411,6 +423,7 @@ function openTab(b, dir){
   [].forEach.call(document.querySelectorAll('section'), function(x){ x.classList.toggle('on', x.id === 't-' + b.dataset.tab); });
   el('title').textContent = el('bar').textContent = b.dataset.title;
   document.body.classList.toggle('mapon', b.dataset.tab === 'mappa');
+  document.documentElement.classList.toggle('pulls', b.dataset.tab === 'vicino');
   window.scrollTo(0, 0);
   window.dispatchEvent(new Event('scroll')); // la testata si adatta alla mappa
   if (el('title').animate) el('title').animate([{opacity: 0, transform: 'translateY(-50%) scale(.94)'}, {opacity: 1, transform: 'translateY(-50%)'}], {duration: 240, easing: 'ease-out'});
@@ -445,6 +458,57 @@ tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
     if (next) openTab(next, dx < 0 ? 1 : -1);
   }, {passive: true});
   document.addEventListener('touchcancel', function(){ start = null; }, {passive: true});
+})();
+// Trascina verso il basso in Vicino, dalla cima della pagina: controlla prezzi e auto e l'auto arriva di nuovo.
+var pullDone = 0, pulling = 0;
+(function(){
+  var from = null, d = 0, NEED = 72, sec = el('t-vicino'), ball = el('pull');
+  function place(v){
+    sec.style.transform = v ? 'translateY(' + v * .6 + 'px)' : '';
+    ball.style.opacity = Math.min(1, v / NEED);
+    ball.style.transform = 'translateY(' + v * .35 + 'px) rotate(' + v * 3 + 'deg)';
+  }
+  function reset(){ from = null; d = 0; sec.classList.add('back'); sec.style.transform = ''; ball.style.transform = ''; ball.style.opacity = ''; }
+  document.addEventListener('touchstart', function(e){
+    from = null;
+    if (pulling || e.touches.length > 1 || tabNow() !== 'vicino' || window.scrollY > 0 || !el('dlg').hidden) return;
+    from = {x: e.touches[0].clientX, y: e.touches[0].clientY, on: false};
+  }, {passive: true});
+  document.addEventListener('touchmove', function(e){
+    if (!from) return;
+    var x = e.touches[0].clientX - from.x, y = e.touches[0].clientY - from.y;
+    if (!from.on){
+      if (window.scrollY > 0 || y < -6 || Math.abs(x) > 12 && Math.abs(x) > y){ from = null; return; }
+      if (y < 12) return;
+      from.on = true; sec.classList.remove('back'); ball.classList.remove('end');
+    }
+    // Più si tira, più oppone resistenza.
+    d = 130 * (1 - Math.exp(-Math.max(0, y - 12) / 170));
+    place(d);
+  }, {passive: true});
+  document.addEventListener('touchend', function(){
+    if (!from || !from.on){ from = null; return; }
+    var go = d >= NEED;
+    reset();
+    if (!go) return;
+    pulling = Date.now(); pullDone = 0;
+    ball.classList.add('go');
+    A.pull();
+    arrive = true; carArrives();
+    // Una rotellina che si vede appena non dice niente: resta almeno un secondo.
+    setTimeout(window.pullCheck, 1000);
+    setTimeout(function(){ if (pulling && Date.now() - pulling > 39000) finish(); }, 40000);
+  }, {passive: true});
+  document.addEventListener('touchcancel', function(){ if (from) reset(); }, {passive: true});
+  function finish(){
+    pulling = 0; pullDone = Date.now();
+    ball.classList.add('end'); ball.classList.remove('go');
+    drawNote(); setTimeout(drawNote, 4100);
+  }
+  window.pullCheck = function(){
+    if (!pulling || Date.now() - pulling < 950 || (parse(A.state()) || {}).busy || (parse(A.car()) || {}).busy) return;
+    finish();
+  };
 })();
 // Il titolo si riduce mentre si scorre: sfuma il grande e compare il piccolo, ancorato al bordo
 // dell'intestazione che si accorcia insieme alla lista.
@@ -495,7 +559,7 @@ document.addEventListener('click', function(e){
     var w = towns[+town.dataset.town];
     A.setTown(w.name + (w.prov ? ' (' + w.prov + ')' : ''), w.lat, w.lon);
     el('q').value = qText = '';
-    openTab(tabs[0], -1);
+    draw(); window.scrollTo(0, 0);
     return;
   }
   var r = e.target.closest('[data-id]');
@@ -532,7 +596,7 @@ function draw(){
   drawNote();
   ({vicino: drawNear, mappa: drawMap, cerca: drawSearch, storico: drawHistory, dettagli: drawDetails})[tabNow()]();
 }
-// "Usa la mia posizione" in Cerca: il pulsante dice cosa sta succedendo e, trovata la posizione, si passa a Vicino come con un comune.
+// "Usa la mia posizione": il pulsante dice cosa sta succedendo; trovata la posizione, l'elenco sotto si aggiorna.
 var gpsAsked = -1, gpsDone = 0;
 function askGps(){
   if (S.locating && gpsAsked >= 0) return;
@@ -543,8 +607,7 @@ function checkGps(){
   if (gpsAsked < 0) return;
   if ((S.fixes || 0) > gpsAsked){
     gpsAsked = -1; gpsDone = Date.now();
-    setTimeout(drawNote, 3100);
-    if (tabNow() === 'cerca') setTimeout(function(){ if (tabNow() === 'cerca') openTab(tabs[0], -1); }, 0);
+    setTimeout(draw, 3100);
   } else if (S.locationError) gpsAsked = -1;
 }
 // Riga sotto il titolo: solo se c'è qualcosa da sapere (niente posizione, errore, dati vecchi).
@@ -556,7 +619,8 @@ function drawNote(){
   else if (!S.ready && S.error) k = t('err_' + S.error);
   else if (S.ready && age > 3) k = t('old_data', longDay(S.date));
   else if (S.ready && S.locating && !here){ k = t('locating'); bad = false; }
-  else if (S.ready && Date.now() - gpsDone < 3000){ k = t('position_updated'); bad = false; }
+  else if (S.ready && Date.now() - gpsDone < 3000 && !here){ k = t('position_updated'); bad = false; }
+  else if (pullDone && Date.now() - pullDone < 4000){ bad = !!S.error; k = S.error ? t('err_' + S.error) : t('pull_done', S.date ? longDay(S.date) : ''); }
   n.hidden = !k; n.textContent = k; n.className = bad ? 'bad' : '';
 }
 function drawNear(){
@@ -575,6 +639,8 @@ function drawNear(){
     el('state').textContent = !S.ready ? (S.busy ? t('first_download') : t('retry_details')) : S.place ? t('widen') : '';
   }
   drawCar();
+  // I preferiti già scritti nella scheda dell'auto non si ripetono in cima.
+  favs = favs.filter(function(s){ return S.fuel !== carShown.fuel || carShown.ids.indexOf(s.id) < 0; });
   // La barra va dal prezzo più basso al più alto della zona; si riempie fino alla media.
   var range = b && d.max > d.min;
   el('heroTrack').hidden = el('heroScale').hidden = !range;
@@ -586,10 +652,14 @@ function drawNear(){
   el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + '</div>' : '';
   el('tiles').innerHTML = b ? tile('area_average', euro(d.avg)) + tile('saving', num((d.avg - b.price) * S.tank, 2) + ' €') +
     tile('nearest', dist(d.nearest.km)) + tile('stations', d.count) : '';
+}
+// Distributori vicini, in Cerca finché non si scrive qualcosa.
+function drawList(){
+  el('nearBox').hidden = qText.length > 1;
+  if (qText.length > 1) return;
+  var d = S.ready ? parse(A.near(sort)) : null, list = d ? d.list : [];
   el('listT').textContent = t(S.fuel) + ' · ' + (S.place ? t(S.place === 'gps' ? 'within_you' : 'within_town', S.radius, S.placeName).replace(/^./, function(c){ return c.toLowerCase(); }) : t('stations').toLowerCase());
-  // I preferiti sono già in cima: qui solo gli altri.
-  var rest = d ? d.list.filter(function(s){ return !isFav(s.id); }) : [];
-  el('list').innerHTML = rest.length ? rest.map(item).join('') : msg(!S.ready ? (S.busy ? 'downloading' : 'no_data') : !S.place ? 'choose_area' : d && d.count ? 'only_favorites' : 'none_here');
+  el('list').innerHTML = list.length ? list.map(item).join('') : msg(!S.ready ? (S.busy ? 'downloading' : 'no_data') : !S.place ? 'choose_area' : 'none_here');
   seg(el('sortSeg'), sort, function(v){ sort = v; draw(); });
 }
 
@@ -598,6 +668,7 @@ el('q').oninput = function(){ clearTimeout(qTimer); qTimer = setTimeout(function
 // La ricerca gira fuori dalla pagina: la risposta arriva a showFound e la tastiera non aspetta.
 function drawFound(){
   if (qText.length > 1 && S.ready) A.search(qText); else paintFound(null);
+  drawList();
 }
 window.showFound = function(q, r){ if (q === qText && tabNow() === 'cerca') paintFound(r); };
 var foundHtml = '';
@@ -610,13 +681,13 @@ function paintFound(r){
     }).join('') + '</div>';
     if (r.stations.length) h += '<h2>' + t('stations') + (r.found > r.stations.length ? ' · ' + t('first_of', r.stations.length, r.found) : '') + '</h2><div class="card">' + r.stations.map(item).join('') + '</div>';
     if (!h) h = '<div class="card">' + msg('nothing_found') + '</div>';
-  } else if (!S.ready) h = '<div class="card">' + msg(S.busy ? 'downloading' : 'no_data') + '</div>';
+  }
   if (h !== foundHtml) el('found').innerHTML = foundHtml = h;
 }
 function slide(id, key, show){
   var i = el(id);
   i.oninput = function(){ i.style.setProperty('--f', (i.value - i.min) / (i.max - i.min)); show(i.value); };
-  i.onchange = function(){ A.set(key, i.value); S[key] = +i.value; };
+  i.onchange = function(){ A.set(key, i.value); S[key] = +i.value; if (key === 'radius') drawList(); };
   return function(){ if (document.activeElement !== i || i.value !== String(S[key])){ i.value = S[key]; i.oninput(); } };
 }
 var setRad = slide('rad', 'radius', function(v){ el('radVal').textContent = v + ' km'; });
@@ -627,7 +698,8 @@ function drawSearch(){
   el('gpsBtn').textContent = t(S.locating ? 'locating' : 'use_my_position');
   el('gpsBtn').disabled = !!S.locating;
   var le = S.locationError;
-  el('locMsg').hidden = !le; el('locMsg').textContent = le ? t('loc_' + le) : ''; el('locMsg').className = 'bad';
+  var fresh = !le && Date.now() - gpsDone < 3000;
+  el('locMsg').hidden = !le && !fresh; el('locMsg').textContent = le ? t('loc_' + le) : fresh ? t('position_updated') : ''; el('locMsg').className = le ? 'bad' : '';
   el('locSet').hidden = S.locationError !== 'denied' && S.locationError !== 'off';
   setRad();
   seg(el('modeSeg'), S.mode, function(v){ A.set('mode', v); draw(); });
@@ -702,7 +774,7 @@ function paintChart(box, all, days){
 // ---- Auto
 function ago(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); }
 function carImg(c, cls){ return c.image ? '<img class="' + cls + '" src="https://auto.fuelly.invalid/auto.png?' + c.image + '" alt="" onerror="this.remove()">' : ''; }
-var carKey = '';
+var carKey = '', carShown = {fuel: '', ids: []};
 // All'apertura l'auto arriva dal fondo, frena e lampeggia due volte. Una volta sola, senza bloccare niente; mai se Android ha le animazioni spente.
 var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
 function carStage(c){
@@ -768,7 +840,7 @@ function calm(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-mot
 function carArrives(){
   var st = document.querySelector('.carStage'), img = st && st.querySelector('img');
   if (!arrive || !img || !img.animate || tabNow() !== 'vicino') return;
-  if (calm()){ arrive = false; return; }
+  if (calm() || st.querySelector('.wheel')){ arrive = false; return; }
   if (!img.complete || !img.naturalWidth){ img.style.opacity = 0; img.onload = function(){ img.style.opacity = ''; carArrives(); }; return; }
   // Con molti preferiti l'auto può stare più in basso: si aspetta che si veda.
   var r = st.getBoundingClientRect();
@@ -789,6 +861,8 @@ function drawCar(){
   var c = parse(A.car()) || {}, a = c.advice, key = JSON.stringify([c, S.fuel]);
   if (key === carKey){ carArrives(); return; }     // niente di nuovo: la foto non lampeggia
   carKey = key;
+  var mine = c.show === 'favorites', rows = a && a.list && (mine || a.code !== 'full') ? a.list : [];
+  carShown = {fuel: c.fuel, ids: mine ? rows.map(function(s){ return s.id; }) : []};
   if (!a){ el('carBox').innerHTML = ''; return; }
   var facts = [t('litres_left', num(c.litres, 0))];
   if (c.range) facts.push(num(c.range, 0) + ' km');
@@ -797,8 +871,8 @@ function drawCar(){
   el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carStage(c) + '<h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
     '<div class="track"><i class="' + (a.part <= .2 ? 'low' : '') + '" style="width:' + Math.round(a.part * 100) + '%"></i></div><small class="pr">' + esc(facts.join(' · ')) + (c.when ? '<br>' + t('sent_by_car', esc(ago(c.when))) : '') + '</small>' +
     (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
-    (a.code === 'full' || !a.list || !a.list.length ? '' : a.list.map(function(s){
-      return '<button class="fillAt" data-id="' + s.id + '"><span><b>' + (isFav(s.id) ? '★ ' : '') + esc(title(s)) + '</b><small>' + esc(where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
+    (rows.map(function(s){
+      return '<button class="fillAt" data-id="' + s.id + '"><span><b>' + (isFav(s.id) ? '★ ' : '') + esc(title(s)) + '</b><small>' + esc((s.km === undefined ? '' : dist(s.km) + ' · ') + where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t(s.self ? 'self_l' : 'served_l') + ' · ' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
     }).join('')) + '</div>';
   // Stessa foto: si tiene quella già sullo schermo, così un aggiornamento non interrompe l'animazione.
   var now = document.querySelector('.carStage');
@@ -946,10 +1020,10 @@ el('dFav').onclick = function(){ A.toggleFavorite(openId); draw(); drawStation()
 // Java lo chiama quando cambiano dati, posizione o stato dell'aggiornamento.
 var lastDate = null;
 window.changed = function(){
-  draw();
+  draw(); pullCheck();
   if (S.date !== lastDate || !S.busy) { lastDate = S.date; H = {}; if (tabNow() === 'storico') drawHistory(); }
 };
-if (/dettagli/.test(location.hash)) openTab(tabs[4], 0); else draw();
+if (/dettagli/.test(location.hash)) openTab(tabs[4], 0); else { document.documentElement.classList.add('pulls'); draw(); }
 </script>
 </body>
 </html>

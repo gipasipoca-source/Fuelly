@@ -23,8 +23,9 @@ import java.util.concurrent.TimeUnit;
 /** L'auto collegata: salva lo stato di CarData sul telefono (mai altrove), lo aggiorna e avvisa quando conviene fare il pieno. */
 final class Car {
     private static final String CHANNEL = "pieno";
-    /** All'apertura si rilegge l'auto al massimo ogni mezz'ora: BMW concede 50 richieste al giorno. */
-    private static final long STALE = 30 * 60_000L;
+    /** Aprendo l'app o trascinando la pagina si rilegge l'auto al massimo ogni mezz'ora: BMW concede 50 richieste al giorno e ogni lettura ne usa una. */
+    static final long STALE = 30 * 60_000L;
+    private static final int FROM_APP = 30;
     private static final long REMIND = 3 * 24 * 3600_000L;
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
 
@@ -177,15 +178,20 @@ final class Car {
         });
     }
 
-    /** Rilegge l'auto se è ora (o se force); done si chiama sempre alla fine. */
-    static void refresh(Context context, boolean force, Runnable done) {
+    /** Rilegge l'auto se l'ultima lettura ha più di maxAge millisecondi (0: sempre). done può essere null. */
+    static void refresh(Context context, long maxAge, Runnable done) {
         Context c = context.getApplicationContext();
         WORK.execute(() -> {
             CarData d = open(c);
             long age = System.currentTimeMillis() - d.s.optLong("read");
-            if (d.linked() && (force || age > STALE || age < 0)) read(c);
+            if (d.linked() && (maxAge == 0 || age > maxAge || age < 0)) read(c);
             if (done != null) done.run();
         });
+    }
+
+    /** Aprendo l'app o trascinando la pagina: una parte delle richieste del giorno resta per i controlli in secondo piano. */
+    static void refreshFromApp(Context context) {
+        if (open(context).used(System.currentTimeMillis()) < FROM_APP) refresh(context, STALE, null);
     }
 
     // ---- Per la pagina

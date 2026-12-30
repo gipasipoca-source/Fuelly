@@ -344,12 +344,20 @@ final class CarData {
         }
     }
 
+    /** Richieste già fatte oggi. */
+    int used(long now) {
+        return day(now).equals(s.optString("usedDay")) ? s.optInt("used") : 0;
+    }
+
+    /** Il conteggio di BMW riparte a mezzanotte UTC. */
+    private static String day(long now) {
+        return Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().toString();
+    }
+
     private void count(long now) throws Failure, JSONException {
-        // Il conteggio di BMW riparte a mezzanotte UTC.
-        String day = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().toString();
-        int n = day.equals(s.optString("usedDay")) ? s.optInt("used") : 0;
+        int n = used(now);
         if (n >= DAILY) throw new Failure("limit", 0);
-        s.put("usedDay", day).put("used", n + 1);
+        s.put("usedDay", day(now)).put("used", n + 1);
     }
 
     private static Reply send(String method, String url, String token, String body, boolean json) throws Failure {

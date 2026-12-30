@@ -154,14 +154,14 @@ final class Engine {
     }
 
     /**
-     * Dove fare il pieno, con il costo di "fill" litri: i preferiti con un prezzo, dal più economico (al massimo 6),
+     * Dove fare il pieno, con il costo di "fill" litri: i preferiti con un prezzo, dal più economico (al massimo 20),
      * oppure, se non ce ne sono o "favorites" è null, il più economico della zona.
      */
     static JSONArray fillAt(Prices db, Collection<Integer> favorites, String fuel, String mode, double lat, double lon, double radius, double fill) throws JSONException {
         JSONArray out = new JSONArray();
         if (favorites != null) {
             JSONArray all = pick(db, favorites, fuel, mode, lat, lon);
-            for (int i = 0; i < all.length() && out.length() < 6; i++) if (all.getJSONObject(i).has("price")) out.put(all.getJSONObject(i));
+            for (int i = 0; i < all.length() && out.length() < 20; i++) if (all.getJSONObject(i).has("price")) out.put(all.getJSONObject(i));
         }
         if (out.length() == 0 && !Double.isNaN(lat)) {
             JSONObject best = near(db, fuel, mode, lat, lon, radius, "price", 1).optJSONObject("best");
