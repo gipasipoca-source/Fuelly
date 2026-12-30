@@ -29,6 +29,11 @@ final class Settings {
         return p.getString("carShow", "favorites");
     }
 
+    /** Sfondo dietro l'auto (assets/scenes.js); "none" di partenza. */
+    String scene() {
+        return p.getString("scene", "none");
+    }
+
     int radius() {
         return p.getInt("radius", 20);
     }
@@ -76,6 +81,10 @@ final class Settings {
                     break;
                 case "carShow":
                     if (!Arrays.asList("near", "favorites").contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "scene":
+                    if (!Arrays.asList("none", "auto", "blue", "sunset", "city", "mountain", "garage").contains(value)) return false;
                     e.putString(key, value);
                     break;
                 case "radius":

@@ -213,6 +213,19 @@ public class CarTest {
     }
 
     @Test
+    public void rotatesPhrases() throws Exception {
+        assertEquals("tre quarti: quasi pieno", "full/full", advise(39, 480, Double.NaN, new JSONArray()));
+        LocalDate day = LocalDate.of(2026, 12, 30);
+        for (String code : new String[]{"wait", "good", "now", "full", "soon"}) for (boolean it : new boolean[]{true, false}) {
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            int n = Phrase.all(code, it).length;
+            for (int i = 0; i < n; i++) seen.add(Phrase.of(code, it, day.plusDays(i)));
+            assertEquals("tutte, una al giorno", n, seen.size());
+            assertEquals(Phrase.of(code, it, day), Phrase.of(code, it, day.plusDays(n)));
+        }
+    }
+
+    @Test
     public void averagesKm() throws Exception {
         assertTrue(Double.isNaN(CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-03\",200]]}"))));
         assertEquals(30, CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-05\",150],[\"2026-12-11\",400]]}")), 1e-9);

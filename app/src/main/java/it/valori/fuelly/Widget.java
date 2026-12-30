@@ -96,7 +96,7 @@ public class Widget extends AppWidgetProvider {
         if (a != null) {
             double litres = car.getDouble("litres"), full = litres + a.getDouble("fill");
             String range = car.has("range") ? String.format(l, " · %.0f km", car.getDouble("range")) : "";
-            o.put("title", Car.advice(a.getString("code"), it)).put("facts", String.format(l, it ? "%.0f / %.0f litri" : "%.0f / %.0f litres", litres, full) + range)
+            o.put("title", a.getString("phrase")).put("facts", String.format(l, it ? "%.0f / %.0f litri" : "%.0f / %.0f litres", litres, full) + range)
                     .put("short", String.format(l, "%.0f/%.0f L", litres, full) + range).put("part", a.getDouble("part")).put("station", station).put("price", price);
         } else if (best != null) {
             o.put("title", price).put("facts", station).put("station", best.optString("address")).put("price", "");

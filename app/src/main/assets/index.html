@@ -227,6 +227,15 @@ body.mapon{overflow:hidden}
 .leaflet-popup-content img{display:block;width:100%;margin-bottom:6px}
 .carImg{display:block;width:100%;max-width:300px;margin:-6px auto 10px}
 .carStage{position:relative;margin:-22px -22px 0;padding:16px 22px 0;border-radius:28px 28px 0 0;overflow:hidden}
+/* Sfondo: in basso sfuma nella scheda, così il testo resta leggibile in ogni tema */
+.scene{position:absolute;inset:0;transform:translateZ(0);background-size:cover;background-position:50% 50%;-webkit-mask-image:linear-gradient(#000 76%,transparent 99%);mask-image:linear-gradient(#000 76%,transparent 99%)}
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 10px;margin:8px 0 14px}
+.scenes button{padding:0;border:0;background:none;color:var(--label);font:600 12px system-ui,sans-serif;text-align:center}
+.scenes i{position:relative;display:block;height:60px;margin-bottom:6px;border-radius:16px;background:var(--track) center/cover;box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden}
+.scenes i img{position:absolute;left:8%;bottom:2%;width:84%}
+.scenes .on{color:var(--accent)}
+.scenes .on i{outline:2.5px solid var(--accent);outline-offset:2px}
+.scenes i b{position:absolute;inset:0;background:center/cover;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
 .carMove{position:relative;max-width:300px;margin:0 auto}
 .carMove .carImg{margin:0 auto 10px;max-width:none}
 /* Fari: posizione sulla foto di tre quarti che manda BMW */
@@ -373,6 +382,11 @@ small+.fillAt{margin-top:14px}
       <div class="lbl"><span data-i18n="car_show">Distributori nella scheda dell'auto</span></div>
       <div class="seg full" id="carShow"><button data-v="favorites" data-i18n="show_favorites">I miei preferiti</button><button data-v="near" data-i18n="show_near">Il più economico</button></div>
       <p id="carShowNote" hidden style="margin-bottom:14px" data-i18n="show_none">Non hai ancora preferiti: tocca la stella di un distributore. Intanto vedi il più economico vicino.</p>
+      <div id="sceneBox" hidden>
+        <div class="lbl"><span data-i18n="scene">Sfondo dietro l'auto</span></div>
+        <div class="scenes" id="scenes" role="group" aria-label="Sfondo dietro l'auto" data-i18n-aria-label="scene"></div>
+        <p style="margin-bottom:14px" data-i18n="scene_text">Automatico segue il sole: montagna di giorno, tramonto all'alba e al tramonto, città di notte.</p>
+      </div>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carTest" hidden style="margin:0 0 14px" data-i18n="test_notification">Invia una notifica di prova</button>
@@ -446,6 +460,7 @@ small+.fillAt{margin-top:14px}
 </div>
 <script src="leaflet.js"></script>
 <script src="i18n.js"></script>
+<script src="scenes.js"></script>
 <script>
 applyI18n();
 var el = function(id){ return document.getElementById(id); };
@@ -829,7 +844,7 @@ var carKey = '', carShown = {fuel: '', ids: []};
 // All'apertura l'auto arriva dal fondo, frena e lampeggia due volte. Una volta sola, senza bloccare niente; mai se Android ha le animazioni spente.
 var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
 function carStage(c){
-  return c.image ? '<div class="carStage" data-k="' + c.image + '"><div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div></div>' : '';
+  return c.image ? '<div class="carStage" data-k="' + c.image + c.scene + SCENES.now(c.scene, S.lat, S.lon) + '">' + (SCENES.now(c.scene, S.lat, S.lon) ? '<div class="scene"></div>' : '') + '<div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div></div>' : '';
 }
 // Le ruote sulla foto BMW (1125 x 675), viste di tre quarti: centro del cerchione, matrice che trasforma un cerchio nella sua ellisse e mozzo.
 var PHOTO = {w: 1125, h: 675}, WHEELS = [{x: 252, y: 435.8, m: [33.8, 1, 50.4], hub: [.05, -.005]}, {x: 672.5, y: 464.7, m: [49.8, 1.4, 61.2], hub: [.015, 0]}];
@@ -918,7 +933,7 @@ document.addEventListener('visibilitychange', function(){
   if (hiddenAt && Date.now() - hiddenAt > 60000){ arrive = true; carArrives(); }
 });
 function drawCar(){
-  var c = parse(A.car()) || {}, a = c.advice, key = JSON.stringify([c, S.fuel]);
+  var c = parse(A.car()) || {}, a = c.advice, scene = SCENES.now(c.scene, S.lat, S.lon), key = JSON.stringify([c, S.fuel, scene]);
   if (key === carKey){ carArrives(); return; }     // niente di nuovo: la foto non lampeggia
   carKey = key;
   var mine = c.show === 'favorites', rows = a && a.list && (mine || a.code !== 'full') ? a.list : [];
@@ -928,12 +943,13 @@ function drawCar(){
   if (c.range) facts.push(num(c.range, 0) + ' km');
   if (a.days) facts.push(t('about_days', Math.max(1, Math.floor(a.days))));
   var old = document.querySelector('.carStage');
-  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carStage(c) + '<h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
+  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv">' + carStage(c) + '<h3 class="' + a.code + '">' + esc(a.phrase || t('adv_' + a.code)) + '</h3><p>' + (a.phrase ? t('adv_' + a.code) + '. ' : '') + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
     '<div class="track"><i class="' + (a.part <= .2 ? 'low' : '') + '" style="width:' + Math.round(a.part * 100) + '%"></i></div><small class="pr">' + esc(facts.join(' · ')) + (c.when ? '<br>' + t('sent_by_car', esc(ago(c.when))) : '') + '</small>' +
     (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
     (rows.map(function(s){
       return '<button class="fillAt" data-id="' + s.id + '"><span><b>' + (isFav(s.id) ? '★ ' : '') + esc(title(s)) + '</b><small>' + esc((s.km === undefined ? '' : dist(s.km) + ' · ') + where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t(s.self ? 'self_l' : 'served_l') + ' · ' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
     }).join('')) + '</div>';
+  if (document.querySelector('.scene')) document.querySelector('.scene').style.backgroundImage = SCENES.url(scene);
   // Stessa foto: si tiene quella già sullo schermo, così un aggiornamento non interrompe l'animazione.
   var now = document.querySelector('.carStage');
   if (old && now && old.dataset.k === now.dataset.k) now.replaceWith(old);
@@ -953,6 +969,15 @@ function drawCarCard(){
   seg(el('carFuel'), c.fuel, function(v){ A.carFuel(v); drawDetails(); });
   seg(el('carShow'), c.show || 'favorites', function(v){ A.set('carShow', v); drawDetails(); });
   el('carShowNote').hidden = c.show !== 'favorites' || !!S.favorites.length;
+  el('sceneBox').hidden = !c.image;
+  if (c.image && !el('scenes').firstChild) el('scenes').innerHTML = SCENES.names.map(function(n){ return '<button data-v="' + n + '"><i>' + carImg(c, '') + '</i>' + t('scene_' + n) + '</button>'; }).join('');
+  [].forEach.call(el('scenes').children, function(b){
+    var on = b.dataset.v === (c.scene || 'none'), i = b.firstChild;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    if (b.dataset.v !== 'none' && !i.style.backgroundImage) i.style.backgroundImage = SCENES.url(b.dataset.v === 'auto' ? 'mountain' : b.dataset.v);
+    // Automatico: metà giorno e metà notte.
+    if (b.dataset.v === 'auto' && !i.querySelector('b')){ var h = document.createElement('b'); h.style.backgroundImage = SCENES.url('city'); i.insertBefore(h, i.firstChild); }
+  });
   seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
   var j = c.linked ? parse(A.journal()) || {} : {};
   seg(el('dueNotify'), j.dueNotify === false ? 0 : 1, function(v){ A.dueNotify(v === '1'); drawDetails(); });
@@ -961,6 +986,7 @@ function drawCarCard(){
   el('carTest').hidden = !c.notify || c.allowed === false;
   el('carAllow').hidden = (!c.notify && j.dueNotify === false) || c.allowed !== false;
 }
+el('scenes').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; A.set('scene', b.dataset.v); arrive = true; drawDetails(); };
 el('carGo').onclick = function(){ el('carGo').disabled = true; A.carConnect(el('carId').value.trim()); };
 el('carOpen').onclick = function(){ A.carOpen(); };
 el('carCancel').onclick = function(){ A.carCancel(); };
