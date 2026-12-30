@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      ANDROID_USER_HOME: /home/runner/.android
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -24,11 +25,13 @@ jobs:
       # ogni APK di prova ha la stessa firma e si installa sopra al precedente.
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
+          path: /home/runner/.android/debug.keystore
           key: firma-di-prova-v1
 
       - name: Test e APK di prova
-        run: ./gradlew testDebugUnitTest assembleDebug
+        run: |
+          mkdir -p "$ANDROID_USER_HOME"
+          ./gradlew testDebugUnitTest assembleDebug
 
       # Solo se nel repository ci sono gli stessi quattro segreti di Voltly.
       - name: APK firmato
