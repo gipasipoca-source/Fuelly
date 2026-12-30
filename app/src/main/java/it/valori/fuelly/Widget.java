@@ -126,7 +126,7 @@ public class Widget extends AppWidgetProvider {
     private static RemoteViews fill(Context c, int layout, JSONObject d, Bitmap car, float title, float facts) throws JSONException {
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         v.setTextViewText(R.id.w_title, d.getString("title"));
-        // Dove c'è poco posto "16/51 L · 221 km", così i caratteri possono essere più grandi.
+        // Dove c'è poco posto "16/50 L · 221 km", così i caratteri possono essere più grandi.
         boolean narrow = layout == R.layout.widget_small || layout == R.layout.widget_strip;
         v.setTextViewText(R.id.w_facts, narrow ? d.optString("short", d.getString("facts")) : d.getString("facts"));
         v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, title);

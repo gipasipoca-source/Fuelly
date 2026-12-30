@@ -1,5 +1,5 @@
 - Aggiornamento in app: Fuelly avvisa quando esce una versione nuova, la scarica e la installa.
 - Widget: opacità dello sfondo regolabile, in Dettagli o tenendo premuto il widget. Scritte più grandi.
-- Litri attuali e massimi (16 / 51), nel widget e nella scheda dell'auto. Il pieno si corregge in Dettagli.
+- Litri attuali e massimi (16 / 50), nel widget e nella scheda dell'auto. Il pieno si corregge in Dettagli.
 - Ruote dell'auto: girano attorno al loro centro, con i freni fermi e l'effetto mosso in velocità.
 - Firma definitiva: da questa versione gli aggiornamenti si installano sopra senza perdere niente.
