@@ -709,18 +709,31 @@ function carStage(c){
   return c.image ? '<div class="carStage" data-k="' + c.image + '"><div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div></div>' : '';
 }
 // Le ruote sulla foto BMW (16:9), viste di tre quarti: centro in % e matrice che trasforma un cerchio nell'ellisse del cerchione.
-// Ogni ruota è la stessa foto ritagliata sul cerchione: raddrizzata, girata e rimessa in prospettiva. A fine corsa l'angolo è 0 e combacia.
+// Ogni ruota è la stessa foto ritagliata sul fianco della gomma (1,2 volte il cerchione): raddrizzata, girata e rimessa in prospettiva. A fine corsa l'angolo è 0 e combacia.
 var WHEELS = [{x: 23.408, y: 65.726, m: [32.774, .999, 49.334]}, {x: 59.413, y: 70.138, m: [48.515, 1.454, 59.805]}];
 // Punto di fuga della foto, ricavato dalle due ruote (quella davanti è 1,213 volte quella dietro): avvicinandosi l'auto cresce da lì,
 // cioè si muove proprio nella direzione in cui guarda.
 var FROM = {x: -1.456, y: .45}, DRIVE = 1700, SETTLE = 450;
+var TYRE = 1.2;
+// La gomma è quasi tutta nera e girando non si noterebbe: due scritte chiare sul fianco girano con lei e svaniscono mentre l'auto si ferma.
+function lettering(v){
+  var a = v.m[0], b = v.m[1], d = v.m[2], path = '';
+  function at(r, g){ var c = r * Math.cos(g * Math.PI / 180), s = r * Math.sin(g * Math.PI / 180); return (v.x * 11.69 + a * c + b * s).toFixed(1) + ',' + (v.y * 6.57 + b * c + d * s).toFixed(1); }
+  [[0, 9], [185, 6]].forEach(function(w){
+    for (var k = 0; k < w[1]; k++){ var g = w[0] + k * 6.5; path += 'M' + at(1.06, g) + 'L' + at(1.06, g + 4) + 'L' + at(1.145, g + 4) + 'L' + at(1.145, g) + 'Z'; }
+  });
+  var i = document.createElement('i');
+  i.innerHTML = '<svg viewBox="0 0 1169 657" preserveAspectRatio="none" width="100%" height="100%"><path fill="#dfe3e8" d="' + path + '"/></svg>';
+  i.style.height = '100%';
+  return i;
+}
 function drive(move, img){
   var w = img.offsetWidth, small = 1 - (.875 * w + move.offsetLeft + 8) / ((.875 - FROM.x) * w), back = 1 / small - 1;
   // "back" è la strada da fare, in distanze dal punto di vista: un passo dell'auto vale 0,213 e la ruota ha raggio 0,131 passi.
   var turn = back / .213 / .131 * 180 / Math.PI, time = DRIVE + SETTLE, px = (.234 - FROM.x) * w, py = (.75 - FROM.y) * img.offsetHeight, body = [], roll = [], n = 34;
   function add(at, left, dip){
     body.push({offset: at, transform: 'scale(' + (1 / (1 + left * back)).toFixed(5) + ') translate(' + px + 'px,' + py + 'px) rotate(' + dip.toFixed(3) + 'deg) translate(' + -px + 'px,' + -py + 'px)'});
-    roll.push({offset: at, g: -left * turn});
+    roll.push({offset: at, g: -left * turn, o: Math.min(.62, Math.sqrt(left) * 1.7)});
   }
   // Frenata costante: la strada che resta cala con il quadrato del tempo; il muso si abbassa (perno sulla ruota dietro) e alla fine torna su.
   for (var k = 0; k <= n; k++){
@@ -734,16 +747,21 @@ function drive(move, img){
   WHEELS.forEach(function(v){
     var a = v.m[0], b = v.m[1], d = v.m[2], det = a * d - b * b, pts = [], i = new Image();
     for (var k = 0; k < 40; k++){
-      var c = Math.cos(k * Math.PI / 20) * .985, s = Math.sin(k * Math.PI / 20) * .985;
+      var c = Math.cos(k * Math.PI / 20) * TYRE, s = Math.sin(k * Math.PI / 20) * TYRE;
       pts.push((v.x + (a * c + b * s) / 11.69).toFixed(2) + '% ' + (v.y + (b * c + d * s) / 6.57).toFixed(2) + '%');
     }
     i.src = img.src; i.alt = ''; i.className = 'wheel';
     i.style.clipPath = 'polygon(' + pts.join(',') + ')';
     i.style.transformOrigin = v.x + '% ' + v.y + '%';
-    move.insertBefore(i, img.nextSibling);
-    i.animate(roll.map(function(r){
-      return {offset: r.offset, transform: 'matrix(' + [a / 50, b / 50, b / 50, d / 50, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg) matrix(' + [d / det * 50, -b / det * 50, -b / det * 50, a / det * 50, 0, 0] + ')'};
-    }), {duration: time}).onfinish = function(){ i.remove(); };
+    var tag = lettering(v); tag.className = 'wheel'; tag.style.transformOrigin = i.style.transformOrigin;
+    move.insertBefore(tag, img.nextSibling);
+    move.insertBefore(i, tag);
+    var turns = roll.map(function(r){
+      return {offset: r.offset, opacity: r.o, transform: 'matrix(' + [a / 50, b / 50, b / 50, d / 50, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg) matrix(' + [d / det * 50, -b / det * 50, -b / det * 50, a / det * 50, 0, 0] + ')'};
+    });
+    tag.animate(turns, {duration: time}).onfinish = function(){ tag.remove(); };
+    turns.forEach(function(k){ delete k.opacity; });
+    i.animate(turns, {duration: time}).onfinish = function(){ i.remove(); };
   });
 }
 function calm(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
