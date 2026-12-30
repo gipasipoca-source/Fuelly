@@ -486,13 +486,21 @@ final class Car {
         if (open(context).used(System.currentTimeMillis()) < FROM_APP) refresh(context, STALE, null);
     }
 
+    /** Il meteo dove sta l'auto, o dove sta il telefono se non si sa. */
+    static void weather(Context c) {
+        CarData d = open(c);
+        Settings s = new Settings(c);
+        double lat = d.linked() ? d.s.optDouble("lat", Double.NaN) : Double.NaN, lon = d.s.optDouble("lon", Double.NaN);
+        Weather.refresh(c, Double.isNaN(lat) || Double.isNaN(lon) ? s.lat() : lat, Double.isNaN(lat) || Double.isNaN(lon) ? s.lon() : lon, Car::changed);
+    }
+
     // ---- Per la pagina
 
     /** Stato senza chiavi né numero di telaio: alla pagina non servono. */
     static JSONObject state(Context c) throws JSONException {
         CarData d = open(c);
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
-                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
+                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("weather", Weather.now(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified() + "-" + new Settings(c).paint()).put("paint", new Settings(c).paint()).put("paintable", prefs(c).getBoolean("paintable", true));

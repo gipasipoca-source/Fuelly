@@ -302,6 +302,13 @@ public class CarTest {
     }
 
     @Test
+    public void readsWeatherCodes() {
+        int[] codes = {0, 2, 3, 45, 51, 67, 71, 77, 80, 82, 85, 95, 99, -1};
+        String[] kinds = {"clear", "clear", "cloudy", "fog", "rain", "rain", "snow", "snow", "rain", "rain", "snow", "storm", "storm", ""};
+        for (int i = 0; i < codes.length; i++) assertEquals("codice " + codes[i], kinds[i], Weather.kind(codes[i]));
+    }
+
+    @Test
     public void averagesKm() throws Exception {
         assertTrue(Double.isNaN(CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-03\",200]]}"))));
         assertEquals(30, CarData.kmPerDay(new JSONObject("{\"log\":[[\"2026-12-01\",100],[\"2026-12-05\",150],[\"2026-12-11\",400]]}")), 1e-9);

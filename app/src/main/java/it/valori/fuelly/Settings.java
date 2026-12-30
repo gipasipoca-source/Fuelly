@@ -39,6 +39,11 @@ final class Settings {
         return p.getString("paint", "");
     }
 
+    /** Pacchetto dell'app di navigazione; vuoto: si chiede ogni volta. */
+    String nav() {
+        return p.getString("nav", "");
+    }
+
     /** Avviso se resta aperto qualcosa. */
     boolean openNotify() {
         return p.getBoolean("openNotify", true);
@@ -99,6 +104,10 @@ final class Settings {
                     break;
                 case "paint":
                     if (!value.isEmpty() && !value.matches("[0-9a-f]{6}")) return false;
+                    e.putString(key, value);
+                    break;
+                case "nav":
+                    if (!value.matches("[A-Za-z0-9_.]{0,150}")) return false;
                     e.putString(key, value);
                     break;
                 case "openNotify":

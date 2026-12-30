@@ -125,6 +125,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.themeChanged && themeChanged()", null);
         Store.refresh(this, false, null);
         Car.refreshFromApp(this);
+        Car.weather(this);
         Update.check(this, false, null);
         changed(); // il permesso delle notifiche può essere cambiato nelle impostazioni
         if ("gps".equals(settings.placeKind()) && allowed()) locate(300);
@@ -342,7 +343,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean set(String key, String value) {
-            return settings.set(key, value);
+            boolean ok = settings.set(key, value);
+            if (ok && "scene".equals(key)) Car.weather(MainActivity.this);
+            return ok;
         }
 
         @JavascriptInterface
@@ -443,6 +446,7 @@ public class MainActivity extends Activity {
         public void pull() {
             Store.refresh(MainActivity.this, true, null);
             Car.refreshFromApp(MainActivity.this);
+            Car.weather(MainActivity.this);
         }
 
         /** Apre l'app di mappe scelta dall'utente. */
@@ -451,9 +455,17 @@ public class MainActivity extends Activity {
             Prices db = Store.db;
             Prices.Station s = db == null ? null : db.stations.get(id);
             if (s == null) return;
-            String where = Double.isNaN(s.lat) ? s.address + ", " + s.town + " " + s.prov
-                    : String.format(Locale.ROOT, "%.6f,%.6f(%s)", s.lat, s.lon, s.brand);
-            open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(where))));
+            Navigator.go(MainActivity.this, s.lat, s.lon, Double.isNaN(s.lat) ? s.address + ", " + s.town + " " + s.prov : s.brand);
+        }
+
+        /** App di navigazione trovate sul telefono e quella scelta. */
+        @JavascriptInterface
+        public String navApps() {
+            try {
+                return new JSONObject().put("apps", Navigator.apps(MainActivity.this)).put("chosen", settings.nav()).toString();
+            } catch (JSONException | RuntimeException e) {
+                return "{}";
+            }
         }
 
         // ---- Auto (BMW CarData)
@@ -478,8 +490,7 @@ public class MainActivity extends Activity {
         public void carGo() {
             try {
                 JSONObject c = Car.state(MainActivity.this);
-                if (c.has("lat")) open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(
-                        String.format(Locale.ROOT, "%.6f,%.6f(BMW)", c.getDouble("lat"), c.getDouble("lon"))))));
+                if (c.has("lat") && c.has("lon")) Navigator.go(MainActivity.this, c.getDouble("lat"), c.getDouble("lon"), "BMW");
             } catch (JSONException e) {
                 // posizione non disponibile
             }
