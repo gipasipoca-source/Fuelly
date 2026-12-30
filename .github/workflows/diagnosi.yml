@@ -69,7 +69,7 @@ jobs:
             adb logcat -d | grep -E "FATAL|AndroidRuntime|RemoteViews" | head -20
           }
           prova velo it auto 30 no 16
-          prova zero en auto 0 no 6
+          prova zero en auto 0 no 16
           prova notte it dynamic 60 yes 16
           adb shell am start -W -n $P/.WidgetSettingsActivity > /dev/null; sleep 4; shot conf-${{ matrix.api }}
           exit 0

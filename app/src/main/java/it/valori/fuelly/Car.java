@@ -301,7 +301,7 @@ final class Car {
             case "full":
                 return it ? "Serbatoio quasi pieno" : "Tank almost full";
             default:
-                return it ? "Puoi aspettare" : "You can wait";
+                return it ? "Fai il pieno nei prossimi giorni" : "Fill up in the next few days";
         }
     }
 
