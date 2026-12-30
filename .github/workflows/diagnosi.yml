@@ -1,4 +1,4 @@
-name: Diagnosi colori
+name: Diagnosi clacson
 on:
   push:
     branches: [diagnosi-180]
@@ -39,6 +39,8 @@ jobs:
           P=it.valori.fuelly
           shot() { adb exec-out screencap -p > s.png; convert s.png -resize 45% -quality 75 s.jpg; echo "== IMG $1"; base64 -w 4000 s.jpg | sed 's/^/B64 /'; echo "== FINE"; }
           adb shell wm size 1080x2200; adb shell wm density 420; adb logcat -c; adb install new.apk
-          for m in no yes; do adb shell cmd uimode night $m; sleep 2; adb shell am force-stop $P; adb shell am start -W -n $P/.HostActivity > /dev/null; sleep 7; shot livelli-$m-${{ matrix.api }}; done
+          for m in NORMAL SILENT; do adb shell cmd audio set-ringer-mode $m; adb shell cmd notification allow_dnd $P > /dev/null 2>&1; sleep 1; adb shell am force-stop $P; adb shell am start -W -n $P/.HostActivity > /dev/null; sleep 5; done
+          echo "HOST audio:"; adb shell dumpsys audio | grep -i "USAGE_NOTIFICATION" | tail -4 | sed 's/^/HOST /'
+          adb shell cmd audio set-ringer-mode NORMAL
           adb logcat -d | grep -E "HOST|FATAL|AndroidRuntime.*(valori|Exception)" | grep -v HID | cut -c1-300
           exit 0
