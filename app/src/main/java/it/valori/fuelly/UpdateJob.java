@@ -7,7 +7,7 @@ import android.app.job.JobService;
 import android.content.ComponentName;
 import android.content.Context;
 
-/** Aggiorna i prezzi in secondo piano, circa ogni 12 ore e solo con la rete, anche con l'app chiusa e dopo un riavvio. */
+/** Aggiorna i prezzi e, se è collegata, l'auto in secondo piano, circa ogni 12 ore e solo con la rete, anche con l'app chiusa e dopo un riavvio. */
 public class UpdateJob extends JobService {
     private static final int ID = 1;
 
@@ -24,7 +24,10 @@ public class UpdateJob extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
-        Store.refresh(this, true, ok -> jobFinished(params, !ok));
+        Store.refresh(this, true, ok -> Car.refresh(this, true, () -> {
+            Car.remind(getApplicationContext());
+            jobFinished(params, !ok);
+        }));
         return true;
     }
 

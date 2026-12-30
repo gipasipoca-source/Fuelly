@@ -73,6 +73,8 @@ public class MainActivity extends Activity {
         setContentView(root);
         applyChrome();
         Store.listen(this::changed);
+        Car.listen(this::changed);
+        Car.resume(this);
         UpdateJob.schedule(this);
     }
 
@@ -82,12 +84,15 @@ public class MainActivity extends Activity {
         applyChrome();
         web.evaluateJavascript("window.themeChanged && themeChanged()", null);
         Store.refresh(this, false, null);
+        Car.refresh(this, false, null);
+        changed(); // il permesso delle notifiche può essere cambiato nelle impostazioni
         if ("gps".equals(settings.placeKind()) && allowed()) locate();
     }
 
     @Override
     protected void onDestroy() {
         Store.listen(null);
+        Car.listen(null);
         stopLocating();
         files.shutdown();
         web.destroy();
@@ -213,12 +218,22 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 2) {
+            changed();
+            return;
+        }
         if (allowed()) {
             locate();
         } else {
             locationError = "denied";
             changed();
         }
+    }
+
+    /** Da Android 13 le notifiche vanno chieste. */
+    private void askNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
     }
 
     private void open(Intent i) {
@@ -351,6 +366,62 @@ public class MainActivity extends Activity {
             String where = Double.isNaN(s.lat) ? s.address + ", " + s.town + " " + s.prov
                     : String.format(Locale.ROOT, "%.6f,%.6f(%s)", s.lat, s.lon, s.brand);
             open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(where))));
+        }
+
+        // ---- Auto (BMW CarData)
+
+        @JavascriptInterface
+        public String car() {
+            try {
+                return Car.state(MainActivity.this).toString();
+            } catch (JSONException e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void carConnect(String client) {
+            Car.connect(MainActivity.this, client == null ? "" : client);
+            main.post(MainActivity.this::askNotifications);
+        }
+
+        /** Apre nel browser la pagina di BMW dove confermare il codice (l'indirizzo lo controlla Java). */
+        @JavascriptInterface
+        public void carOpen() {
+            String u = Car.url(MainActivity.this);
+            if (u != null) open(new Intent(Intent.ACTION_VIEW, Uri.parse(u)));
+        }
+
+        @JavascriptInterface
+        public void carCancel() {
+            Car.cancel(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void carDisconnect() {
+            Car.disconnect(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void carRefresh() {
+            Car.refresh(MainActivity.this, true, null);
+        }
+
+        @JavascriptInterface
+        public void carFuel(String fuel) {
+            Car.setFuel(MainActivity.this, fuel);
+        }
+
+        @JavascriptInterface
+        public void carNotify(boolean on) {
+            Car.setNotify(MainActivity.this, on);
+            if (on) main.post(MainActivity.this::askNotifications);
+        }
+
+        @JavascriptInterface
+        public void notificationSettings() {
+            open(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
         }
 
         @JavascriptInterface

@@ -1,0 +1,390 @@
+package it.valori.fuelly;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+
+/**
+ * Client del servizio ufficiale BMW CarData (OAuth 2.0 "device code" con PKCE, poi API REST in sola lettura).
+ * Tutto lo stato (Client ID, chiavi di accesso, telaio, ultime letture) sta in un JSON che il chiamante salva sul telefono.
+ * Senza Android: si prova con un server finto nei test.
+ */
+final class CarData {
+    static final String AUTH = "https://customer.bmwgroup.com", API = "https://api-cardata.bmwgroup.com";
+    private static final String FUEL = "vehicle.drivetrain.fuelSystem.remainingFuel", LEVEL = "vehicle.drivetrain.fuelSystem.level",
+            RANGE = "vehicle.drivetrain.lastRemainingRange", ODO = "vehicle.vehicle.travelledDistance";
+    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level v1";
+    /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
+    private static final int DAILY = 45;
+    private static final int LOG = 60;
+
+    /** why: "network", "bmw" (con il codice HTTP), "client", "denied", "code", "expired", "access", "limit", "nocar", "nofuel". */
+    static final class Failure extends Exception {
+        final String why;
+        final int http;
+
+        Failure(String why, int http) {
+            super(why);
+            this.why = why;
+            this.http = http;
+        }
+    }
+
+    private final String auth, api;
+    final JSONObject s;
+
+    CarData(String auth, String api, JSONObject state) {
+        this.auth = auth;
+        this.api = api;
+        this.s = state;
+    }
+
+    boolean linked() {
+        return s.has("refresh");
+    }
+
+    /** Vero se si aspetta che l'utente confermi il codice sul sito BMW. */
+    boolean pending(long now) {
+        return s.has("device") && now < s.optLong("until");
+    }
+
+    static boolean validClient(String id) {
+        return id != null && id.matches("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
+    }
+
+    // ---- Collegamento
+
+    /** Chiede a BMW il codice da confermare: poi in "code" e "url" c'è quello da mostrare. */
+    void start(String client, long now) throws Failure, JSONException {
+        if (!validClient(client)) throw new Failure("client", 0);
+        byte[] r = new byte[48];
+        new SecureRandom().nextBytes(r);
+        String verifier = b64(r), challenge;
+        try {
+            challenge = b64(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+        Reply a = send("POST", auth + "/gcdm/oauth/device/code", null, form("client_id", client, "response_type", "device_code",
+                "scope", "authenticate_user openid cardata:api:read", "code_challenge", challenge, "code_challenge_method", "S256"), false);
+        if (a.code != 200) throw new Failure(a.code == 400 || a.code == 401 || a.code == 403 ? "client" : "bmw", a.code);
+        JSONObject o = a.object();
+        String page = o.optString("verification_uri_complete", o.optString("verification_uri"));
+        if (!trusted(page) || o.optString("device_code").isEmpty()) throw new Failure("bmw", a.code);
+        s.put("client", client).put("verifier", verifier).put("device", o.getString("device_code")).put("code", o.optString("user_code"))
+                .put("url", page).put("interval", Math.max(5, o.optInt("interval", 5))).put("until", now + o.optLong("expires_in", 300) * 1000);
+    }
+
+    /** Nel browser si apre solo una pagina sicura di BMW. */
+    static boolean trusted(String url) {
+        try {
+            java.net.URI u = new java.net.URI(url);
+            String h = u.getHost();
+            return "https".equals(u.getScheme()) && h != null && u.getUserInfo() == null
+                    && h.matches("([a-z0-9-]+\\.)*(bmwgroup\\.com|bmw\\.[a-z]{2,3}|bmw\\.co\\.uk)");
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+    }
+
+    /** Una sola domanda a BMW: confermato? Falso se bisogna ancora aspettare "interval" secondi. */
+    boolean poll(long now) throws Failure, JSONException {
+        if (!pending(now)) {
+            cancel();
+            throw new Failure("code", 0);
+        }
+        Reply a = send("POST", auth + "/gcdm/oauth/token", null, form("client_id", s.getString("client"), "device_code", s.getString("device"),
+                "grant_type", "urn:ietf:params:oauth:grant-type:device_code", "code_verifier", s.getString("verifier")), false);
+        if (a.code == 200) {
+            cancel();
+            tokens(a.object(), now);
+            return true;
+        }
+        switch (a.error()) {
+            case "authorization_pending":
+                return false;
+            case "slow_down":
+                s.put("interval", s.optInt("interval", 5) + 5);
+                return false;
+            case "expired_token":
+                cancel();
+                throw new Failure("code", a.code);
+            case "access_denied":
+                cancel();
+                throw new Failure("denied", a.code);
+            default:
+                if (a.code >= 500 || a.code == 429) return false; // guasto passeggero: si riprova finché il codice vale
+                cancel();
+                throw new Failure("bmw", a.code);
+        }
+    }
+
+    /** Dimentica il codice in attesa. */
+    void cancel() {
+        for (String k : new String[]{"device", "verifier", "code", "url", "interval", "until"}) s.remove(k);
+    }
+
+    private void tokens(JSONObject o, long now) throws Failure, JSONException {
+        String access = o.optString("access_token"), refresh = o.optString("refresh_token", s.optString("refresh"));
+        if (access.isEmpty() || refresh.isEmpty()) throw new Failure("bmw", 200);
+        s.put("access", access).put("refresh", refresh).put("accessUntil", now + o.optLong("expires_in", 3600) * 1000);
+    }
+
+    private String access(long now, boolean renew) throws Failure, JSONException {
+        if (!linked()) throw new Failure("expired", 0);
+        if (renew || now > s.optLong("accessUntil") - 60_000) {
+            Reply a = send("POST", auth + "/gcdm/oauth/token", null,
+                    form("grant_type", "refresh_token", "refresh_token", s.getString("refresh"), "client_id", s.getString("client")), false);
+            if (a.code == 400 || a.code == 401 || a.code == 403) {
+                // La chiave vale due settimane dall'ultimo uso: scaduta o revocata, bisogna ricollegare l'auto.
+                s.remove("refresh");
+                s.remove("access");
+                throw new Failure("expired", a.code);
+            }
+            if (a.code != 200) throw new Failure("bmw", a.code);
+            tokens(a.object(), now);
+        }
+        return s.getString("access");
+    }
+
+    // ---- Lettura dell'auto
+
+    /** Legge litri, livello, autonomia e chilometri. La prima volta trova anche l'auto e prepara l'elenco dei dati da chiedere. */
+    void read(long now, double tank) throws Failure, JSONException {
+        if (!s.has("vin") || !s.has("container")) {
+            if (!s.has("container")) s.put("container", container(now));
+            Failure last = new Failure("nocar", 0);
+            for (String vin : cars(now)) {
+                try {
+                    fetch(now, vin, tank);
+                    s.put("vin", vin);
+                    return;
+                } catch (Failure f) {
+                    if (!"nofuel".equals(f.why)) throw f;
+                    last = f;
+                }
+            }
+            throw last;
+        }
+        try {
+            fetch(now, s.getString("vin"), tank);
+        } catch (Failure f) {
+            // Auto cambiata o elenco cancellato dal portale: la prossima volta si ricomincia da capo.
+            if (f.http == 404 || f.http == 400) {
+                s.remove("vin");
+                s.remove("container");
+            }
+            throw f;
+        }
+    }
+
+    private List<String> cars(long now) throws Failure, JSONException {
+        String body = call(now, "GET", "/customers/vehicles/mappings", null).body;
+        JSONArray list;
+        if (body.trim().startsWith("[")) {
+            list = new JSONArray(body);
+        } else {
+            JSONObject o = new JSONObject(body);
+            list = o.optJSONArray("mappings");
+            if (list == null) list = new JSONArray().put(o);
+        }
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            // I dati li può leggere solo l'utente principale dell'auto.
+            if (o != null && "PRIMARY".equals(o.optString("mappingType", "PRIMARY")) && o.optString("vin").matches("[A-HJ-NPR-Z0-9]{17}") && out.size() < 4)
+                out.add(o.getString("vin"));
+        }
+        return out;
+    }
+
+    private String container(long now) throws Failure, JSONException {
+        JSONArray list = call(now, "GET", "/customers/containers", null).object().optJSONArray("containers");
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o != null && "ACTIVE".equals(o.optString("state")) && CONTAINER.equals(o.optString("name")) && PURPOSE.equals(o.optString("purpose")))
+                return id(o);
+        }
+        return id(call(now, "POST", "/customers/containers", new JSONObject().put("name", CONTAINER).put("purpose", PURPOSE)
+                .put("technicalDescriptors", new JSONArray().put(FUEL).put(LEVEL).put(RANGE).put(ODO)).toString()).object());
+    }
+
+    private static String id(JSONObject o) throws Failure {
+        String id = o.optString("containerId");
+        if (!id.matches("[A-Za-z0-9_-]+")) throw new Failure("bmw", 200);
+        return id;
+    }
+
+    private void fetch(long now, String vin, double tank) throws Failure, JSONException {
+        JSONObject d = call(now, "GET", "/customers/vehicles/" + vin + "/telematicData?containerId=" + s.getString("container"), null)
+                .object().optJSONObject("telematicData");
+        double litres = value(d, FUEL), level = value(d, LEVEL), range = value(d, RANGE), odo = value(d, ODO);
+        String unit = d == null || d.optJSONObject(RANGE) == null ? "" : d.optJSONObject(RANGE).optString("unit");
+        if (unit.toLowerCase(java.util.Locale.ROOT).startsWith("mi")) range *= 1.609344;
+        if (!(litres >= 0 && litres <= 150)) litres = level >= 0 && level <= 100 ? tank * level / 100 : Double.NaN;
+        if (Double.isNaN(litres)) throw new Failure("nofuel", 200);
+        String when = time(d, FUEL);
+        if (when.isEmpty()) when = time(d, LEVEL);
+        put("litres", litres);
+        put("level", level >= 0 && level <= 100 ? level : Double.NaN);
+        put("range", range > 0 && range < 2000 ? range : Double.NaN);
+        s.put("when", when).put("read", now);
+        // Un punto al giorno di contachilometri: serve a sapere quanti km fai in media.
+        if (odo > 0) {
+            String day = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toString();
+            JSONArray old = s.optJSONArray("log"), log = new JSONArray();
+            int n = old == null ? 0 : old.length();
+            for (int i = Math.max(0, n - LOG); i < n; i++) if (!day.equals(old.getJSONArray(i).getString(0))) log.put(old.getJSONArray(i));
+            s.put("log", log.put(new JSONArray().put(day).put(odo)));
+        }
+    }
+
+    private void put(String key, double v) throws JSONException {
+        if (Double.isNaN(v)) s.remove(key);
+        else s.put(key, v);
+    }
+
+    private static double value(JSONObject d, String key) {
+        JSONObject o = d == null ? null : d.optJSONObject(key);
+        if (o == null || o.isNull("value")) return Double.NaN;
+        try {
+            return Double.parseDouble(o.optString("value").replace(',', '.'));
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private static String time(JSONObject d, String key) {
+        JSONObject o = d == null ? null : d.optJSONObject(key);
+        return o == null || o.isNull("timestamp") ? "" : o.optString("timestamp");
+    }
+
+    /** Media dei km al giorno; NaN se le letture coprono meno di 4 giorni. */
+    static double kmPerDay(JSONObject state) {
+        JSONArray log = state.optJSONArray("log");
+        if (log == null || log.length() < 2) return Double.NaN;
+        try {
+            JSONArray a = log.getJSONArray(0), b = log.getJSONArray(log.length() - 1);
+            long days = LocalDate.parse(b.getString(0)).toEpochDay() - LocalDate.parse(a.getString(0)).toEpochDay();
+            double km = b.getDouble(1) - a.getDouble(1);
+            return days < 4 || km < 0 ? Double.NaN : km / days;
+        } catch (JSONException | RuntimeException e) {
+            return Double.NaN;
+        }
+    }
+
+    // ---- Rete
+
+    private static final class Reply {
+        int code;
+        String body = "";
+
+        JSONObject object() throws Failure {
+            try {
+                return new JSONObject(body);
+            } catch (JSONException e) {
+                throw new Failure("bmw", code);
+            }
+        }
+
+        String error() {
+            try {
+                return new JSONObject(body).optString("error");
+            } catch (JSONException e) {
+                return "";
+            }
+        }
+    }
+
+    private Reply call(long now, String method, String path, String json) throws Failure, JSONException {
+        for (int attempt = 0; ; attempt++) {
+            String token = access(now, attempt > 0);
+            count(now);
+            Reply a = send(method, api + path, token, json, true);
+            if (a.code >= 200 && a.code < 300) return a;
+            if (a.code == 401 && attempt == 0) continue;
+            if (a.code == 429) throw new Failure("limit", a.code);
+            throw new Failure(a.code == 401 || a.code == 403 ? "access" : "bmw", a.code);
+        }
+    }
+
+    private void count(long now) throws Failure, JSONException {
+        // Il conteggio di BMW riparte a mezzanotte UTC.
+        String day = Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().toString();
+        int n = day.equals(s.optString("usedDay")) ? s.optInt("used") : 0;
+        if (n >= DAILY) throw new Failure("limit", 0);
+        s.put("usedDay", day).put("used", n + 1);
+    }
+
+    private static Reply send(String method, String url, String token, String body, boolean json) throws Failure {
+        HttpURLConnection h = null;
+        try {
+            h = (HttpURLConnection) new URL(url).openConnection();
+            h.setRequestMethod(method);
+            h.setConnectTimeout(15_000);
+            h.setReadTimeout(30_000);
+            h.setUseCaches(false);
+            h.setInstanceFollowRedirects(false); // le chiavi non devono finire su un altro sito
+            h.setRequestProperty("Accept", "application/json");
+            h.setRequestProperty("User-Agent", "Fuelly (Android)");
+            if (token != null) {
+                h.setRequestProperty("Authorization", "Bearer " + token);
+                h.setRequestProperty("x-version", "v1");
+            }
+            if (body != null) {
+                h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", json ? "application/json" : "application/x-www-form-urlencoded");
+                try (OutputStream o = h.getOutputStream()) {
+                    o.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            Reply r = new Reply();
+            r.code = h.getResponseCode();
+            try (InputStream in = r.code < 400 ? h.getInputStream() : h.getErrorStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int n; in != null && out.size() < 1 << 20 && (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                r.body = new String(out.toByteArray(), StandardCharsets.UTF_8);
+            }
+            return r;
+        } catch (IOException e) {
+            throw new Failure("network", 0);
+        } finally {
+            if (h != null) h.disconnect();
+        }
+    }
+
+    private static String form(String... kv) {
+        StringBuilder b = new StringBuilder();
+        try {
+            for (int i = 0; i < kv.length; i += 2)
+                b.append(i > 0 ? "&" : "").append(kv[i]).append('=').append(URLEncoder.encode(kv[i + 1], "UTF-8"));
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+        return b.toString();
+    }
+
+    private static String b64(byte[] b) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+}

@@ -162,6 +162,19 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 .lbl b{color:var(--accent);font-weight:600}
 .lbl+.seg{margin-top:10px}
 .gap{margin-top:18px}
+.field.in{margin:14px 0 10px;background:var(--track);box-shadow:none;font-size:14px;padding:0 18px}
+#carCode{margin:16px 0 4px;text-align:center;font-size:32px;font-weight:700;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
+#carErr{margin-top:12px;color:var(--low);font-size:14px}
+#carNone[hidden],#carWait[hidden],#carOn[hidden],#carErr[hidden]{display:none}
+.adv h3{font-size:20px;font-weight:700}
+.adv h3.now{color:var(--low)}
+.adv h3.good{color:var(--ok)}
+.adv p{margin-top:6px;font-size:15px}
+.adv .track{height:12px;margin-top:14px}
+.adv .track i{display:block;height:100%;border-radius:10px;background:var(--ok)}
+.adv .track i.low{background:var(--low)}
+.adv small{display:block;margin-top:8px;color:var(--muted);font-size:12px}
+.adv .btn{margin-top:14px}
 </style>
 </head>
 <body>
@@ -171,6 +184,7 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 <section class="on" id="t-vicino">
   <div class="seg full fuelSeg"></div>
   <div id="favBox"></div>
+  <div id="carBox"></div>
   <div class="card pad" id="hero">
     <div id="heroBox">
       <div id="pct" class="pr">--</div>
@@ -229,6 +243,33 @@ select.field{padding-right:14px;text-overflow:ellipsis}
     <div id="dataBox"></div>
     <button class="btn" id="refresh"></button>
     <p style="margin-top:12px" data-i18n="auto_update_text">I prezzi si aggiornano da soli circa ogni 12 ore, anche con l'app chiusa, e quando apri l'app. Il Ministero pubblica i dati una volta al giorno, quindi non sono in tempo reale.</p>
+  </div>
+  <h2 data-i18n="your_bmw">La tua BMW</h2>
+  <div class="card pad">
+    <div id="carNone">
+      <p data-i18n="car_text">Collega l'auto e Fuelly ti dice quando conviene fare il pieno. Usa il servizio ufficiale BMW CarData, in sola lettura.</p>
+      <input class="field in" id="carId" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Client ID" aria-label="Client ID">
+      <p data-i18n="car_how">Il Client ID è nel portale My BMW, in BMW CarData. L'interruttore "Richiedi accesso all'API CarData" deve essere acceso.</p>
+      <button class="btn" id="carGo" data-i18n="car_connect">Collega l'auto</button>
+    </div>
+    <div id="carWait" hidden>
+      <p data-i18n="car_confirm">Apri la pagina di BMW, accedi e conferma questo codice. Poi torna qui: il collegamento si completa da solo.</p>
+      <div id="carCode" class="pr"></div>
+      <button class="btn" id="carOpen" data-i18n="car_open">Apri la pagina di BMW</button>
+      <button class="btn sec" id="carCancel" data-i18n="cancel">Annulla</button>
+    </div>
+    <div id="carOn" hidden>
+      <div id="carRows"></div>
+      <button class="btn" id="carRead"></button>
+      <div class="lbl gap"><span data-i18n="car_fuel">Carburante dell'auto</span></div>
+      <div class="seg full" id="carFuel"><button data-v="benzina" data-i18n="benzina">Benzina</button><button data-v="gasolio" data-i18n="gasolio">Gasolio</button></div>
+      <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
+      <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
+      <button class="btn sec" id="carAllow" hidden data-i18n="allow_notifications">Consenti le notifiche</button>
+      <p data-i18n="advice_text">Il consiglio guarda litri, autonomia, km che fai al giorno e andamento dei prezzi negli ultimi 7 giorni. Non è una previsione. Controlla i litri di un pieno qui sotto.</p>
+      <button class="btn sec" id="carOff" data-i18n="car_disconnect">Scollega l'auto</button>
+    </div>
+    <p id="carErr" role="status" hidden></p>
   </div>
   <h2 data-i18n="tank">Serbatoio</h2>
   <div class="card pad">
@@ -432,6 +473,7 @@ function drawNear(){
     p.textContent = t(!S.ready ? (S.busy ? 'downloading' : 'no_data') : S.locating && !S.place ? 'locating' : 'none_here');
     el('state').textContent = !S.ready ? (S.busy ? t('first_download') : t('retry_details')) : S.place ? t('widen') : '';
   }
+  drawCar();
   // La barra va dal prezzo più basso al più alto della zona; si riempie fino alla media.
   var range = b && d.max > d.min;
   el('heroTrack').hidden = el('heroScale').hidden = !range;
@@ -545,6 +587,41 @@ function paintChart(box, all, days){
   return pts;
 }
 
+// ---- Auto
+function ago(iso){ var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); }
+function drawCar(){
+  var c = parse(A.car()) || {}, a = c.advice;
+  if (!a){ el('carBox').innerHTML = ''; return; }
+  var facts = [t('litres_left', num(c.litres, 0))];
+  if (c.range) facts.push(num(c.range, 0) + ' km');
+  if (a.days) facts.push(t('about_days', Math.max(1, Math.floor(a.days))));
+  el('carBox').innerHTML = '<h2>' + t('your_bmw') + '</h2><div class="card pad adv"><h3 class="' + a.code + '">' + t('adv_' + a.code) + '</h3><p>' + t('why_' + a.why, a.trend === undefined ? '' : euro(Math.abs(a.trend))) + '</p>' +
+    '<div class="track"><i class="' + (a.part <= .2 ? 'low' : '') + '" style="width:' + Math.round(a.part * 100) + '%"></i></div><small class="pr">' + esc(facts.join(' · ')) + (c.when ? '<br>' + t('sent_by_car', esc(ago(c.when))) : '') + '</small>' +
+    (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
+    (a.best && a.code !== 'full' ? '<button class="btn sec" data-id="' + a.best.id + '">' + esc(title(a.best)) + ' · ' + euro(a.best.price) + ' €/L · ' + t('fill_cost', num(a.fill, 0), num(a.cost, 0)) + '</button>' : '') + '</div>';
+}
+function carError(c){ return t('car_err_' + c.error, c.http || ''); }
+function drawCarCard(){
+  var c = parse(A.car()) || {};
+  el('carNone').hidden = c.linked || !!c.code; el('carWait').hidden = !c.code; el('carOn').hidden = !c.linked || !!c.code;
+  if (document.activeElement !== el('carId') && !el('carId').value) el('carId').value = c.client || '';
+  el('carGo').disabled = !!c.busy; el('carCode').textContent = c.code || '';
+  el('carErr').hidden = !c.error; el('carErr').textContent = c.error ? carError(c) : '';
+  function row(k, v){ return '<div class="row"><span>' + t(k) + '</span><b class="pr">' + v + '</b></div>'; }
+  el('carRows').innerHTML = row('fuel_left', c.litres === undefined ? t('n_a') : num(c.litres, 0) + ' L' + (c.level === undefined ? '' : ' · ' + num(c.level, 0) + '%')) +
+    row('range', c.range ? num(c.range, 0) + ' km' : t('n_a')) + row('from_car', c.when ? esc(ago(c.when)) : t('n_a'));
+  el('carRead').textContent = t(c.busy ? 'updating' : 'car_read'); el('carRead').disabled = !!c.busy;
+  seg(el('carFuel'), c.fuel, function(v){ A.carFuel(v); drawDetails(); });
+  seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
+  el('carAllow').hidden = !c.notify || c.allowed !== false;
+}
+el('carGo').onclick = function(){ el('carGo').disabled = true; A.carConnect(el('carId').value.trim()); };
+el('carOpen').onclick = function(){ A.carOpen(); };
+el('carCancel').onclick = function(){ A.carCancel(); };
+el('carRead').onclick = function(){ el('carRead').disabled = true; A.carRefresh(); };
+el('carOff').onclick = function(){ A.carDisconnect(); };
+el('carAllow').onclick = function(){ A.notificationSettings(); };
+
 // ---- Medie
 function drawAverages(){
   var d = S.ready ? parse(A.averages()) : null;
@@ -566,6 +643,7 @@ function drawDetails(){
   el('refresh').textContent = t(S.busy ? 'updating' : 'update_now');
   el('refresh').disabled = !!S.busy;
   setTank();
+  drawCarCard();
   el('ver').textContent = 'Fuelly ' + (S.version || '');
   seg(el('langSeg'), A.getLangPref(), function(v){ A.setLang(v); });
   seg(el('themeSeg'), A.getTheme(), function(v){ A.setTheme(v); applyTheme(v); drawDetails(); });

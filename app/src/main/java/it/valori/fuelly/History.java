@@ -88,10 +88,16 @@ final class History {
 
     /** Un valore per giorno: [{"d":"AAAA-MM-GG","v":1.899},…]. id 0 = media d'Italia; mode "any" prende il più basso tra self e servito. */
     static JSONArray read(File dir, int id, String fuel, String mode) throws JSONException {
+        return read(dir, id, fuel, mode, DAYS);
+    }
+
+    /** Come sopra, ma solo gli ultimi "last" giorni salvati. */
+    static JSONArray read(File dir, int id, String fuel, String mode, int last) throws JSONException {
         JSONArray out = new JSONArray();
         int f = Arrays.asList(Prices.FUELS).indexOf(fuel);
         if (f < 0) return out;
-        for (File file : files(dir)) {
+        File[] all = files(dir);
+        for (File file : Arrays.copyOfRange(all, Math.max(0, all.length - last), all.length)) {
             try (GZIPInputStream zip = new GZIPInputStream(new FileInputStream(file), 1 << 16)) {
                 // Tutto in memoria (circa mezzo MB): molto più veloce che leggere un numero alla volta.
                 ByteBuffer in = ByteBuffer.wrap(zip.readAllBytes());
