@@ -1,2 +1,4 @@
 - Sfondi dietro l'auto: Blu BMW, Tramonto, Città di notte, Montagna, Garage, oppure Automatico che segue il sole. Si scelgono in Dettagli.
 - Consigli più simpatici: una frase diversa ogni giorno, uguale nell'app, nel widget e nelle notifiche. Sotto resta la spiegazione chiara.
+- Widget: scritte più grandi, che si adattano allo spazio, e barra più corta in quello largo.
+- Foto dell'auto senza targa.

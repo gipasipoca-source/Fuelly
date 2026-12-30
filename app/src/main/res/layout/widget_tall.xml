@@ -9,7 +9,7 @@
         android:padding="18dp">
         <ImageView android:id="@+id/w_car" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginBottom="8dp"
             android:scaleType="fitCenter" android:src="@mipmap/ic_launcher" android:importantForAccessibility="no" />
-        <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        <TextView android:id="@+id/w_title" android:includeFontPadding="false" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/widget_title" android:textColor="#FF0B0B0D" android:textSize="19sp" android:textStyle="bold"
             android:maxLines="2" android:ellipsize="end" />
         <TextView android:id="@+id/w_facts" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp"

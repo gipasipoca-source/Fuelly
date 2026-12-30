@@ -49,7 +49,8 @@ jobs:
           for f in car settings; do adb shell run-as $P cp /data/local/tmp/$f.xml shared_prefs/; done; adb shell run-as $P cp /data/local/tmp/auto.png files/
           [ ${{ matrix.api }} -ge 33 ] && adb shell pm grant $P android.permission.POST_NOTIFICATIONS
           adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 12; shot app-${{ matrix.api }}
-          adb shell wm density 210; sleep 3; adb shell am force-stop $P; adb shell am start -W -n $P/.HostActivity; sleep 8
-          sed() { command sed "$@"; }; adb exec-out screencap -p > s.png; convert s.png -quality 75 s.jpg; echo "== IMG frasi-${{ matrix.api }}"; base64 -w 4000 s.jpg | sed 's/^/B64 /'; echo "== FINE"
+          adb shell wm density 190; sleep 3
+          for V in "0 1" "0 0" "1 1" "2 1" "2 0" "3 1"; do set -- $V; adb shell am force-stop $P; adb shell am start -W -n $P/.HostActivity --ei k $1 --ei it $2 > /dev/null; sleep 5
+          adb exec-out screencap -p > s.png; convert s.png -quality 80 s.jpg; echo "== IMG w$1$2-${{ matrix.api }}"; base64 -w 4000 s.jpg | sed 's/^/B64 /'; echo "== FINE"; done
           adb logcat -d | grep -E "HOST|FATAL|AndroidRuntime" | grep -v HID | cut -c1-300
           exit 0

@@ -216,12 +216,29 @@ public class CarTest {
     public void rotatesPhrases() throws Exception {
         assertEquals("tre quarti: quasi pieno", "full/full", advise(39, 480, Double.NaN, new JSONArray()));
         LocalDate day = LocalDate.of(2026, 12, 30);
-        for (String code : new String[]{"wait", "good", "now", "full", "soon"}) for (boolean it : new boolean[]{true, false}) {
+        for (String code : new String[]{"wait", "good", "now", "full", "soon", "brim"}) for (boolean it : new boolean[]{true, false}) {
             java.util.Set<String> seen = new java.util.HashSet<>();
             int n = Phrase.all(code, it).length;
-            for (int i = 0; i < n; i++) seen.add(Phrase.of(code, it, day.plusDays(i)));
+            for (int i = 0; i < n; i++) seen.add(Phrase.of(code, 0.8, it, day.plusDays(i)));
             assertEquals("tutte, una al giorno", n, seen.size());
-            assertEquals(Phrase.of(code, it, day), Phrase.of(code, it, day.plusDays(n)));
+            assertEquals(Phrase.of(code, 0.8, it, day), Phrase.of(code, 0.8, it, day.plusDays(n)));
+        }
+        assertTrue(java.util.Arrays.asList(Phrase.all("brim", true)).contains(Phrase.of("full", 0.96, true, day)));
+        assertTrue(java.util.Arrays.asList(Phrase.all("full", true)).contains(Phrase.of("full", 0.9, true, day)));
+    }
+
+    @Test
+    public void removesPlate() {
+        for (int w : new int[]{1125, 2000}) {
+            int h = w * 3 / 5;
+            int[] px = new int[w * h];
+            java.util.Arrays.fill(px, 0xFFC8C8C8);
+            assertFalse("niente targa, niente ritocco", Photo.plate(px, w, h));
+            double k = w / 1125.0;
+            for (int y = (int) (414 * k); y < 437 * k; y++) for (int x = (int) (922 * k); x < 981 * k; x++) px[y * w + x] = x < 931 * k ? 0xFF1464E6 : 0xFF000000;
+            assertFalse("altre proporzioni", Photo.plate(px, w, h - 40));
+            assertTrue(Photo.plate(px, w, h));
+            for (int p : px) assertEquals(0xFFC8C8C8, p);
         }
     }
 

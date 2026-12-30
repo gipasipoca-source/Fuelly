@@ -9,9 +9,13 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.SizeF;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -109,13 +113,20 @@ public class Widget extends AppWidgetProvider {
     private static RemoteViews views(Context c, JSONObject data, Bitmap car, Bundle options) throws JSONException {
         // Dalla misura più piccola alla più grande, in dp.
         Map<SizeF, RemoteViews> all = new LinkedHashMap<>();
-        all.put(new SizeF(100, 40), fill(c, R.layout.widget_strip, data, null, 13, 12));
-        all.put(new SizeF(180, 40), fill(c, R.layout.widget_strip, data, car, 15, 13));
-        all.put(new SizeF(100, 105), fill(c, R.layout.widget_small, data, car, 14, 12));
-        all.put(new SizeF(135, 125), fill(c, R.layout.widget_small, data, car, 17, 14.5f));
-        all.put(new SizeF(230, 105), fill(c, R.layout.widget_wide, data, car, 15, 13));
-        all.put(new SizeF(230, 128), fill(c, R.layout.widget_wide, data, car, 17, 14.5f));
-        all.put(new SizeF(200, 210), fill(c, R.layout.widget_tall, data, car, 21, 16));
+        put(all, c, R.layout.widget_strip, data, null, 100, 40, 13, 12);
+        put(all, c, R.layout.widget_strip, data, null, 100, 56, 14, 12.5f);
+        put(all, c, R.layout.widget_strip, data, car, 180, 40, 15, 13);
+        put(all, c, R.layout.widget_strip, data, car, 180, 56, 16, 13.5f);
+        put(all, c, R.layout.widget_small, data, car, 100, 105, 14.5f, 12.5f);
+        put(all, c, R.layout.widget_small, data, car, 135, 125, 17.5f, 15);
+        put(all, c, R.layout.widget_small, data, car, 150, 140, 18.5f, 15.5f);
+        put(all, c, R.layout.widget_small, data, car, 165, 150, 19, 16);
+        put(all, c, R.layout.widget_wide, data, car, 230, 105, 15.5f, 13.5f);
+        put(all, c, R.layout.widget_wide, data, car, 230, 128, 17.5f, 15);
+        put(all, c, R.layout.widget_wide, data, car, 300, 105, 16.5f, 14.5f);
+        put(all, c, R.layout.widget_wide, data, car, 300, 128, 19, 16);
+        put(all, c, R.layout.widget_wide, data, car, 330, 145, 20.5f, 17);
+        put(all, c, R.layout.widget_tall, data, car, 200, 210, 22, 17);
         if (Build.VERSION.SDK_INT >= 31) return new RemoteViews(all);
         int w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
         if (w == 0 || h == 0) return all.get(new SizeF(230, 105));
@@ -124,7 +135,27 @@ public class Widget extends AppWidgetProvider {
         return best;
     }
 
-    private static RemoteViews fill(Context c, int layout, JSONObject d, Bitmap car, float title, float facts) throws JSONException {
+    private static void put(Map<SizeF, RemoteViews> all, Context c, int layout, JSONObject d, Bitmap car, int w, int h, float title, float facts) throws JSONException {
+        all.put(new SizeF(w, h), fill(c, layout, d, car, w, h, title, facts));
+    }
+
+    /** I caratteri più grandi, fino a "max", con cui il testo sta nelle righe date senza tagli. */
+    private static float fit(Context c, String text, float max, boolean bold, float width, int lines) {
+        DisplayMetrics m = c.getResources().getDisplayMetrics();
+        TextPaint p = new TextPaint();
+        p.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        int room = (int) (width * m.density * 0.96f);
+        float size = max;
+        for (; size > max * 0.7f; size -= 0.5f) {
+            p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, m));
+            float word = 0;
+            for (String s : text.split(" ")) word = Math.max(word, p.measureText(s));
+            if (word <= room && StaticLayout.Builder.obtain(text, 0, text.length(), p, room).build().getLineCount() <= lines) break;
+        }
+        return size;
+    }
+
+    private static RemoteViews fill(Context c, int layout, JSONObject d, Bitmap car, int w, int h, float title, float facts) throws JSONException {
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         v.setTextViewText(R.id.w_title, d.getString("title"));
         // Dove c'è poco posto "16/50 L · 221 km", così i caratteri possono essere più grandi.
@@ -132,8 +163,23 @@ public class Widget extends AppWidgetProvider {
         String text = narrow ? d.optString("short", d.getString("facts")) : d.getString("facts");
         if (layout == R.layout.widget_strip && car == null && d.has("short")) text = text.replaceFirst(" · .*", "");
         v.setTextViewText(R.id.w_facts, text);
-        v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, title);
-        v.setTextViewTextSize(R.id.w_facts, TypedValue.COMPLEX_UNIT_SP, facts);
+        // Lo spazio per i testi, come nei layout.
+        boolean strip = layout == R.layout.widget_strip, wide = layout == R.layout.widget_wide;
+        float room = strip ? car == null ? w - 22 : (w - 34) * 11 / 18f : wide ? car == null ? w - 32 : (w - 44) * 11 / 20f : layout == R.layout.widget_small ? w - 26 : w - 36;
+        int lines = strip && h < 56 ? 1 : 2;
+        v.setInt(R.id.w_title, "setMaxLines", lines);
+        v.setTextViewTextSize(R.id.w_title, TypedValue.COMPLEX_UNIT_SP, fit(c, d.getString("title"), title, true, room, lines));
+        v.setTextViewTextSize(R.id.w_facts, TypedValue.COMPLEX_UNIT_SP, fit(c, text, facts, false, room, 1));
+        if (!strip && layout != R.layout.widget_small) {
+            v.setTextViewTextSize(R.id.w_station, TypedValue.COMPLEX_UNIT_SP, facts - 1);
+            v.setTextViewTextSize(R.id.w_price, TypedValue.COMPLEX_UNIT_SP, facts);
+        }
+        // Largo: la barra e il prezzo si fermano prima dell'auto.
+        if (wide && w >= 300 && car != null) {
+            int end = Math.round(room * 0.18f * c.getResources().getDisplayMetrics().density);
+            v.setViewPadding(R.id.w_gauge, 0, 0, end, 0);
+            v.setViewPadding(R.id.w_where, 0, 0, end, 0);
+        }
         v.setTextViewText(R.id.w_station, d.optString("station"));
         v.setTextViewText(R.id.w_price, d.optString("price"));
         v.setViewVisibility(R.id.w_where, d.optString("station").isEmpty() ? View.GONE : View.VISIBLE);
@@ -209,7 +255,7 @@ public class Widget extends AppWidgetProvider {
 
     /** La foto rimpicciolita e senza i bordi trasparenti, così l'auto riempie lo spazio. */
     private static Bitmap photo(Context c) {
-        String path = Car.image(c).getPath();
+        String path = Car.shown(c).getPath();
         BitmapFactory.Options o = new BitmapFactory.Options();
         o.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(path, o);
