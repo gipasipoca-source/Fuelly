@@ -34,6 +34,16 @@ final class Settings {
         return p.getString("scene", "none");
     }
 
+    /** Colore della carrozzeria, sei cifre esadecimali; vuoto è quello della foto. */
+    String paint() {
+        return p.getString("paint", "");
+    }
+
+    /** Avviso se resta aperto qualcosa. */
+    boolean openNotify() {
+        return p.getBoolean("openNotify", true);
+    }
+
     int radius() {
         return p.getInt("radius", 20);
     }
@@ -84,8 +94,15 @@ final class Settings {
                     e.putString(key, value);
                     break;
                 case "scene":
-                    if (!Arrays.asList("none", "auto", "blue", "sunset", "city", "mountain", "garage").contains(value)) return false;
+                    if (!Arrays.asList("none", "auto", "blue", "msport", "sunset", "city", "mountain", "garage").contains(value)) return false;
                     e.putString(key, value);
+                    break;
+                case "paint":
+                    if (!value.isEmpty() && !value.matches("[0-9a-f]{6}")) return false;
+                    e.putString(key, value);
+                    break;
+                case "openNotify":
+                    e.putBoolean(key, "1".equals(value));
                     break;
                 case "radius":
                     e.putInt(key, Math.max(1, Math.min(50, Integer.parseInt(value))));

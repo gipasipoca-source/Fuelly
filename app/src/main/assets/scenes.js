@@ -81,7 +81,17 @@ var SCENES = (function(){
     [[34], [146], [258]].forEach(function(l){ b += '<ellipse cx="' + (l[0] + 34) + '" cy="168" rx="58" ry="12" fill="#fff" opacity=".1"/>'; });
     return svg(grad('s', [[0, '#23262c'], [.3, '#4a4f58'], [.55, '#363a42']]) + glow('g', '#eaf3ff', .55) + grad('f', [[0, '#747a84'], [.2, '#5a606a'], [1, '#30343b']]), b + band(115.6, 116.8, '#15171b'));
   }
-  var draw = {blue: blue, sunset: sunset, city: city, mountain: mountain, garage: garage}, made = {};
+  function msport(){
+    var b = '<rect width="356" height="206" fill="url(#s)"/><ellipse cx="150" cy="60" rx="220" ry="90" fill="url(#g)"/>', i;
+    // Le tre fasce inclinate, solo i colori: niente logo.
+    [['#6ec4f0', 196], ['#1c4f9c', 228], ['#e4232f', 260]].forEach(function(l){ b += '<path fill="' + l[0] + '" d="M' + (l[1] + 46) + ' 0h28L' + (l[1] - 18) + ' 130h-28z"/><path fill="#fff" opacity=".12" d="M' + (l[1] + 46) + ' 0h5L' + (l[1] - 41) + ' 130h-5z"/>'; });
+    for (i = 0; i < 9; i++) b += '<path fill="#fff" opacity=".025" d="M' + (i * 22 - 40) + ' 0h8l-46 130h-8z"/>';
+    b += band(116, 340, 'url(#f)');
+    // Il riflesso delle fasce sul pavimento lucido.
+    [['#6ec4f0', 196], ['#1c4f9c', 228], ['#e4232f', 260]].forEach(function(l){ b += '<path fill="' + l[0] + '" opacity=".16" d="M' + (l[1] - 40) + ' 117h28l-24 89h-28z"/>'; });
+    return svg(grad('s', [[0, '#16181d'], [.5, '#262a33'], [1, '#1a1d24']]) + glow('g', '#6d7c96', .5) + grad('f', [[0, '#2b2f39'], [.25, '#1b1e25'], [1, '#0e1014']]), b + band(115.6, 116.6, '#fff" opacity=".22'));
+  }
+  var draw = {msport: msport, blue: blue, sunset: sunset, city: city, mountain: mountain, garage: garage}, made = {};
   /** Lo sfondo come immagine: il telefono la disegna una volta sola e l'animazione resta fluida. */
   function url(name){
     if (!draw[name]) return '';
@@ -100,5 +110,5 @@ var SCENES = (function(){
     var s = sun(Date.now(), lat === undefined ? 43 : lat, lon === undefined ? 12 : lon);
     return s > 6 ? 'mountain' : s > -6 ? 'sunset' : 'city';
   }
-  return {names: ['none', 'auto', 'blue', 'sunset', 'city', 'mountain', 'garage'], url: url, now: now, sun: sun};
+  return {names: ['none', 'auto', 'blue', 'msport', 'sunset', 'city', 'mountain', 'garage'], url: url, now: now, sun: sun};
 })();

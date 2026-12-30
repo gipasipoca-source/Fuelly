@@ -9,7 +9,8 @@ import android.content.Context;
 
 /** In secondo piano, solo con la rete, anche con l'app chiusa e dopo un riavvio: i prezzi circa ogni 12 ore, l'auto (se collegata) circa ogni 3, le versioni nuove di Fuelly circa ogni 6. */
 public class UpdateJob extends JobService {
-    private static final int PRICES = 1, CAR = 2;
+    private static final int PRICES = 1, CAR = 2, SOON = 3;
+    private static volatile int running;
 
     static void schedule(Context c) {
         JobScheduler s = c.getSystemService(JobScheduler.class);
@@ -29,15 +30,33 @@ public class UpdateJob extends JobService {
                 .build());
     }
 
+    /** Una lettura in più tra qualche minuto. Due numeri a turno: riprogrammare il lavoro in corso lo fermerebbe. */
+    static void soon(Context c, int minutes) {
+        JobScheduler s = c.getSystemService(JobScheduler.class);
+        if (s == null) return;
+        int id = running == SOON ? SOON + 1 : SOON;
+        if (running != SOON + 1) s.cancel(SOON + 1);
+        s.schedule(new JobInfo.Builder(id, new ComponentName(c, UpdateJob.class))
+                .setMinimumLatency(minutes * 60_000L)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
+                .build());
+    }
+
     @Override
     public boolean onStartJob(JobParameters params) {
+        if (params.getJobId() >= SOON) running = params.getJobId();
         boolean prices = params.getJobId() == PRICES;
-        Store.refresh(this, prices, ok -> Car.refresh(this, prices ? 0 : Car.STALE, () -> {
+        Store.refresh(this, prices, ok -> Car.refresh(this, prices ? 0 : params.getJobId() >= SOON ? 5 * 60_000L : Car.STALE, () -> {
             Car.remind(getApplicationContext());
+            Car.remindOpen(getApplicationContext());
             Car.remindServices(getApplicationContext());
             Update.check(this, false, () -> {
                 Update.remind(getApplicationContext());
-                Widget.draw(this, () -> jobFinished(params, prices && !ok));
+                Widget.draw(this, () -> {
+                    if (running == params.getJobId()) running = 0;
+                    jobFinished(params, prices && !ok);
+                });
             });
         }));
         return true;
@@ -45,6 +64,7 @@ public class UpdateJob extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) {
+        if (running == params.getJobId()) running = 0;
         return true; // interrotto (per esempio rete persa): Android riprova più tardi
     }
 }
