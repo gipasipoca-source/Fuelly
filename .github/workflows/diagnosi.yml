@@ -1,0 +1,46 @@
+name: Diagnosi APK
+on:
+  push:
+    branches: [diagnosi-apk]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prova:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35]
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Scarico e controllo gli APK consegnati
+        run: |
+          for V in 100:18213903504 120:18214888288; do
+            gh api repos/${{ github.repository }}/actions/artifacts/${V#*:}/zip > ${V%%:*}.zip
+            mkdir ${V%%:*}; unzip -q ${V%%:*}.zip -d ${V%%:*}; cp $(find ${V%%:*} -name '*.apk') ${V%%:*}.apk
+          done
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for A in 100 120; do echo "== $A"; "$BT/apksigner" verify --verbose --print-certs $A.apk; "$BT/aapt2" dump badging $A.apk | grep -E '^package|Sdk|launchable'; done
+      - name: Installazione su emulatore
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          SM=$ANDROID_HOME/cmdline-tools/latest/bin
+          IMG="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | $SM/sdkmanager --install emulator "$IMG" > /dev/null
+          echo no | $SM/avdmanager create avd -n t -k "$IMG"
+          $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > emu.log 2>&1 &
+          adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          sleep 10
+          set +e
+          echo "== 1.0.0 nuova"; adb install 100.apk
+          echo "== 1.2.0 sopra 1.0.0"; adb install -r 120.apk
+          echo "== disinstallo, 1.2.0 da sola"; adb uninstall it.valori.fuelly; adb install 120.apk || exit 1
+          adb logcat -c; adb shell am start -W -n it.valori.fuelly/.MainActivity; sleep 12
+          echo "pid: $(adb shell pidof it.valori.fuelly)"
+          adb logcat -d | grep -E 'FATAL|AndroidRuntime|chromium.*(Uncaught|Error)' | head -40
+          exit 0
