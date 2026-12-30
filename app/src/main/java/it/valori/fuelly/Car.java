@@ -640,6 +640,6 @@ final class Car {
     /** Notifica di prova, chiesta da Dettagli. */
     static void test(Context c) {
         boolean it = "it".equals(Lang.get(c));
-        show(c, it ? "Le notifiche funzionano" : "Notifications work", it ? "Quando sarà ora di fare il pieno, Fuel for my Bmw ti avviserà così." : "Fuel for my Bmw will alert you like this when it's time to fill up.");
+        show(c, it ? "Le notifiche funzionano" : "Notifications work", it ? "Quando sarà ora di fare il pieno, Fuel for my BMW ti avviserà così." : "Fuel for my BMW will alert you like this when it's time to fill up.");
     }
 }

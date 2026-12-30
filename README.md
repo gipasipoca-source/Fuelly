@@ -1,4 +1,4 @@
-# Fuel for my Bmw
+# Fuel for my BMW
 App Android con i prezzi dei carburanti in Italia e l'interfaccia di [Voltly](https://github.com/gipasipoca-source/Voltly).
 
 - Il distributore più economico vicino a te o attorno a un comune, con media della zona e risparmio su un pieno

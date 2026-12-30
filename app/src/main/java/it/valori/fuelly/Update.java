@@ -166,9 +166,9 @@ final class Update {
         boolean it = "it".equals(Lang.get(c));
         // Fino alla 1.8.4 il canale era silenzioso, e l'importanza di un canale che esiste già non si può alzare.
         m.deleteNotificationChannel(OLD_CHANNEL);
-        m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Aggiornamenti di Fuel for my Bmw" : "Fuel for my Bmw updates", NotificationManager.IMPORTANCE_DEFAULT));
+        m.createNotificationChannel(new NotificationChannel(CHANNEL, it ? "Aggiornamenti di Fuel for my BMW" : "Fuel for my BMW updates", NotificationManager.IMPORTANCE_DEFAULT));
         m.notify(2, new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat_fuel).setAutoCancel(true)
-                .setContentTitle(it ? "Fuel for my Bmw " + v + " è disponibile" : "Fuel for my Bmw " + v + " is available")
+                .setContentTitle(it ? "Fuel for my BMW " + v + " è disponibile" : "Fuel for my BMW " + v + " is available")
                 .setContentText(it ? "Tocca per aggiornare" : "Tap to update")
                 .setContentIntent(PendingIntent.getActivity(c, 2, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE)).build());
         p.edit().putString("told", v).apply();

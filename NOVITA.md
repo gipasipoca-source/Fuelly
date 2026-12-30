@@ -1,2 +1,1 @@
-- L'app ora si chiama Fuel for my Bmw. Dati, preferiti e collegamento con l'auto restano.
-- Cerca le nuove versioni circa ogni ora, anche da chiusa, e ti avvisa con una notifica che suona. Una sola volta per versione.
+- Il nome ora è scritto giusto: Fuel for my BMW.
