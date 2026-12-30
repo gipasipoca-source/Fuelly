@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Nessuna chiave né password nel progetto: la firma di rilascio arriva solo da variabili d'ambiente (vedi README).
+def storePath = System.getenv('RELEASE_STORE_FILE')
+
+android {
+    namespace 'it.valori.fuelly'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'it.valori.fuelly'
+        minSdk 29
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            if (storePath) {
+                storeFile file(storePath)
+                storePassword System.getenv('RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('RELEASE_KEY_PASSWORD') ?: System.getenv('RELEASE_STORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (storePath) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Solo per i test sul computer: su Android org.json fa già parte del sistema.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

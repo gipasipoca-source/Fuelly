@@ -1,0 +1,103 @@
+package it.valori.fuelly;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
+/** Le scelte dell'utente, salvate solo sul telefono. */
+final class Settings {
+    private final SharedPreferences p;
+
+    Settings(Context context) {
+        p = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
+    String fuel() {
+        return p.getString("fuel", "benzina");
+    }
+
+    /** "any" (il più basso tra self e servito), "self" o "served". */
+    String mode() {
+        return p.getString("mode", "any");
+    }
+
+    int radius() {
+        return p.getInt("radius", 10);
+    }
+
+    int tank() {
+        return p.getInt("tank", 50);
+    }
+
+    /** "gps", "town" o vuoto se la zona non è ancora stata scelta. */
+    String placeKind() {
+        return p.getString("place", "");
+    }
+
+    String placeName() {
+        return p.getString("placeName", "");
+    }
+
+    double lat() {
+        return Double.longBitsToDouble(p.getLong("lat", Double.doubleToLongBits(Double.NaN)));
+    }
+
+    double lon() {
+        return Double.longBitsToDouble(p.getLong("lon", Double.doubleToLongBits(Double.NaN)));
+    }
+
+    void place(String kind, String name, double lat, double lon) {
+        p.edit().putString("place", kind).putString("placeName", name).putLong("lat", Double.doubleToLongBits(lat))
+                .putLong("lon", Double.doubleToLongBits(lon)).apply();
+    }
+
+    /** Falso se la chiave o il valore non sono validi: la pagina non può scrivere altro. */
+    boolean set(String key, String value) {
+        if (key == null || value == null) return false;
+        SharedPreferences.Editor e = p.edit();
+        try {
+            switch (key) {
+                case "fuel":
+                    if (!Arrays.asList(Prices.FUELS).contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "mode":
+                    if (!Arrays.asList("any", "self", "served").contains(value)) return false;
+                    e.putString(key, value);
+                    break;
+                case "radius":
+                    e.putInt(key, Math.max(1, Math.min(50, Integer.parseInt(value))));
+                    break;
+                case "tank":
+                    e.putInt(key, Math.max(5, Math.min(120, Integer.parseInt(value))));
+                    break;
+                default:
+                    return false;
+            }
+        } catch (NumberFormatException x) {
+            return false;
+        }
+        e.apply();
+        return true;
+    }
+
+    Set<Integer> favorites() {
+        Set<Integer> out = new LinkedHashSet<>();
+        for (String s : p.getString("favorites", "").split(",")) if (!s.isEmpty()) out.add(Integer.parseInt(s));
+        return out;
+    }
+
+    /** Aggiunge o toglie un preferito; vero se ora c'è. */
+    synchronized boolean toggleFavorite(int id) {
+        Set<Integer> f = favorites();
+        boolean on = f.add(id);
+        if (!on) f.remove(id);
+        StringBuilder b = new StringBuilder();
+        for (int i : f) b.append(b.length() > 0 ? "," : "").append(i);
+        p.edit().putString("favorites", b.toString()).apply();
+        return on;
+    }
+}

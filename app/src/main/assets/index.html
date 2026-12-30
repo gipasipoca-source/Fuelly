@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-i18n="app_name">Fuelly</title>
+<script>
+// Tema: data-theme e, per "dynamic", i valori delle STESSE variabili CSS (colori di Android 12+ passati da Java).
+(function(){
+  var VARS = ['--bg', '--card', '--text', '--muted', '--label', '--line', '--edge', '--glass', '--sel', '--track', '--accent'];
+  var OK = /^(#[0-9a-f]{6}|rgba\(\d{1,3},\d{1,3},\d{1,3},[0-9.]+\))$/;
+  // Chiaro o scuro del dispositivo: lo dice Java (Theme.night), altrimenti la media query del WebView.
+  window.deviceNight = function(){
+    try { if (window.app && window.app.isNight) return !!window.app.isNight(); } catch (e) {}
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  };
+  window.applyTheme = function(t){
+    var root = document.documentElement, st = root.style, dyn = null, i;
+    for (i = 0; i < VARS.length; i++) st.removeProperty(VARS[i]);
+    if (t === 'dynamic') {
+      try {
+        var j = window.app && window.app.getDynamicColors && window.app.getDynamicColors();
+        var o = j ? JSON.parse(j) : null, good = !!(o && o.vars);
+        for (i = 0; good && i < VARS.length; i++) good = typeof o.vars[VARS[i]] === 'string' && OK.test(o.vars[VARS[i]]);
+        if (good) dyn = o;
+      } catch (e) {}
+      if (dyn) {
+        // Base chiara o scura come Android; sopra, i colori dinamici nelle stesse variabili.
+        root.dataset.theme = dyn.night ? 'dark' : 'light';
+        for (i = 0; i < VARS.length; i++) st.setProperty(VARS[i], dyn.vars[VARS[i]]);
+        return;
+      }
+      // Niente colori di sistema (Android prima della 12 o colori mancanti): come "Automatico", cioè chiaro o scuro di Android.
+      delete root.dataset.theme;
+      return;
+    }
+    if (t === 'light' || t === 'dark' || t === 'amoled') root.dataset.theme = t;
+    else delete root.dataset.theme;
+  };
+  try { applyTheme(window.app && window.app.getTheme && window.app.getTheme()); } catch (e) {}
+})();
+</script>
+<style>
+:root{color-scheme:light;--onacc:#fff;--thumb:#fff;--cl1:var(--accent);--cl2:var(--chg);--bg:#f2f2f4;--card:#fcfcfe;--text:#0b0b0d;--muted:#6b6b74;--label:#33333a;--line:#e9e9ed;--edge:rgba(255,255,255,.9);--glass:rgba(250,250,253,.92);--sel:rgba(0,0,0,.07);--track:#e3e3e8;--accent:#0a6cff;--ok:#179a58;--chg:#179a58;--okSoft:rgba(23,154,88,.14);--low:#d93f2b}
+:root[data-theme=amoled]{color-scheme:dark;--bg:#000;--card:#000;--text:#fafaff;--muted:#9b9ba4;--label:#d2d2d9;--line:#222227;--edge:rgba(255,255,255,.15);--glass:rgba(0,0,0,.94);--sel:rgba(255,255,255,.13);--track:#26262c;--accent:#3e91ff;--ok:#3ddc84;--chg:#2db86c;--okSoft:rgba(61,220,132,.17);--low:#ff6b57}
+:root[data-theme=dark]{color-scheme:dark;--bg:#000;--card:#17171a;--text:#fafaff;--muted:#9b9ba4;--label:#d2d2d9;--line:#29292e;--edge:rgba(255,255,255,.06);--glass:rgba(36,36,41,.93);--sel:rgba(255,255,255,.13);--track:#2d2d33;--accent:#3e91ff;--ok:#3ddc84;--chg:#2db86c;--okSoft:rgba(61,220,132,.17);--low:#ff6b57}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#000;--card:#17171a;--text:#fafaff;--muted:#9b9ba4;--label:#d2d2d9;--line:#29292e;--edge:rgba(255,255,255,.06);--glass:rgba(36,36,41,.93);--sel:rgba(255,255,255,.13);--track:#2d2d33;--accent:#3e91ff;--ok:#3ddc84;--chg:#2db86c;--okSoft:rgba(61,220,132,.17);--low:#ff6b57}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding:var(--hx) 14px 116px;min-height:calc(100vh + var(--hx) - var(--hc))}
+/* Titolo che si riduce scorrendo, come in Impostazioni di One UI: da grande al centro a piccolo in alto a sinistra. */
+:root{--hx:220px;--hc:60px}
+#hdr{position:fixed;top:0;left:0;right:0;z-index:3;height:var(--hx);background:var(--bg);overflow:hidden;pointer-events:none}
+#title{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:34px;font-weight:700;letter-spacing:-.01em;will-change:opacity,top}
+#bar{position:absolute;left:24px;right:24px;bottom:15px;font-size:19px;font-weight:700;opacity:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:opacity}
+section{display:none}
+section.on{display:block}
+.card{background:var(--card);border-radius:28px;padding:6px 22px;margin-bottom:14px;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+.pad{padding:22px}
+h2{color:var(--muted);font-size:14px;font-weight:700;padding:8px 22px 9px}
+#pct{font-size:72px;font-weight:600;line-height:1;letter-spacing:-.02em}
+#state{color:var(--muted);margin-top:8px;font-size:15px}
+.track{height:20px;background:var(--track);border-radius:10px;margin-top:20px;overflow:hidden}
+#fill{height:100%;width:0;border-radius:10px;background:var(--ok);transition:width .4s}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.tile{background:var(--card);border-radius:28px;padding:18px 20px;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+.tile span{color:var(--muted);font-size:13px;font-weight:600}
+.tile b{display:block;font-size:24px;margin-top:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line);font-size:15px}
+.row:first-child{border-top:0}
+.row span{color:var(--label)}
+.row b{text-align:right;color:var(--accent);font-weight:600}
+.sl{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:14px 0 4px;border-radius:16px;outline:0;background:linear-gradient(to right,var(--accent) calc(16px + (100% - 32px) * var(--f,.5)),var(--track) 0)}
+.sl::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:32px;border-radius:50%;background:var(--thumb);border:5px solid var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.scale{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;padding:0 8px 18px}
+p{color:var(--muted);font-size:13px;line-height:1.5}
+nav{position:fixed;left:50%;bottom:16px;z-index:3;transform:translateX(-50%);display:flex;gap:4px;padding:6px;border-radius:40px;background:var(--glass);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);box-shadow:0 8px 30px rgba(0,0,0,.2),inset 0 0 0 1px var(--edge)}
+nav button{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;padding:9px 0 8px;border:0;border-radius:34px;background:none;color:var(--muted);font:600 11.5px system-ui,sans-serif}
+nav button.on{background:var(--sel);color:var(--text)}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.seg{display:flex;gap:2px;padding:3px;border-radius:20px;background:var(--track);width:max-content;margin-bottom:14px}
+.seg button{border:0;border-radius:17px;padding:7px 16px;background:none;color:var(--muted);font:600 13px system-ui,sans-serif}
+.seg.full{width:100%}
+.seg.full button{flex:1;padding:9px 4px}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+#themeSeg,.fuelSeg{flex-wrap:wrap}
+#themeSeg button,.fuelSeg button{flex:1 1 30%;white-space:nowrap}
+.cread{font-size:15px;font-weight:600;min-height:22px;margin-bottom:6px}
+.cread small{color:var(--muted);font-weight:500;font-size:13px}
+.chart{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.chart text{fill:var(--muted);font:10.5px system-ui,sans-serif}
+.app{display:flex;align-items:center;gap:14px;padding:13px 0;border-top:1px solid var(--line)}
+.app:first-child{border-top:0}
+.app img,.app .ph{width:40px;height:40px;border-radius:12px;flex:none;background:var(--track)}
+.app .ph{display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700}
+.app .mid{flex:1;min-width:0}
+.app .nm{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app .bar{height:6px;border-radius:3px;background:var(--track);margin-top:8px;overflow:hidden}
+.app .bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.app .val{text-align:right;flex:none;min-width:56px}
+.app .val b{display:block;font-size:16px}
+.app .val span{color:var(--muted);font-size:12px}
+.app.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.app.tap:active{opacity:.55}
+.sub{padding:0 22px 10px}
+.msg{padding:14px 4px;text-align:center}
+/* Pulsanti a tutta larghezza  */
+.btn{display:block;width:100%;height:52px;margin-top:12px;border:0;border-radius:26px;background:var(--accent);color:var(--onacc);font:700 16px system-ui,sans-serif}
+.btn:disabled{opacity:.5}
+.btn[hidden]{display:none}
+/* Finestre : scheda al centro, scorrevole se il testo è lungo, stessi colori del tema */
+.ov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.5)}
+.ov[hidden]{display:none}
+.dlg{display:flex;flex-direction:column;width:100%;max-width:420px;max-height:min(82vh,680px);padding:22px;border-radius:28px;background:var(--card);box-shadow:inset 0 0 0 1px var(--edge),0 12px 40px rgba(0,0,0,.35)}
+.dlg:focus{outline:none}
+.dlg h3{flex:none;margin-bottom:10px;color:var(--text);font-size:18px;font-weight:700;line-height:1.3}
+.dbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.dbody h4{margin:14px 0 6px;color:var(--text);font-size:15px;font-weight:700}
+.dbody h4:first-child{margin-top:0}
+.dbody p{color:var(--label);font-size:15px;line-height:1.5}
+.dlg .nbtns{flex:none;margin-top:16px}
+.dlg .nbtns button{height:48px;border-radius:24px;font-size:15px}
+.dlg .nbtns button[hidden]{display:none}
+.dlg .lnk{flex:none;display:block;width:100%;margin-top:12px;padding:12px 8px;border:0;border-radius:20px;background:none;color:var(--accent);font:700 14px system-ui,sans-serif;text-align:center}
+.dlg .lnk[hidden]{display:none}
+.btn.sec{background:var(--track);color:var(--text)}
+.nbtns{display:flex;gap:10px;margin-top:12px}
+.nbtns button{flex:1;height:42px;border:0;border-radius:21px;background:var(--accent);color:var(--onacc);font:700 14px system-ui,sans-serif}
+.nbtns button.alt{background:var(--track);color:var(--text)}
+/* ---- Solo Fuelly */
+.pr{font-variant-numeric:tabular-nums}
+#pct small{font-size:22px;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:6px}
+#pct.none{font-size:26px;line-height:1.25}
+#hero.tap:active{opacity:.7}
+#heroScale{display:flex;justify-content:space-between;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}
+#heroBox[hidden],#askBox[hidden]{display:none}
+.fuelSeg{margin-bottom:14px}
+.app .ad{margin-top:3px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app{gap:12px}
+.app.fav .ph{background:var(--sel)}
+.star{flex:none;width:44px;height:44px;margin:0 -12px 0 -4px;border:0;border-radius:22px;background:none;color:var(--muted)}
+.star svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;vertical-align:middle}
+.star.on{color:var(--accent)}
+.star.on svg{fill:currentColor}
+.hh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.hh h2{padding-bottom:0}
+.hh .seg{margin:0;flex:none}
+.hh .seg button{padding:6px 12px}
+.field{display:block;width:100%;height:52px;margin-bottom:14px;padding:0 22px;border:0;border-radius:26px;outline:0;background:var(--card);color:var(--text);font:500 16px system-ui,sans-serif;box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.04)}
+select.field{padding-right:14px;text-overflow:ellipsis}
+.field::placeholder{color:var(--muted)}
+.field:focus-visible,button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.field::-webkit-search-cancel-button{display:none}
+#note{margin-bottom:14px;padding:0 22px;font-size:13px}
+#note.bad{color:var(--low);font-weight:600}
+#note[hidden]{display:none}
+.dlg .row{padding:13px 0}
+.dlg .row small{display:block;margin-top:2px;color:var(--muted);font-size:12px;font-weight:400}
+.dlg .row small.old{color:var(--low)}
+.dlg .chartBox{margin-top:6px}
+.lbl{display:flex;justify-content:space-between;gap:14px;font-size:15px}
+.lbl span{color:var(--label)}
+.lbl b{color:var(--accent);font-weight:600}
+.lbl+.seg{margin-top:10px}
+.gap{margin-top:18px}
+</style>
+</head>
+<body>
+<header id="hdr"><h1 id="title" data-i18n="app_name">Fuelly</h1><div id="bar" data-i18n="app_name">Fuelly</div></header>
+<p id="note" role="status" hidden></p>
+
+<section class="on" id="t-vicino">
+  <div class="seg full fuelSeg"></div>
+  <div id="favBox"></div>
+  <div class="card pad" id="hero">
+    <div id="heroBox">
+      <div id="pct" class="pr">--</div>
+      <div id="state" data-i18n="reading">Lettura in corso…</div>
+      <div class="track" id="heroTrack"><div id="fill"></div></div>
+      <div id="heroScale" class="pr"></div>
+    </div>
+    <div id="askBox" hidden>
+      <div id="pct2" style="font-size:26px;font-weight:600" data-i18n="where_are_you">Dove cerchi?</div>
+      <p style="margin-top:8px;font-size:15px" data-i18n="where_text">Usa la posizione del telefono o scegli un comune. La posizione resta sul telefono.</p>
+      <button class="btn" data-act="gps" data-i18n="use_my_position">Usa la mia posizione</button>
+      <button class="btn sec" data-act="town" data-i18n="choose_town">Scegli un comune</button>
+    </div>
+  </div>
+  <div class="grid" id="tiles"></div>
+  <div class="hh"><h2 id="listT"></h2><div class="seg" id="sortSeg"><button data-v="price" class="on" data-i18n="price">Prezzo</button><button data-v="km" data-i18n="distance">Distanza</button></div></div>
+  <div class="card" id="list"></div>
+</section>
+
+<section id="t-cerca">
+  <input class="field" id="q" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search" placeholder="Comune, marca o via" data-i18n-placeholder="search_hint" aria-label="Cerca" data-i18n-aria-label="search">
+  <div id="found"></div>
+  <h2 data-i18n="search_area">Zona di ricerca</h2>
+  <div class="card pad">
+    <div class="lbl"><span data-i18n="center">Centro</span><b id="placeVal"></b></div>
+    <button class="btn" data-act="gps" data-i18n="use_my_position">Usa la mia posizione</button>
+    <button class="btn sec" id="locSet" hidden data-i18n="open_settings">Apri le impostazioni</button>
+    <div class="lbl gap"><span data-i18n="radius">Raggio</span><b id="radVal"></b></div>
+    <input type="range" class="sl" id="rad" min="1" max="50" step="1" aria-label="Raggio" data-i18n-aria-label="radius">
+    <div class="scale" style="padding-bottom:6px"><span>1 km</span><span>50 km</span></div>
+    <div class="lbl"><span data-i18n="service">Servizio</span></div>
+    <div class="seg full" id="modeSeg" style="margin-bottom:0"><button data-v="any" data-i18n="cheapest">Più basso</button><button data-v="self" data-i18n="self">Self</button><button data-v="served" data-i18n="served">Servito</button></div>
+  </div>
+</section>
+
+<section id="t-storico">
+  <div class="seg full fuelSeg"></div>
+  <select class="field" id="hWho" aria-label="Storico di" data-i18n-aria-label="history_of"></select>
+  <div class="card pad">
+    <div class="seg" id="hRange"><button data-v="30" class="on" data-i18n="d30">30 giorni</button><button data-v="90" data-i18n="d90">90 giorni</button><button data-v="180" data-i18n="d180">6 mesi</button></div>
+    <div id="hChart"></div>
+  </div>
+  <div class="grid" id="hTiles"></div>
+  <div id="hDays"></div>
+</section>
+
+<section id="t-medie">
+  <div class="seg full fuelSeg"></div>
+  <div class="grid" id="aTiles"></div>
+  <div id="aList"></div>
+</section>
+
+<section id="t-dettagli">
+  <h2 data-i18n="price_data">Dati dei prezzi</h2>
+  <div class="card pad">
+    <div id="dataBox"></div>
+    <button class="btn" id="refresh"></button>
+    <p style="margin-top:12px" data-i18n="auto_update_text">I prezzi si aggiornano da soli circa ogni 12 ore, anche con l'app chiusa, e quando apri l'app. Il Ministero pubblica i dati una volta al giorno, quindi non sono in tempo reale.</p>
+  </div>
+  <h2 data-i18n="tank">Serbatoio</h2>
+  <div class="card pad">
+    <div class="lbl"><span data-i18n="full_tank">Litri di un pieno</span><b id="tankVal"></b></div>
+    <input type="range" class="sl" id="tank" min="10" max="100" step="5" aria-label="Litri di un pieno" data-i18n-aria-label="full_tank">
+    <p data-i18n="tank_text">Serve a calcolare quanto risparmi su un pieno.</p>
+  </div>
+  <h2 translate="no">Language · Lingua</h2>
+  <div class="card pad" translate="no">
+    <div class="seg full" id="langSeg" style="margin-bottom:0"><button data-v="auto" data-i18n="auto">Automatica</button><button data-v="it">Italiano</button><button data-v="en">English</button></div>
+  </div>
+  <h2 data-i18n="appearance">Aspetto</h2>
+  <div class="card pad">
+    <div class="seg full" id="themeSeg" style="margin-bottom:12px"><button data-v="auto" data-i18n="auto_theme">Automatico</button><button data-v="light" data-i18n="theme_light">Chiaro</button><button data-v="dark" data-i18n="theme_dark">Scuro</button><button data-v="amoled">Amoled</button><button data-v="dynamic" data-i18n="theme_dynamic">Dinamico</button></div>
+    <p id="dynNote" hidden data-i18n="dynamic_note">Dinamico richiede Android 12 o superiore.</p>
+    <p data-i18n="theme_text">Automatico segue il tema di Android. Dinamico usa i colori del tuo sfondo.</p>
+  </div>
+  <h2 data-i18n="info">Informazioni</h2>
+  <div class="card pad">
+    <p data-i18n="info_text">I prezzi sono quelli comunicati dai gestori al Ministero delle Imprese e del Made in Italy (dati aperti, licenza IODL 2.0). Fuelly non è un'app del Ministero. Fa fede il prezzo esposto alla pompa. Le distanze sono in linea d'aria.</p>
+    <p style="margin-top:8px" data-i18n="privacy_text">Nessuna pubblicità e nessun tracciamento: posizione, preferiti e storico restano sul telefono.</p>
+    <button class="btn sec" id="source" data-i18n="open_source">Apri la fonte dei dati</button>
+    <p id="ver" style="margin-top:12px;text-align:center"></p>
+  </div>
+</section>
+
+<nav>
+  <button class="on" data-tab="vicino" data-title="Fuelly" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
+  <button data-tab="cerca" data-title="Cerca" data-i18n-data-title="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span data-i18n="search">Cerca</span></button>
+  <button data-tab="storico" data-title="Storico" data-i18n-data-title="history"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span data-i18n="history">Storico</span></button>
+  <button data-tab="medie" data-title="Medie in Italia" data-i18n-data-title="averages_long"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span data-i18n="averages">Medie</span></button>
+  <button data-tab="dettagli" data-title="Dettagli" data-i18n-data-title="details"><svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg><span data-i18n="details">Dettagli</span></button>
+</nav>
+<div class="ov" id="dlg" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dT" tabindex="-1">
+    <h3 id="dT"></h3>
+    <div class="dbody" id="dBody"></div>
+    <div class="nbtns"><button id="dGo" data-i18n="navigate">Portami lì</button><button class="alt" id="dFav"></button></div>
+    <button class="lnk" id="dClose" data-i18n="close">Chiudi</button>
+  </div>
+</div>
+<script src="i18n.js"></script>
+<script>
+applyI18n();
+var el = function(id){ return document.getElementById(id); };
+var A = window.app, S = {}, sort = 'price', hRange = 30, hWho = 0, openId = 0, qText = '';
+var FUELS = ['benzina', 'gasolio', 'hvo', 'gpl', 'metano'];
+function parse(s){ try { return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function num(v, d){ return v.toLocaleString(LOC, {minimumFractionDigits: d, maximumFractionDigits: d}); }
+function euro(v){ return num(v, 3); }
+function unit(){ return S.fuel === 'metano' ? '€/kg' : '€/L'; }
+function dist(k){ return k < 1 ? Math.max(10, Math.round(k * 100) * 10) + ' m' : num(k, k < 10 ? 1 : 0) + ' km'; }
+// Le date dei dati sono giorni, senza ora: si leggono a mezzogiorno per non cambiare giorno con il fuso.
+function dayOf(d){ return new Date(d + 'T12:00:00'); }
+function shortDay(d){ return dayOf(d).toLocaleDateString(LOC, {day: 'numeric', month: 'short'}); }
+function longDay(d){ return dayOf(d).toLocaleDateString(LOC, {day: 'numeric', month: 'long', year: 'numeric'}); }
+function isFav(id){ return (S.favorites || []).indexOf(id) >= 0; }
+function tabNow(){ return document.querySelector('nav button.on').dataset.tab; }
+
+// Barra in basso: ogni scheda ha il suo titolo grande.
+var tabs = [].slice.call(document.querySelectorAll('nav button'));
+function openTab(b, dir){
+  tabs.forEach(function(x){ x.classList.toggle('on', x === b); });
+  [].forEach.call(document.querySelectorAll('section'), function(x){ x.classList.toggle('on', x.id === 't-' + b.dataset.tab); });
+  el('title').textContent = el('bar').textContent = b.dataset.title;
+  window.scrollTo(0, 0);
+  if (el('title').animate) el('title').animate([{opacity: 0, transform: 'translateY(-50%) scale(.94)'}, {opacity: 1, transform: 'translateY(-50%)'}], {duration: 240, easing: 'ease-out'});
+  draw();
+  // Con lo swipe la scheda entra scorrendo dal lato da cui si arriva.
+  var sec = el('t-' + b.dataset.tab);
+  if (dir && sec.animate){
+    sec.animate([{transform: 'translateX(' + dir * 36 + 'px)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 220, easing: 'ease-out'});
+  }
+  // La barra in basso segue la scheda attiva.
+  if (b.scrollIntoView) b.scrollIntoView({inline: 'nearest', block: 'nearest'});
+}
+tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
+
+// Swipe a sinistra/destra per passare alla scheda dopo/prima. Non vale dove si trascina
+// già qualcosa (cursori, grafico) né sui bordi dello schermo (gesti di Android).
+(function(){
+  var start = null;
+  document.addEventListener('touchstart', function(e){
+    var t = e.touches[0];
+    var skip = !el('dlg').hidden || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .chart, nav')) ||
+      t.clientX < 24 || t.clientX > window.innerWidth - 24;
+    start = skip ? null : {x: t.clientX, y: t.clientY, t: Date.now()};
+  }, {passive: true});
+  document.addEventListener('touchend', function(e){
+    if (!start) return;
+    var t = e.changedTouches[0], dx = t.clientX - start.x, dy = t.clientY - start.y, fast = Date.now() - start.t < 700;
+    start = null;
+    if (!fast || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    var i = tabs.findIndex(function(x){ return x.classList.contains('on'); });
+    var next = tabs[i + (dx < 0 ? 1 : -1)];
+    if (next) openTab(next, dx < 0 ? 1 : -1);
+  }, {passive: true});
+  document.addEventListener('touchcancel', function(){ start = null; }, {passive: true});
+})();
+// Il titolo si riduce mentre si scorre: sfuma il grande e compare il piccolo, ancorato al bordo
+// dell'intestazione che si accorcia insieme alla lista.
+(function(){
+  var hdr = el('hdr'), big = el('title'), small = el('bar'), hx = 220, hc = 60;
+  function paint(){
+    var delta = hx - hc, p = Math.min(1, Math.max(0, window.scrollY) / delta), h = hx - delta * p;
+    hdr.style.height = h + 'px';
+    big.style.top = (h * 0.5) + 'px';
+    big.style.opacity = Math.max(0, 1 - p / 0.55).toFixed(3);
+    small.style.opacity = Math.min(1, Math.max(0, (p - 0.25) / 0.6)).toFixed(3);
+  }
+  function layout(){
+    hx = Math.round(Math.max(190, Math.min(280, window.innerHeight * 0.27)));
+    document.documentElement.style.setProperty('--hx', hx + 'px');
+    paint();
+  }
+  window.addEventListener('scroll', paint, {passive: true});
+  window.addEventListener('resize', layout);
+  layout();
+})();
+// ---- Feedback aptico degli slider: un tick leggero per ogni valore cambiato dall'utente, un po' più forte a 0, 50 e 100 (lo sceglie Java).
+// ---- Elenchi
+var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.8z"/></svg>';
+function title(s){ return s.brand && !/^pompe bianche$/i.test(s.brand) ? s.brand : (s.name || t('unbranded')); }
+function where(s){ return s.address + (s.town ? ', ' + s.town + (s.prov ? ' (' + s.prov + ')' : '') : ''); }
+function item(s){
+  var f = isFav(s.id), sub = [];
+  if (s.km !== undefined) sub.push(dist(s.km));
+  if (s.highway) sub.push(t('highway'));
+  sub.push(where(s));
+  return '<div class="app tap' + (f ? ' fav' : '') + '" role="button" tabindex="0" data-id="' + s.id + '"><div class="ph" aria-hidden="true">' + esc(title(s).charAt(0).toUpperCase()) + '</div>' +
+    '<div class="mid"><div class="nm">' + esc(title(s)) + '</div><div class="ad">' + esc(sub.join(' · ')) + '</div></div>' +
+    '<div class="val"><b class="pr">' + (s.price === undefined ? '–' : euro(s.price)) + '</b><span>' + (s.price === undefined ? t('n_a') : t(s.self ? 'self_l' : 'served_l')) + '</span></div>' +
+    '<button class="star' + (f ? ' on' : '') + '" data-star="' + s.id + '" aria-pressed="' + f + '" aria-label="' + esc(t('favorite')) + '">' + STAR + '</button></div>';
+}
+function msg(k){ return '<p class="msg">' + t(k) + '</p>'; }
+function tile(k, v, wide){ return '<div class="tile"' + (wide ? ' style="grid-column:1/-1"' : '') + '><span>' + t(k) + '</span><b class="pr">' + v + '</b></div>'; }
+document.addEventListener('click', function(e){
+  var s = e.target.closest('[data-star]');
+  if (s){ A.toggleFavorite(+s.dataset.star); draw(); return; }
+  var town = e.target.closest('[data-town]');
+  if (town){
+    var w = towns[+town.dataset.town];
+    A.setTown(w.name + (w.prov ? ' (' + w.prov + ')' : ''), w.lat, w.lon);
+    el('q').value = qText = '';
+    openTab(tabs[0], -1);
+    return;
+  }
+  var r = e.target.closest('[data-id]');
+  if (r){ openStation(+r.dataset.id); return; }
+  var a = e.target.closest('[data-act]');
+  if (a && a.dataset.act === 'gps') A.useGps();
+  if (a && a.dataset.act === 'town'){ openTab(tabs[1], 1); el('q').focus(); }
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape') closeDialog();
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role=button]')){ e.preventDefault(); e.target.click(); }
+});
+
+// ---- Pulsanti a scelta
+function seg(box, now, pick){
+  [].forEach.call(box.querySelectorAll('button'), function(b){
+    b.classList.toggle('on', b.dataset.v === String(now));
+    b.setAttribute('aria-pressed', b.dataset.v === String(now));
+    b.onclick = function(){ pick(b.dataset.v); };
+  });
+}
+[].forEach.call(document.querySelectorAll('.fuelSeg'), function(b){
+  b.innerHTML = FUELS.map(function(f){ return '<button data-v="' + f + '">' + t(f) + '</button>'; }).join('');
+});
+
+// ---- Schede
+function draw(){
+  S = parse(A && A.state()) || {};
+  [].forEach.call(document.querySelectorAll('.fuelSeg'), function(b){ seg(b, S.fuel, function(v){ A.set('fuel', v); draw(); }); });
+  drawNote();
+  ({vicino: drawNear, cerca: drawSearch, storico: drawHistory, medie: drawAverages, dettagli: drawDetails})[tabNow()]();
+}
+// Riga sotto il titolo: solo se c'è qualcosa da sapere (niente posizione, errore, dati vecchi).
+function drawNote(){
+  var k = '', n = el('note'), bad = true;
+  var age = S.date ? Math.floor((Date.now() - dayOf(S.date)) / 86400000) : 0;
+  if (S.locationError) k = t('loc_' + S.locationError);
+  else if (!S.ready && S.error) k = t('err_' + S.error);
+  else if (S.ready && age > 3) k = t('old_data', longDay(S.date));
+  else if (S.ready && S.locating){ k = t('locating'); bad = false; }
+  n.hidden = !k; n.textContent = k; n.className = bad ? 'bad' : '';
+}
+function drawNear(){
+  var d = S.ready ? parse(A.near(sort)) : null, favs = S.ready && S.favorites.length ? parse(A.favorites()) || [] : [];
+  var ask = S.ready && !S.place && !S.locating;
+  el('askBox').hidden = !ask; el('heroBox').hidden = ask;
+  var b = d && d.best, p = el('pct'), hero = el('hero');
+  p.className = 'pr' + (b ? '' : ' none');
+  hero.classList.toggle('tap', !!b);
+  if (b) hero.dataset.id = b.id; else delete hero.dataset.id;
+  if (b){
+    p.innerHTML = euro(b.price) + '<small>' + unit() + '</small>';
+    el('state').textContent = [t(b.self ? 'self' : 'served'), title(b), b.address, dist(b.km)].join(' · ');
+  } else {
+    p.textContent = t(!S.ready ? (S.busy ? 'downloading' : 'no_data') : S.locating && !S.place ? 'locating' : 'none_here');
+    el('state').textContent = !S.ready ? (S.busy ? t('first_download') : t('retry_details')) : S.place ? t('widen') : '';
+  }
+  // La barra va dal prezzo più basso al più alto della zona; si riempie fino alla media.
+  var range = b && d.max > d.min;
+  el('heroTrack').hidden = el('heroScale').hidden = !range;
+  el('heroTrack').style.display = el('heroScale').style.display = range ? '' : 'none';
+  if (range){
+    el('fill').style.width = (d.avg - d.min) / (d.max - d.min) * 100 + '%';
+    el('heroScale').innerHTML = '<span>' + t('min') + ' ' + euro(d.min) + '</span><span>' + t('avg') + ' ' + euro(d.avg) + '</span><span>' + t('max') + ' ' + euro(d.max) + '</span>';
+  }
+  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + '</div>' : '';
+  el('tiles').innerHTML = b ? tile('area_average', euro(d.avg)) + tile('saving', num((d.avg - b.price) * S.tank, 2) + ' €') +
+    tile('nearest', dist(d.nearest.km)) + tile('stations', d.count) : '';
+  el('listT').textContent = S.place ? t(S.place === 'gps' ? 'within_you' : 'within_town', S.radius, S.placeName) : t('stations');
+  // I preferiti sono già in cima: qui solo gli altri.
+  var rest = d ? d.list.filter(function(s){ return !isFav(s.id); }) : [];
+  el('list').innerHTML = rest.length ? rest.map(item).join('') : msg(!S.ready ? (S.busy ? 'downloading' : 'no_data') : !S.place ? 'choose_area' : d && d.count ? 'only_favorites' : 'none_here');
+  seg(el('sortSeg'), sort, function(v){ sort = v; draw(); });
+}
+
+var towns = [], qTimer = 0;
+el('q').oninput = function(){ clearTimeout(qTimer); qTimer = setTimeout(function(){ qText = el('q').value.trim(); drawFound(); }, 200); };
+function drawFound(){
+  var r = qText.length > 1 && S.ready ? parse(A.search(qText)) : null, h = '';
+  towns = r ? r.towns : [];
+  if (r){
+    if (towns.length) h += '<h2>' + t('towns') + '</h2><div class="card">' + towns.map(function(w, i){
+      return '<div class="row" role="button" tabindex="0" data-town="' + i + '"><span>' + esc(w.name) + (w.prov ? ' (' + esc(w.prov) + ')' : '') + '</span><b>' + t('n_stations', w.n) + '</b></div>';
+    }).join('') + '</div>';
+    if (r.stations.length) h += '<h2>' + t('stations') + (r.found > r.stations.length ? ' · ' + t('first_of', r.stations.length, r.found) : '') + '</h2><div class="card">' + r.stations.map(item).join('') + '</div>';
+    if (!h) h = '<div class="card">' + msg('nothing_found') + '</div>';
+  } else if (!S.ready) h = '<div class="card">' + msg(S.busy ? 'downloading' : 'no_data') + '</div>';
+  el('found').innerHTML = h;
+}
+function slide(id, key, show){
+  var i = el(id);
+  i.oninput = function(){ i.style.setProperty('--f', (i.value - i.min) / (i.max - i.min)); show(i.value); };
+  i.onchange = function(){ A.set(key, i.value); S[key] = +i.value; };
+  return function(){ if (document.activeElement !== i || i.value !== String(S[key])){ i.value = S[key]; i.oninput(); } };
+}
+var setRad = slide('rad', 'radius', function(v){ el('radVal').textContent = v + ' km'; });
+var setTank = slide('tank', 'tank', function(v){ el('tankVal').textContent = v + ' L'; });
+function drawSearch(){
+  drawFound();
+  el('placeVal').textContent = S.locating ? t('locating') : S.place === 'gps' ? t('my_position') : S.placeName || t('not_chosen');
+  el('locSet').hidden = S.locationError !== 'denied' && S.locationError !== 'off';
+  setRad();
+  seg(el('modeSeg'), S.mode, function(v){ A.set('mode', v); draw(); });
+}
+el('locSet').onclick = function(){ A.openSettings(); };
+
+// ---- Storico
+var H = {};                      // risposte già arrivate, per distributore e carburante; si svuota quando cambiano i dati
+function hKey(id){ return id + '|' + S.fuel + '/' + S.mode; }
+function askHistory(id){ if (!H[hKey(id)]){ H[hKey(id)] = 'wait'; A.loadHistory(id); } return H[hKey(id)]; }
+window.showHistory = function(id, sel, list){
+  H[id + '|' + sel] = list;
+  if (openId === id && el('dHist')) paintChart(el('dHist'), H[hKey(id)], 90);
+  if (tabNow() === 'storico' && id === hWho) drawHistory();
+};
+function drawHistory(){
+  var favs = S.ready ? parse(A.favorites()) || [] : [], w = el('hWho');
+  if (hWho && !favs.some(function(s){ return s.id === hWho; })) hWho = 0;
+  w.innerHTML = '<option value="0">' + t('italy_average') + '</option>' + favs.map(function(s){ return '<option value="' + s.id + '">★ ' + esc(title(s) + ' · ' + s.address) + '</option>'; }).join('');
+  w.value = hWho;
+  w.onchange = function(){ hWho = +w.value; drawHistory(); };
+  seg(el('hRange'), hRange, function(v){ hRange = +v; drawHistory(); });
+  var all = askHistory(hWho), pts = paintChart(el('hChart'), all, hRange), h = '';
+  if (pts.length > 1){
+    var v = pts.map(function(p){ return p.v; }), diff = v[v.length - 1] - v[0];
+    h = tile('lowest', euro(Math.min.apply(0, v))) + tile('highest', euro(Math.max.apply(0, v))) + tile('change', (diff > 0.0005 ? '+' : '') + euro(diff) + ' ' + unit(), true);
+  }
+  el('hTiles').innerHTML = h;
+  el('hDays').innerHTML = pts.length ? '<h2>' + t('last_days') + '</h2><div class="card">' + pts.slice(-14).reverse().map(function(p){
+    return '<div class="row"><span>' + shortDay(p.d) + '</span><b class="pr">' + euro(p.v) + '</b></div>';
+  }).join('') + '</div>' : '';
+}
+// Disegna la linea dei prezzi in "box" e restituisce i punti del periodo. Tocca o trascina per leggere un giorno.
+function paintChart(box, all, days){
+  if (!all || all === 'wait'){ box.innerHTML = msg('reading'); return []; }
+  var end = S.date ? +dayOf(S.date) : Date.now();
+  var pts = all.map(function(p){ return {d: p.d, v: p.v, t: +dayOf(p.d)}; }).filter(function(p){ return p.t > end - days * 86400000 - 1; });
+  if (pts.length < 2){ box.innerHTML = '<p class="msg">' + (pts.length ? t('history_starts', longDay(pts[0].d)) : t('history_empty')) + '</p>'; return pts; }
+  var W = 340, HH = 176, L = 40, R = 10, T = 10, B = 22, last = pts[pts.length - 1];
+  var lo = Math.min.apply(0, pts.map(function(p){ return p.v; })), hi = Math.max.apply(0, pts.map(function(p){ return p.v; }));
+  var step = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1].filter(function(s){ return (hi - lo) / s <= 3; })[0] || 1;
+  lo = Math.floor(lo / step + 1e-6) * step; hi = Math.ceil(hi / step - 1e-6) * step;
+  if (hi - lo < step / 2){ lo -= step; hi += step; }
+  function X(t){ return L + (t - pts[0].t) / (last.t - pts[0].t) * (W - L - R); }
+  function Y(v){ return T + (hi - v) / (hi - lo) * (HH - T - B); }
+  var g = '', y;
+  for (var i = 0; (y = lo + i * step) < hi + step / 2; i++) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(y).toFixed(1) + '" y2="' + Y(y).toFixed(1) + '" stroke="var(--line)"/><text x="' + (L - 6) + '" y="' + (Y(y) + 3.5).toFixed(1) + '" text-anchor="end">' + num(y, step < 0.01 ? 3 : 2) + '</text>';
+  g += '<text x="' + L + '" y="' + (HH - 5) + '">' + shortDay(pts[0].d) + '</text><text x="' + (W - R) + '" y="' + (HH - 5) + '" text-anchor="end">' + shortDay(last.d) + '</text>';
+  var path = pts.map(function(p, i){ return (i ? 'L' : 'M') + X(p.t).toFixed(1) + ',' + Y(p.v).toFixed(1); }).join('');
+  box.innerHTML = '<div class="cread pr"></div><svg class="chart" viewBox="0 0 ' + W + ' ' + HH + '" role="img" aria-label="' + esc(t('chart_label')) + '">' + g +
+    '<path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<line class="cv" y1="' + T + '" y2="' + (HH - B) + '" stroke="var(--muted)" stroke-dasharray="3 3" display="none"/><circle r="4.500" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/></svg>';
+  var svg = box.querySelector('svg'), read = box.querySelector('.cread'), cv = box.querySelector('.cv'), dot = box.querySelector('circle');
+  function show(p, on){
+    read.innerHTML = euro(p.v) + ' ' + unit() + ' <small>· ' + shortDay(p.d) + '</small>';
+    dot.setAttribute('cx', X(p.t)); dot.setAttribute('cy', Y(p.v));
+    cv.setAttribute('x1', X(p.t)); cv.setAttribute('x2', X(p.t));
+    if (on) cv.removeAttribute('display'); else cv.setAttribute('display', 'none');
+  }
+  function at(e){
+    var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, best = pts[0];
+    pts.forEach(function(p){ if (Math.abs(X(p.t) - x) < Math.abs(X(best.t) - x)) best = p; });
+    show(best, true);
+  }
+  svg.onpointerdown = svg.onpointermove = at;
+  svg.onpointerleave = svg.onpointercancel = function(){ show(last, false); };
+  show(last, false);
+  return pts;
+}
+
+// ---- Medie
+function drawAverages(){
+  var d = S.ready ? parse(A.averages()) : null;
+  function v(m){ return m && m.n ? euro(m.avg) : t('n_a'); }
+  function table(k, list){
+    return list.length ? '<h2>' + t(k) + '</h2><div class="card">' + list.map(function(r){ return '<div class="row"><span>' + esc(r.name) + '</span><b class="pr">' + euro(r.avg) + '</b></div>'; }).join('') + '</div>' : '';
+  }
+  el('aTiles').innerHTML = d ? tile('self', v(d.self)) + tile('served', v(d.served)) + tile('roads', v(d.road)) + tile('highways', v(d.highway)) : '';
+  el('aList').innerHTML = d ? '<p class="sub">' + t('averages_text', unit()) + '</p>' + table('by_region', d.regions) + table('by_brand', d.brands)
+    : '<div class="card">' + msg(S.busy ? 'downloading' : 'no_data') + '</div>';
+}
+
+// ---- Dettagli
+function drawDetails(){
+  function row(k, v){ return '<div class="row"><span>' + t(k) + '</span><b>' + v + '</b></div>'; }
+  el('dataBox').innerHTML = row('prices_of', S.date ? longDay(S.date) : t('n_a')) + row('stations', S.stations ? num(S.stations, 0) : t('n_a')) +
+    row('last_check', S.checked ? new Date(S.checked).toLocaleString(LOC, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : t('never')) +
+    (S.error ? '<p style="color:var(--low);font-size:14px;padding-bottom:8px">' + t('err_' + S.error) + '</p>' : '');
+  el('refresh').textContent = t(S.busy ? 'updating' : 'update_now');
+  el('refresh').disabled = !!S.busy;
+  setTank();
+  el('ver').textContent = 'Fuelly ' + (S.version || '');
+  seg(el('langSeg'), A.getLangPref(), function(v){ A.setLang(v); });
+  seg(el('themeSeg'), A.getTheme(), function(v){ A.setTheme(v); applyTheme(v); drawDetails(); });
+  el('dynNote').hidden = !!A.dynamicSupported();
+}
+el('refresh').onclick = function(){ el('refresh').disabled = true; A.refresh(); };
+el('source').onclick = function(){ A.openSource(); };
+window.themeChanged = function(){ applyTheme(A.getTheme()); };
+
+// ---- Scheda di un distributore
+var lastFocus = null;
+function openStation(id){
+  if (!openId) lastFocus = document.activeElement;
+  openId = id;
+  if (!drawStation()){ openId = 0; return; }
+  if (el('dlg').hidden){ el('dlg').hidden = false; A.dialogOpen(true); el('dBody').scrollTop = 0; document.querySelector('.dlg').focus(); }
+}
+function drawStation(){
+  var s = parse(A.station(openId));
+  if (!s) return false;
+  el('dT').textContent = title(s);
+  var sub = [where(s)];
+  if (s.km !== undefined) sub.push(dist(s.km));
+  if (s.highway) sub.push(t('highway'));
+  el('dBody').innerHTML = '<p>' + esc(sub.join(' · ')) + '</p>' + (s.name && s.name !== title(s) ? '<p>' + esc(s.name) + '</p>' : '') +
+    (s.prices.length ? s.prices.map(function(p){
+      return '<div class="row"><span>' + esc(p.fuel) + ' · ' + t(p.self ? 'self_l' : 'served_l') + '<small' + (p.doubt ? ' class="old"' : '') + '>' + t(p.doubt ? 'doubt' : 'reported', esc(p.when.slice(0, 16))) +
+        '</small></span><b class="pr">' + euro(p.price) + (p.metano ? ' €/kg' : '') + '</b></div>';
+    }).join('') : msg('no_prices')) + '<h4>' + t('history_fuel', t(S.fuel)) + '</h4><div class="chartBox" id="dHist"></div>';
+  paintChart(el('dHist'), askHistory(openId), 90);
+  el('dFav').textContent = t(isFav(openId) ? 'remove_favorite' : 'add_favorite');
+  return true;
+}
+window.closeDialog = function(){
+  if (!openId) return;
+  openId = 0; el('dlg').hidden = true; el('dBody').innerHTML = ''; A.dialogOpen(false);
+  if (lastFocus && lastFocus.focus) lastFocus.focus({preventScroll: true});
+};
+el('dClose').onclick = closeDialog;
+el('dlg').onclick = function(e){ if (e.target === el('dlg')) closeDialog(); };
+el('dGo').onclick = function(){ A.navigate(openId); };
+el('dFav').onclick = function(){ A.toggleFavorite(openId); draw(); drawStation(); };
+
+// Java lo chiama quando cambiano dati, posizione o stato dell'aggiornamento.
+var lastDate = null;
+window.changed = function(){
+  draw();
+  if (S.date !== lastDate || !S.busy) { lastDate = S.date; H = {}; if (tabNow() === 'storico') drawHistory(); }
+};
+if (/dettagli/.test(location.hash)) openTab(tabs[4], 0); else draw();
+</script>
+</body>
+</html>

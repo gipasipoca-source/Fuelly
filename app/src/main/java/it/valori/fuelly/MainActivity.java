@@ -1,0 +1,488 @@
+package it.valori.fuelly;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.drawable.ColorDrawable;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Mostra la pagina inclusa nell'app e le passa prezzi, posizione e impostazioni. */
+public class MainActivity extends Activity {
+    private static final String PAGE = "file:///android_asset/index.html";
+    private static final String SOURCE = "https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti";
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    /** Lo storico si legge su un thread suo, per non fermare la pagina. */
+    private final ExecutorService files = Executors.newSingleThreadExecutor();
+    private WebView web;
+    private Settings settings;
+    private volatile boolean locating;
+    /** Perché la posizione non c'è: "denied", "off" o "timeout"; vuoto se tutto bene. */
+    private volatile String locationError = "";
+    private boolean dialog;
+    private Object backCallback;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        settings = new Settings(this);
+        web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        // La pagina è solo quella inclusa nell'app: non carica niente dalla rete.
+        web.addJavascriptInterface(new Bridge(), "app");
+        web.loadUrl(PAGE);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (Build.VERSION.SDK_INT >= 35) {
+            // Da Android 15 la finestra va sotto le barre di sistema: qui si lascia lo spazio alle barre e alla tastiera.
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets b = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(b.left, b.top, b.right, b.bottom);
+                return WindowInsets.CONSUMED;
+            });
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
+        setContentView(root);
+        applyChrome();
+        Store.listen(this::changed);
+        UpdateJob.schedule(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        applyChrome();
+        web.evaluateJavascript("window.themeChanged && themeChanged()", null);
+        Store.refresh(this, false, null);
+        if ("gps".equals(settings.placeKind()) && allowed()) locate();
+    }
+
+    @Override
+    protected void onDestroy() {
+        Store.listen(null);
+        stopLocating();
+        files.shutdown();
+        web.destroy();
+        super.onDestroy();
+    }
+
+    /** Dati, posizione o impostazioni cambiati: la pagina rilegge tutto. */
+    private void changed() {
+        main.post(() -> {
+            if (!isDestroyed()) web.evaluateJavascript("window.changed && changed()", null);
+        });
+    }
+
+    // ---- Tasto Indietro: con una finestra aperta nella pagina la chiude, altrimenti esce
+
+    private void dialogState(boolean open) {
+        if (dialog == open) return;
+        dialog = open;
+        if (Build.VERSION.SDK_INT >= 33) backCallback = Back33.set(this, open, backCallback);
+    }
+
+    private void closeDialog() {
+        web.evaluateJavascript("window.closeDialog && closeDialog()", null);
+    }
+
+    private static final class Back33 {
+        static Object set(MainActivity a, boolean open, Object old) {
+            android.window.OnBackInvokedDispatcher d = a.getOnBackInvokedDispatcher();
+            if (old != null) d.unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) old);
+            if (!open) return null;
+            android.window.OnBackInvokedCallback c = a::closeDialog;
+            d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, c);
+            return c;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    public void onBackPressed() {
+        if (dialog) closeDialog();
+        else super.onBackPressed();
+    }
+
+    // ---- Posizione: solo quando serve e solo mentre l'app è aperta; resta sul telefono
+
+    private boolean allowed() {
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private final LocationListener listener = new LocationListener() {
+        @Override
+        public void onLocationChanged(Location l) {
+            found(l);
+        }
+
+        // Su Android 10 questi metodi non hanno un corpo predefinito.
+        @Override
+        public void onProviderEnabled(String provider) {
+        }
+
+        @Override
+        public void onProviderDisabled(String provider) {
+        }
+
+        @Override
+        public void onStatusChanged(String provider, int status, Bundle extras) {
+        }
+    };
+    private final Runnable timeout = () -> {
+        stopLocating();
+        locationError = "timeout";
+        changed();
+    };
+
+    @SuppressLint("MissingPermission")
+    private void locate() {
+        if (locating) return;
+        LocationManager m = getSystemService(LocationManager.class);
+        Location last = null;
+        boolean any = false;
+        locationError = "";
+        if (m != null) {
+            for (String p : m.getProviders(true)) {
+                if (LocationManager.PASSIVE_PROVIDER.equals(p)) continue;
+                try {
+                    Location l = m.getLastKnownLocation(p);
+                    if (l != null && (last == null || l.getElapsedRealtimeNanos() > last.getElapsedRealtimeNanos())) last = l;
+                    m.requestLocationUpdates(p, 0, 0, listener, Looper.getMainLooper());
+                    any = true;
+                } catch (SecurityException | IllegalArgumentException e) {
+                    // il GPS chiede la posizione precisa: senza quel permesso si usano gli altri
+                }
+            }
+        }
+        if (!any) {
+            locationError = "off";
+        } else {
+            locating = true;
+            main.postDelayed(timeout, 25_000);
+            long age = last == null ? Long.MAX_VALUE : android.os.SystemClock.elapsedRealtimeNanos() - last.getElapsedRealtimeNanos();
+            if (age < 5 * 60_000_000_000L) {
+                found(last);
+                return;
+            }
+        }
+        changed();
+    }
+
+    private void found(Location l) {
+        stopLocating();
+        locationError = "";
+        settings.place("gps", "", l.getLatitude(), l.getLongitude());
+        changed();
+    }
+
+    private void stopLocating() {
+        locating = false;
+        main.removeCallbacks(timeout);
+        LocationManager m = getSystemService(LocationManager.class);
+        if (m != null) m.removeUpdates(listener);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (allowed()) {
+            locate();
+        } else {
+            locationError = "denied";
+            changed();
+        }
+    }
+
+    private void open(Intent i) {
+        try {
+            startActivity(i);
+        } catch (RuntimeException e) {
+            // nessuna app per aprirlo
+        }
+    }
+
+    // ---- Quello che la pagina può chiedere
+
+    private final class Bridge {
+        private String orEmpty(Answer a) {
+            Prices db = Store.db;
+            try {
+                Object o = db == null ? null : a.from(db);
+                return o == null ? "" : o.toString();
+            } catch (JSONException e) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public String state() {
+            Prices db = Store.db;
+            try {
+                JSONObject o = new JSONObject().put("fuel", settings.fuel()).put("mode", settings.mode()).put("radius", settings.radius())
+                        .put("tank", settings.tank()).put("place", settings.placeKind()).put("placeName", settings.placeName())
+                        .put("favorites", new JSONArray(settings.favorites())).put("locating", locating).put("locationError", locationError)
+                        .put("busy", Store.busy).put("error", Store.error).put("checked", Store.checked(MainActivity.this))
+                        .put("ready", db != null)
+                        .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+                if (db != null) o.put("date", db.date).put("stations", db.stations.size());
+                return o.toString();
+            } catch (JSONException | PackageManager.NameNotFoundException e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean set(String key, String value) {
+            return settings.set(key, value);
+        }
+
+        @JavascriptInterface
+        public String near(String sort) {
+            if (Double.isNaN(settings.lat())) return "";
+            return orEmpty(db -> Engine.near(db, settings.fuel(), settings.mode(), settings.lat(), settings.lon(), settings.radius(), sort, 50));
+        }
+
+        @JavascriptInterface
+        public String search(String q) {
+            return orEmpty(db -> Engine.search(db, q == null ? "" : q, settings.fuel(), settings.mode(), settings.lat(), settings.lon()));
+        }
+
+        @JavascriptInterface
+        public String favorites() {
+            return orEmpty(db -> Engine.pick(db, settings.favorites(), settings.fuel(), settings.mode(), settings.lat(), settings.lon()));
+        }
+
+        @JavascriptInterface
+        public String station(int id) {
+            return orEmpty(db -> Engine.station(db, id, settings.lat(), settings.lon()));
+        }
+
+        @JavascriptInterface
+        public String averages() {
+            return orEmpty(db -> Engine.averages(db, settings.fuel(), settings.mode()));
+        }
+
+        /** Storico di un distributore, o media d'Italia con id 0; la risposta arriva a showHistory() nella pagina (sono molti file da leggere). */
+        @JavascriptInterface
+        public void loadHistory(int id) {
+            String fuel = settings.fuel(), mode = settings.mode();
+            files.execute(() -> {
+                String json;
+                try {
+                    json = History.read(Store.history(MainActivity.this), id, fuel, mode).toString();
+                } catch (JSONException e) {
+                    json = "[]";
+                }
+                String answer = "window.showHistory && showHistory(" + id + "," + JSONObject.quote(fuel + "/" + mode) + "," + json + ")";
+                main.post(() -> {
+                    if (!isDestroyed()) web.evaluateJavascript(answer, null);
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public boolean toggleFavorite(int id) {
+            return settings.toggleFavorite(id);
+        }
+
+        @JavascriptInterface
+        public void setTown(String name, double lat, double lon) {
+            if (name == null || Double.isNaN(lat) || Double.isNaN(lon)) return;
+            settings.place("town", name, lat, lon);
+            locationError = "";
+            main.post(MainActivity.this::stopLocating);
+        }
+
+        /** Usa la posizione del telefono; se il permesso manca lo chiede (se Android non lo chiede più, la pagina propone le impostazioni). */
+        @JavascriptInterface
+        public void useGps() {
+            main.post(() -> {
+                if (allowed()) locate();
+                else requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+            });
+        }
+
+        @JavascriptInterface
+        public void openSettings() {
+            open("off".equals(locationError) ? new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                    : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+        }
+
+        /** Aggiornamento manuale: controlla subito. */
+        @JavascriptInterface
+        public void refresh() {
+            Store.refresh(MainActivity.this, true, null);
+        }
+
+        /** Apre l'app di mappe scelta dall'utente. */
+        @JavascriptInterface
+        public void navigate(int id) {
+            Prices db = Store.db;
+            Prices.Station s = db == null ? null : db.stations.get(id);
+            if (s == null) return;
+            String where = Double.isNaN(s.lat) ? s.address + ", " + s.town + " " + s.prov
+                    : String.format(Locale.ROOT, "%.6f,%.6f(%s)", s.lat, s.lon, s.brand);
+            open(new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(where))));
+        }
+
+        @JavascriptInterface
+        public void openSource() {
+            open(new Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE)));
+        }
+
+        @JavascriptInterface
+        public void dialogOpen(boolean open) {
+            main.post(() -> dialogState(open));
+        }
+
+        @JavascriptInterface
+        public String getLang() {
+            return Lang.get(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String getLangPref() {
+            return Lang.pref(MainActivity.this);
+        }
+
+        /** Cambia lingua e ricarica la pagina, riaprendo Dettagli. */
+        @JavascriptInterface
+        public void setLang(String lang) {
+            if (Lang.set(MainActivity.this, lang)) main.post(() -> web.loadUrl(PAGE + "?v=" + System.nanoTime() + "#dettagli"));
+        }
+
+        @JavascriptInterface
+        public String getTheme() {
+            return Theme.get(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setTheme(String theme) {
+            if (theme == null || !Theme.valid(theme)) return;
+            Theme.set(MainActivity.this, theme);
+            main.post(MainActivity.this::applyChrome);
+        }
+
+        @JavascriptInterface
+        public boolean isNight() {
+            return Theme.night(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean dynamicSupported() {
+            return Build.VERSION.SDK_INT >= DynamicColors.MIN_SDK;
+        }
+
+        @JavascriptInterface
+        public String getDynamicColors() {
+            DynamicColors.Result r = dynamicColors();
+            return r == null ? "" : r.json();
+        }
+    }
+
+    private interface Answer {
+        Object from(Prices db) throws JSONException;
+    }
+
+    // ---- Tema (come in Voltly)
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        applyChrome();
+        web.evaluateJavascript("window.themeChanged && themeChanged()", null);
+    }
+
+    private void applyChrome() {
+        boolean night = Theme.night(this);
+        int bg = night ? Theme.BG_DARK : Theme.BG_LIGHT;
+        if ("dynamic".equals(Theme.get(this))) {
+            // Dinamico: stesso sfondo della pagina; senza colori di sistema resta chiaro o scuro di Android (già impostato sopra).
+            DynamicColors.Result r = dynamicColors();
+            if (r != null) {
+                night = r.night;
+                bg = r.bg;
+            }
+        }
+        Window w = getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(bg));
+        w.setStatusBarColor(bg);
+        w.setNavigationBarColor(bg);
+        if (web != null) web.setBackgroundColor(bg);
+        // Icone delle barre scure su sfondo chiaro e viceversa.
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                c.setSystemBarsAppearance(night ? 0 : light, light);
+            }
+        } else {
+            View d = w.getDecorView();
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            d.setSystemUiVisibility(night ? d.getSystemUiVisibility() & ~light : d.getSystemUiVisibility() | light);
+        }
+    }
+
+    /**
+     * Colori Material You di Android 12+ (android.R.color.system_accent1/accent2/neutral1/neutral2_*), riletti a ogni richiesta:
+     * se l'utente cambia sfondo o tema di sistema, alla riapertura dell'app sono quelli nuovi. Null prima di Android 12
+     * o se i colori non ci sono.
+     */
+    private DynamicColors.Result dynamicColors() {
+        return DynamicColors.forDevice(Build.VERSION.SDK_INT, (group, tone) -> getResources().getColor(SYSTEM_COLORS[group][tone], getTheme()),
+                Theme.systemNight(this));
+    }
+
+    // Toni 0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000 di ogni gruppo (stesso ordine di DynamicColors).
+    private static final int[][] SYSTEM_COLORS = {
+            {android.R.color.system_accent1_0, android.R.color.system_accent1_10, android.R.color.system_accent1_50,
+                    android.R.color.system_accent1_100, android.R.color.system_accent1_200, android.R.color.system_accent1_300,
+                    android.R.color.system_accent1_400, android.R.color.system_accent1_500, android.R.color.system_accent1_600,
+                    android.R.color.system_accent1_700, android.R.color.system_accent1_800, android.R.color.system_accent1_900,
+                    android.R.color.system_accent1_1000},
+            {android.R.color.system_accent2_0, android.R.color.system_accent2_10, android.R.color.system_accent2_50,
+                    android.R.color.system_accent2_100, android.R.color.system_accent2_200, android.R.color.system_accent2_300,
+                    android.R.color.system_accent2_400, android.R.color.system_accent2_500, android.R.color.system_accent2_600,
+                    android.R.color.system_accent2_700, android.R.color.system_accent2_800, android.R.color.system_accent2_900,
+                    android.R.color.system_accent2_1000},
+            {android.R.color.system_neutral1_0, android.R.color.system_neutral1_10, android.R.color.system_neutral1_50,
+                    android.R.color.system_neutral1_100, android.R.color.system_neutral1_200, android.R.color.system_neutral1_300,
+                    android.R.color.system_neutral1_400, android.R.color.system_neutral1_500, android.R.color.system_neutral1_600,
+                    android.R.color.system_neutral1_700, android.R.color.system_neutral1_800, android.R.color.system_neutral1_900,
+                    android.R.color.system_neutral1_1000},
+            {android.R.color.system_neutral2_0, android.R.color.system_neutral2_10, android.R.color.system_neutral2_50,
+                    android.R.color.system_neutral2_100, android.R.color.system_neutral2_200, android.R.color.system_neutral2_300,
+                    android.R.color.system_neutral2_400, android.R.color.system_neutral2_500, android.R.color.system_neutral2_600,
+                    android.R.color.system_neutral2_700, android.R.color.system_neutral2_800, android.R.color.system_neutral2_900,
+                    android.R.color.system_neutral2_1000},
+    };
+}
