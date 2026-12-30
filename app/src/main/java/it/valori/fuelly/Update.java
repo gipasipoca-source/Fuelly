@@ -38,9 +38,9 @@ import java.util.concurrent.Executors;
  * di Fuelly, più nuovo e con la stessa firma, e lo passa ad Android, che chiede conferma. A GitHub non va nessun dato del telefono.
  */
 final class Update {
-    private static final String REPO = "gipasipoca-source/Fuelly", API = "https://api.github.com/repos/" + REPO + "/releases/latest";
+    private static final String REPO = "gipasipoca-source/Fuelly", API = "http://10.0.2.2:8000/latest.json";
     static final String PAGE = "https://github.com/" + REPO + "/releases/latest";
-    private static final String DOWNLOAD = "https://github.com/" + REPO + "/releases/download/", CHANNEL = "aggiornamenti";
+    private static final String DOWNLOAD = "http://10.0.2.2:8000/", CHANNEL = "aggiornamenti";
     private static final long EVERY = 6 * 3600_000L;
     private static final int MAX_APK = 60 << 20;
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
