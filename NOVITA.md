@@ -1,3 +1,2 @@
-- I preferiti in Vicino si riordinano a mano: tieni premuto un distributore e trascinalo dove vuoi. L'ordine resta salvato, e con un tocco torni a quello di prezzo.
-- L'avviso e il widget continuano a indicare il preferito più economico.
-- Su Android 10, 11 e 12 lo storico dei prezzi e i dati che ne dipendono ora si leggono correttamente.
+- In Storico "La mia auto" ora viene prima di "Prezzi" ed è la scheda che si apre.
+- Quando mancano ancora i prezzi più recenti del ministero, l'app ricontrolla più spesso.

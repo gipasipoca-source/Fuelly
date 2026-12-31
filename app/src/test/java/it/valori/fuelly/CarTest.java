@@ -263,6 +263,14 @@ public class CarTest {
     }
 
     @Test
+    public void knowsWhenPricesAreLate() {
+        java.time.LocalDate today = java.time.LocalDate.parse("2027-01-01");
+        assertTrue(Store.late("2026-12-30", today));
+        assertFalse("ieri è il più recente che esiste", Store.late("2026-12-31", today));
+        assertTrue(Store.late("", today));
+    }
+
+    @Test
     public void readsPlates() {
         assertEquals("ZZ 000 ZZ", Settings.plate(" zz000zz "));
         assertEquals("ZZ 000 ZZ", Settings.plate("ZZ-000 ZZ"));

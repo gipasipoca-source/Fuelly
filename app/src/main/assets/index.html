@@ -378,7 +378,7 @@ button.orderNote{color:var(--accent);font-weight:600}
 </section>
 
 <section id="t-storico">
-  <div class="seg full" id="hView" hidden><button data-v="prices" class="on" data-i18n="view_prices">Prezzi</button><button data-v="car" data-i18n="view_car">La mia auto</button></div>
+  <div class="seg full" id="hView" hidden><button data-v="car" class="on" data-i18n="view_car">La mia auto</button><button data-v="prices" data-i18n="view_prices">Prezzi</button></div>
   <div id="hCar" hidden>
     <div class="grid" id="jTiles"></div>
     <p class="sub" id="jNote"></p>
@@ -1342,7 +1342,7 @@ function drawAverages(){
 }
 
 // ---- La mia auto: consumo, costo, rifornimenti e scadenze
-var hView = 'prices', J = {};
+var hView = 'car', J = {};
 function money(v){ return num(v, 2) + ' €'; }
 function day(v, opt){ var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(LOC, opt || {day: 'numeric', month: 'short', year: 'numeric'}); }
 function iso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -1380,10 +1380,10 @@ function drawJournal(){
   J = parse(A.journal()) || {};
   var f = J.fills || [], any = J.linked || f.length;
   el('hView').hidden = !any;
-  if (!any) hView = 'prices';
-  seg(el('hView'), hView, function(v){ hView = v; window.scrollTo(0, 0); draw(); });
-  el('hCar').hidden = hView !== 'car'; el('hPrices').hidden = hView === 'car';
-  if (hView !== 'car') return false;
+  var view = any ? hView : 'prices';     // senza auto ci sono solo i prezzi
+  seg(el('hView'), view, function(v){ hView = v; window.scrollTo(0, 0); draw(); });
+  el('hCar').hidden = view !== 'car'; el('hPrices').hidden = view === 'car';
+  if (view !== 'car') return false;
   function spent(eur, l){ return !l ? '–' : (eur ? money(eur) : t('n_a')) + '<small style="display:block;color:var(--muted);font-size:12px;font-weight:600">' + num(l, 0) + ' L</small>'; }
   el('jTiles').innerHTML = tile('real_use', J.used ? num(J.used, 1) + '<small> L/100 km</small>' : '–') + tile('per_km', J.perKm ? num(J.perKm, 2) + '<small> €/km</small>' : '–') +
     tile('this_month', spent(J.month, J.monthLitres)) + tile('last_month', spent(J.before, J.beforeLitres));
