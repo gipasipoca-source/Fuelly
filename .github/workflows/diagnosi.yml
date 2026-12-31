@@ -23,6 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: |
           ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk new.apk
+          [ ${{ matrix.api }} = 30 ] && ./gradlew lintDebug > lint.log 2>&1; grep -hE "NewApi" -B2 app/build/reports/lint-results-debug.txt app/build/intermediates/lint_intermediate_text_report/debug/*/*.txt 2>/dev/null | head -40 | sed 's/^/HOST lint /'; tail -5 lint.log | sed 's/^/HOST lint /'; true
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -45,14 +46,7 @@ jobs:
           echo "$X<string name=\"lang\">it</string><string name=\"favorites\">1,2,3,4</string></map>" > settings.xml
           for f in car settings; do adb push $f.xml /data/local/tmp/$f.xml; done; adb shell chmod 644 /data/local/tmp/car.xml /data/local/tmp/settings.xml; adb shell run-as $P mkdir -p shared_prefs
           for f in car settings; do adb shell run-as $P cp /data/local/tmp/$f.xml shared_prefs/; done
-          adb shell am start -W -n $P/.HostActivity > /dev/null; sleep 9
-          riga() { adb logcat -d -s HOST | grep RIGHE | tail -1; }
-          pos() { L=$(riga); OY=$(echo "$L" | grep -oE '[0-9]+,[0-9]+ "RIGHE' | cut -d, -f2 | cut -d' ' -f1); R=$(echo "$L" | grep -oE '[0-9]+:[0-9]+:[0-9]+' | sed -n "$1p"); PX=$(echo $R | cut -d: -f2); PY=$(( $(echo $R | cut -d: -f3) + OY )); }
-          echo "HOST prima $(riga)"; shot prima-${{ matrix.api }}
-          m() { adb shell input motionevent $1 $2 $3; }
-          tira() { pos $1; A=$PX; B=$PY; pos $2; C=$PY; m DOWN $A $B; sleep 1; for k in 1 2 3 4 5 6; do m MOVE $A $((B+(C-B)*k/6)); done; [ -n "$3" ] && shot $3; m UP $A $C; sleep 2; }
-          tira 1 3 ${{ matrix.api }}; echo "HOST giu $(riga)"; tira 4 1; echo "HOST su $(riga)"; shot dopo-${{ matrix.api }}
-          pos 2; adb shell input draganddrop $PX $PY $PX $((PY+200)) 1500; sleep 2; echo "HOST dnd $(riga)"
-          adb logcat -d -s HOST | grep -E "console|ECC|errore" | cut -c1-200 | head -45
-          echo "HOST pid $(adb shell pidof $P)"; adb logcat -d | grep -E "$(adb shell pidof $P | tr -d '\r') .* (E|W) |FATAL|Process: $P|ANR in|Killing.*$P" | grep -v "I HOST" | cut -c1-210 | tail -25 | sed "s/^/HOST /"
+          adb shell am start -W -n $P/.HostActivity > /dev/null; sleep 9; shot ${{ matrix.api }}; sleep 22
+          adb logcat -d -s HOST | grep -E "prova|console|ECC|errore" | grep -v "EV touchmove" | cut -c1-330
+          adb logcat -d | grep -E "NoSuchMethod|FATAL|Java exception" | cut -c1-250 | head -5 | sed "s/^/HOST /"
           exit 0
