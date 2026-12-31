@@ -185,6 +185,10 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 .fillRow small{display:block;margin-top:3px;color:var(--muted);font-size:12px;font-weight:500}
 .fillRow b{font-weight:700}
 .fillRow>span:last-child{flex:none;text-align:right}
+.row b.ok{color:var(--ok)}.row b.bad{color:var(--low)}.row b.na{color:var(--muted)}
+.row span small{display:block;margin-top:3px;color:var(--muted);font-size:13px}
+#stAt{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+#myBmw{margin:0 0 10px}
 .row.due1 b{color:#c77700}.row.due2 b{color:var(--low)}
 .dlg label{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
 .dlg label .field.in{margin:6px 0 0;color:var(--text);font-size:16px}
@@ -310,6 +314,14 @@ small+.fillAt{margin-top:14px}
   </div>
   <div id="favBox"></div>
   <div id="carBox"></div>
+  <div id="stBox" hidden>
+    <h2 data-i18n="car_state">Stato dell'auto</h2>
+    <div class="card pad"><div id="stOpen"></div><small id="stAt"></small></div>
+    <h2 data-i18n="services">Scadenze</h2>
+    <div class="card" id="jDue"></div>
+    <button class="btn sec" id="myBmw" data-i18n="my_bmw">Apri My BMW</button>
+    <p class="sub" data-i18n="my_bmw_text">Per bloccare le porte, accendere la ventilazione o suonare il clacson dell'auto serve l'app di BMW: da qui i dati si possono solo leggere.</p>
+  </div>
   <div class="card pad" id="hero">
     <div id="heroBox">
       <div id="pct" class="pr">--</div>
@@ -359,8 +371,6 @@ small+.fillAt{margin-top:14px}
   <div id="hCar" hidden>
     <div class="grid" id="jTiles"></div>
     <p class="sub" id="jNote"></p>
-    <h2 data-i18n="services">Scadenze</h2>
-    <div class="card" id="jDue"></div>
     <div class="hh"><h2 data-i18n="fills">Rifornimenti</h2></div>
     <div class="card" id="jFills"></div>
     <button class="btn sec" id="jAdd" style="margin:0 0 14px" data-i18n="fill_add">Aggiungi un rifornimento</button>
@@ -766,6 +776,7 @@ function drawNear(){
     el('state').textContent = !S.ready ? (S.busy ? t('first_download') : t('retry_details')) : S.place ? t('widen') : '';
   }
   drawCar();
+  drawState();
   // I preferiti già scritti nella scheda dell'auto non si ripetono in cima.
   favs = favs.filter(function(s){ return S.fuel !== carShown.fuel || carShown.ids.indexOf(s.id) < 0; });
   // La barra va dal prezzo più basso al più alto della zona; si riempie fino alla media.
@@ -1222,6 +1233,33 @@ var hView = 'prices', J = {};
 function money(v){ return num(v, 2) + ' €'; }
 function day(v, opt){ var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(LOC, opt || {day: 'numeric', month: 'short', year: 'numeric'}); }
 function iso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+// Portiere, finestrini, cofano, portellone e scadenze, sotto la scheda dell'auto. Quello che l'auto non manda resta grigio: non vuol dire chiuso.
+function drawState(){
+  var c = parse(A.car()) || {}, g = c.groups || [], known = g.some(function(x){ return x.seen; });
+  J = parse(A.journal()) || {};
+  el('stBox').hidden = !(J.linked || (J.fills || []).length);
+  el('stOpen').innerHTML = !known ? '<p style="font-size:14px">' + t(c.linked ? 'open_never' : 'open_unlinked') + '</p>' : g.filter(function(x){ return x.seen || x.k !== 'sunroof'; }).map(function(x){
+    var n = x.open.length, half = n && x.open.every(function(o){ return o.half; }), small = '';
+    if (n && x.total > 1) small = x.open.map(function(o){ return t('at_' + o.at) + (o.half && !half ? ' (' + t('a_little') + ')' : ''); }).join(', ');
+    else if (!n && x.seen && x.seen < x.total) small = t('seen_of', x.seen, x.total);
+    return '<div class="row"><span>' + t('st_' + x.k) + (small ? '<small>' + small + '</small>' : '') + '</span><b class="' + (n ? 'bad' : x.seen ? 'ok' : 'na') + '">' +
+      (n ? t('st_' + x.k + (n > 1 ? '_opens' : '_open')) + (half ? ' ' + t('a_little') : '') : t(x.seen ? 'st_' + x.k + '_shut' : 'st_na')) + '</b></div>';
+  }).join('');
+  el('stAt').textContent = known && c.openAt ? t('open_at', ago(c.openAt)) : '';
+  drawDue();
+}
+el('myBmw').onclick = function(){ A.myBmw(); };
+function drawDue(){
+  var due = J.services || [];
+  el('jDue').innerHTML = due.map(function(x){
+    var v = [];
+    if (x.km !== undefined) v.push(x.km > 0 ? t('in_km', num(x.km, 0)) : t('overdue'));
+    if (x.date) v.push(x.days < 0 ? t('overdue_since', day(x.date + 'T12:00', {month: 'short', year: 'numeric'})) : x.days <= 60 ? t('in_days', x.days) : day(x.date + 'T12:00', {month: 'long', year: 'numeric'}));
+    return '<div class="row due' + x.level + '"><span>' + (x.kind ? t('due_' + x.kind) : esc(x.title)) + '</span><b>' + (v.join('<br>') || t(x.level ? 'due_soon' : 'due_ok')) + '</b></div>';
+  }).join('') + (due.some(function(x){ return x.kind === 'inspection' && x.date && !x.manual; }) ? '' :
+    '<button class="fillRow" id="jInsp"><span>' + t(J.inspection ? 'insp_change' : 'insp_set') + '<small>' + t('insp_text') + '</small></span><span aria-hidden="true">›</span></button>');
+  if (el('jInsp')) el('jInsp').onclick = askInspection;
+}
 function drawJournal(){
   J = parse(A.journal()) || {};
   var f = J.fills || [], any = J.linked || f.length;
@@ -1234,15 +1272,6 @@ function drawJournal(){
   el('jTiles').innerHTML = tile('real_use', J.used ? num(J.used, 1) + '<small> L/100 km</small>' : '–') + tile('per_km', J.perKm ? num(J.perKm, 2) + '<small> €/km</small>' : '–') +
     tile('this_month', spent(J.month, J.monthLitres)) + tile('last_month', spent(J.before, J.beforeLitres));
   el('jNote').textContent = (J.used ? t('use_since', num(J.km, 0), day(J.since + 'T12:00')) : t('use_wait', num(J.need, 0), num(J.kmSoFar || 0, 0))) + (J.life ? ' ' + t('use_life', num(J.life, 1)) : '');
-  var due = J.services || [];
-  el('jDue').innerHTML = due.map(function(x){
-    var v = [];
-    if (x.km !== undefined) v.push(x.km > 0 ? t('in_km', num(x.km, 0)) : t('overdue'));
-    if (x.date) v.push(x.days < 0 ? t('overdue_since', day(x.date + 'T12:00', {month: 'short', year: 'numeric'})) : x.days <= 60 ? t('in_days', x.days) : day(x.date + 'T12:00', {month: 'long', year: 'numeric'}));
-    return '<div class="row due' + x.level + '"><span>' + (x.kind ? t('due_' + x.kind) : esc(x.title)) + '</span><b>' + (v.join('<br>') || t(x.level ? 'due_soon' : 'due_ok')) + '</b></div>';
-  }).join('') + (due.some(function(x){ return x.kind === 'inspection' && x.date && !x.manual; }) ? '' :
-    '<button class="fillRow" id="jInsp"><span>' + t(J.inspection ? 'insp_change' : 'insp_set') + '<small>' + t('insp_text') + '</small></span><span aria-hidden="true">›</span></button>');
-  if (el('jInsp')) el('jInsp').onclick = askInspection;
   el('jFills').innerHTML = f.length ? f.slice(0, 60).map(function(x){
     return '<button class="fillRow" data-fill="' + x.id + '"><span><b>' + esc(x.station || t('station_unknown')) + '</b><small>' + day(x.t) + (x.est ? ' · ' + t('estimated') : '') + '</small></span><span class="pr"><b>' + (x.price ? (x.est ? '≈ ' : '') + money(x.price * x.litres) : '–') + '</b><small>' + num(x.litres, 1) + ' L' + (x.price ? ' · ' + euro(x.price) + ' €/L' : '') + '</small></span></button>';
   }).join('') : '<div class="msg">' + t('no_fills') + '</div>';

@@ -519,7 +519,7 @@ final class Car {
         if (d.linked() && d.s.has("open")) {
             JSONArray open = d.s.getJSONArray("open"), words = new JSONArray();
             for (int i = 0; i < open.length(); i++) words.put(opening(open.getJSONObject(i), "it".equals(Lang.get(c))));
-            o.put("open", words).put("openAt", d.s.optString("heard")).put("openSeen", d.s.getJSONArray("openSeen").length());
+            o.put("open", words).put("openAt", d.s.optString("heard")).put("openSeen", d.s.getJSONArray("openSeen").length()).put("groups", CarData.groups(d.s));
         }
         if (d.linked() && d.s.has("litres")) {
             JSONObject a = advice(c, d);
