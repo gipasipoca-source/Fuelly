@@ -81,7 +81,11 @@ public class MainActivity extends Activity {
                 String u = r.getUrl().toString();
                 if (u.startsWith("file:///android_asset/")) return null;
                 byte[] b = null;
-                if (u.startsWith(Tiles.BASE)) b = tiles.get(u.substring(Tiles.BASE.length()), System.currentTimeMillis());
+                if (u.startsWith(Tiles.BASE)) {
+                    boolean dark = u.endsWith(Tiles.DARK);
+                    b = tiles.get(u.substring(Tiles.BASE.length(), u.length() - (dark ? Tiles.DARK.length() : 0)), System.currentTimeMillis());
+                    if (dark && b != null) b = darkTile(b);
+                }
                 else if (u.startsWith(CAR_IMAGE)) b = Car.picture(MainActivity.this, u.substring(u.lastIndexOf('-') + 1));
                 return b == null ? new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]))
                         : new WebResourceResponse("image/png", null, new ByteArrayInputStream(b));
@@ -114,7 +118,23 @@ public class MainActivity extends Activity {
         Car.listen(this::changed);
         Update.listen(this::changed);
         Car.resume(this);
+        Channels.create(this);
         UpdateJob.schedule(this);
+    }
+
+    /** Il riquadro con i colori della mappa scura: chiaro e scuro scambiati, tinte uguali. Gira sui thread delle richieste. */
+    private static byte[] darkTile(byte[] png) {
+        android.graphics.Bitmap in = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.length);
+        if (in == null) return png;
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(in.getWidth(), in.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Paint p = new android.graphics.Paint();
+        p.setColorFilter(new android.graphics.ColorMatrixColorFilter(Tiles.NIGHT));
+        new android.graphics.Canvas(out).drawBitmap(in, null, new android.graphics.Rect(0, 0, in.getWidth(), in.getHeight()), p);
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream(1 << 16);
+        out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, b);
+        in.recycle();
+        out.recycle();
+        return b.toByteArray();
     }
 
     @Override
@@ -515,6 +535,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void horn() {
+            Horn.play(MainActivity.this, settings.hornVolume());
+        }
+
+        @JavascriptInterface
         public void carNotify(boolean on) {
             Car.setNotify(MainActivity.this, on);
             if (on) main.post(MainActivity.this::askNotifications);
@@ -636,7 +661,9 @@ public class MainActivity extends Activity {
         /** Cambia lingua e ricarica la pagina, riaprendo Dettagli. */
         @JavascriptInterface
         public void setLang(String lang) {
-            if (Lang.set(MainActivity.this, lang)) main.post(() -> web.loadUrl(PAGE + "?v=" + System.nanoTime() + "#dettagli"));
+            if (!Lang.set(MainActivity.this, lang)) return;
+            Channels.create(MainActivity.this);
+            main.post(() -> web.loadUrl(PAGE + "?v=" + System.nanoTime() + "#dettagli"));
         }
 
         @JavascriptInterface

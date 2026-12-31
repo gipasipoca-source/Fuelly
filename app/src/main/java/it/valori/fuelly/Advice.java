@@ -11,8 +11,10 @@ import java.time.LocalDate;
  * prima viene non restare a secco, poi il prezzo. Senza Android: si prova con i test.
  */
 final class Advice {
-    /** Sotto questi km (o questa parte di serbatoio) il pieno non può aspettare. */
-    private static final double URGENT_KM = 80, URGENT_PART = 0.12;
+    /** Con questi km o meno il pieno non può aspettare; se l'auto non manda l'autonomia vale questa parte di serbatoio. */
+    private static final double URGENT_KM = 100, URGENT_PART = 0.12;
+    /** Colore della barra: rosso e arancione fino a queste parti di serbatoio (10 e 15 litri su 50), sopra verde. */
+    private static final double RED = 0.2, ORANGE = 0.3;
     /** Variazione della media d'Italia in 7 giorni che conta come "sale" o "scende", in euro. */
     private static final double TREND = 0.008;
 
@@ -21,6 +23,7 @@ final class Advice {
 
     /**
      * code: "now" (adesso), "soon" (nei prossimi giorni), "good" (buon momento per il prezzo), "wait" (puoi aspettare), "full" (serbatoio quasi pieno).
+     * level, il colore della barra: "low" (rosso, sempre quando il consiglio è "now"), "mid" (arancione), "ok" (verde).
      * why: "low", "days", "rising", "falling", "cheap", "steady", "nohistory", "full".
      */
     static JSONObject of(double litres, double range, double tank, double kmPerDay, JSONArray italy) throws JSONException {
@@ -28,7 +31,7 @@ final class Advice {
         double trend = trend(italy), low = lowest(italy);
         double last = italy.length() == 0 ? Double.NaN : italy.getJSONObject(italy.length() - 1).getDouble("v");
         String code, why;
-        if (range > 0 && range < URGENT_KM || part <= URGENT_PART) {
+        if (range > 0 ? range <= URGENT_KM : part <= URGENT_PART) {
             code = "now";
             why = "low";
         } else if (part >= 0.75) {
@@ -54,7 +57,8 @@ final class Advice {
             code = part <= 0.3 ? "soon" : "wait";
             why = part <= 0.3 ? "low" : "steady";
         }
-        JSONObject o = new JSONObject().put("code", code).put("why", why).put("part", part).put("fill", Math.max(0, tank - litres));
+        JSONObject o = new JSONObject().put("code", code).put("why", why).put("part", part)
+                .put("level", "now".equals(code) || part <= RED ? "low" : part <= ORANGE ? "mid" : "ok").put("fill", Math.max(0, tank - litres));
         if (!Double.isNaN(days)) o.put("days", days);
         if (!Double.isNaN(trend)) o.put("trend", trend);
         return o;

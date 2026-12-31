@@ -1,1 +1,1 @@
-- Il nome ora è scritto giusto: Fuel for my BMW.
+- Nuova opzione in Dettagli, spenta di partenza: due colpetti di clacson quando l'auto arriva, insieme ai lampeggi. Il volume è separato da quello di musica e video e si regola nell'app. In silenzioso o in vibrazione non suona.

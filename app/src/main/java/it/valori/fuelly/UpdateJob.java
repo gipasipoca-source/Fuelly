@@ -48,6 +48,7 @@ public class UpdateJob extends JobService {
     public boolean onStartJob(JobParameters params) {
         // Solo la domanda a GitHub: prezzi e auto hanno i loro tempi, e BMW concede 50 richieste al giorno.
         if (params.getJobId() == VERSION) {
+            Update.ran(this);
             Update.check(this, false, () -> {
                 Update.remind(getApplicationContext());
                 jobFinished(params, false);

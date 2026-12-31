@@ -49,6 +49,16 @@ final class Settings {
         return p.getBoolean("openNotify", true);
     }
 
+    /** Due colpetti di clacson quando l'auto arriva: spento finché non lo si accende. */
+    boolean horn() {
+        return p.getBoolean("horn", false);
+    }
+
+    /** Volume del clacson, 10–100: solo suo, oltre a quello delle notifiche. */
+    int hornVolume() {
+        return p.getInt("hornVolume", 80);
+    }
+
     int radius() {
         return p.getInt("radius", 20);
     }
@@ -111,10 +121,14 @@ final class Settings {
                     e.putString(key, value);
                     break;
                 case "openNotify":
+                case "horn":
                     e.putBoolean(key, "1".equals(value));
                     break;
                 case "radius":
                     e.putInt(key, Math.max(1, Math.min(50, Integer.parseInt(value))));
+                    break;
+                case "hornVolume":
+                    e.putInt(key, Math.max(10, Math.min(100, Integer.parseInt(value))));
                     break;
                 case "tank":
                     e.putInt(key, Math.max(5, Math.min(120, Integer.parseInt(value))));
