@@ -26,7 +26,6 @@ import java.util.concurrent.TimeUnit;
 final class Car {
     /** Aprendo l'app o trascinando la pagina si rilegge l'auto al massimo ogni mezz'ora: BMW concede 50 richieste al giorno e ogni lettura ne usa una. */
     static final long STALE = 30 * 60_000L;
-    private static final int FROM_APP = 30;
     private static final long QUIET = 10 * 60_000L;
     private static final long REMIND = 3 * 24 * 3600_000L;
     private static final ScheduledExecutorService WORK = Executors.newSingleThreadScheduledExecutor();
@@ -393,12 +392,11 @@ final class Car {
         }
     }
 
-    /** Dopo una lettura decide se riguardare l'auto prima delle solite tre ore, senza consumare le richieste del giorno. */
+    /** Se qualcosa risulta aperto ma l'auto è ancora in uso la si riguarda tra poco, invece di aspettare l'ora, se restano richieste. */
     private static void follow(Context c, CarData d) {
-        if (!new Settings(c).openNotify() || d.s.optJSONArray("openSeen") == null || d.s.optJSONArray("openSeen").length() == 0 || d.used(System.currentTimeMillis()) >= FROM_APP) return;
+        if (!new Settings(c).openNotify() || d.s.optJSONArray("openSeen") == null || d.s.optJSONArray("openSeen").length() == 0 || d.spare(System.currentTimeMillis()) <= 0) return;
         boolean open = d.s.optJSONArray("open") != null && d.s.optJSONArray("open").length() > 0;
         if (open && System.currentTimeMillis() - Diary.time(d.s.optString("heard"), 0) < QUIET) UpdateJob.soon(c, 12);
-        else if (d.s.optBoolean("moved")) UpdateJob.soon(c, 45);
     }
 
     private static void error(CarData d, String why, int http) {
@@ -491,9 +489,18 @@ final class Car {
         });
     }
 
-    /** Aprendo l'app o trascinando la pagina: una parte delle richieste del giorno resta per i controlli in secondo piano. */
+    /** Aprendo l'app o trascinando la pagina: le richieste per i controlli di ogni ora, fino a mezzanotte, non si toccano. */
     static void refreshFromApp(Context context) {
-        if (open(context).used(System.currentTimeMillis()) < FROM_APP) refresh(context, STALE, null);
+        if (open(context).spare(System.currentTimeMillis()) > 0) refresh(context, STALE, null);
+    }
+
+    /** Il pulsante in Dettagli: subito, se restano richieste oltre a quelle di ogni ora; altrimenti lo dice. */
+    static void refreshNow(Context context) {
+        Context c = context.getApplicationContext();
+        if (open(c).spare(System.currentTimeMillis()) > 0) refresh(c, 0, null);
+        else WORK.execute(() -> step(c, d -> {
+            throw new CarData.Failure("spare", 0);
+        }));
     }
 
     /** Il meteo dove sta l'auto, o dove sta il telefono se non si sa. */
@@ -515,7 +522,7 @@ final class Car {
         if (Weather.info(c) != null) o.put("weatherInfo", Weather.info(c));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified() + "-" + new Settings(c).paint()).put("paint", new Settings(c).paint()).put("paintable", prefs(c).getBoolean("paintable", true));
-        o.put("openNotify", new Settings(c).openNotify());
+        o.put("openNotify", new Settings(c).openNotify()).put("plate", new Settings(c).plate());
         if (d.linked() && d.s.has("open")) {
             JSONArray open = d.s.getJSONArray("open"), words = new JSONArray();
             for (int i = 0; i < open.length(); i++) words.put(opening(open.getJSONObject(i), "it".equals(Lang.get(c))));

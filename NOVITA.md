@@ -1,3 +1,3 @@
-- Nella pagina principale, sotto la tua BMW: portiere, finestrini, cofano e portellone, in verde se chiusi e in rosso se aperti. Quello che l'auto non comunica è scritto in grigio.
-- Le scadenze (tagliando, revisione e le altre) sono passate da Storico alla pagina principale.
-- Pulsante che apre l'app My BMW, per i comandi all'auto.
+- Nello stato dell'auto, nella pagina principale, ci sono anche i chilometri fatti e la targa. La targa la scrivi tu e resta solo sul telefono.
+- L'auto si legge circa ogni ora, anche con l'app chiusa, invece che ogni 3. L'app resta sotto il limite di BMW: tiene da parte le richieste per le letture di ogni ora fino a mezzanotte.
+- Le ruote dell'animazione d'arrivo ora girano fissate al mozzo, senza ondeggiare.

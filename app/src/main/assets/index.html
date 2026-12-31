@@ -188,6 +188,10 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 .row b.ok{color:var(--ok)}.row b.bad{color:var(--low)}.row b.na{color:var(--muted)}
 .row span small{display:block;margin-top:3px;color:var(--muted);font-size:13px}
 #stAt{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+#stCar .row:last-child{border-bottom:1px solid var(--line)}
+#stOpen p{padding-top:14px}
+#stPlate{width:100%;padding:16px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:15px;text-align:left}
+#stCar .row:first-child{border-top:0}
 #myBmw{margin:0 0 10px}
 .row.due1 b{color:#c77700}.row.due2 b{color:var(--low)}
 .dlg label{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
@@ -282,7 +286,8 @@ body.mapon{overflow:hidden}
 .lamp:after{width:42px;height:15px;transform:translate(-50%,-50%) rotate(8deg);border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
 .lamp.far:before{width:72px;height:62px}
 .lamp.far:after{width:13px;height:12px;transform:translate(-50%,-50%)}
-.wheel{position:absolute;width:240px;height:240px;will-change:transform}
+.wheel{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;will-change:transform}
+.wheel canvas{position:absolute;left:-120px;top:-120px;width:240px;height:240px;will-change:transform}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
 .adv h3.good{color:var(--ok)}
@@ -316,7 +321,7 @@ small+.fillAt{margin-top:14px}
   <div id="carBox"></div>
   <div id="stBox" hidden>
     <h2 data-i18n="car_state">Stato dell'auto</h2>
-    <div class="card pad"><div id="stOpen"></div><small id="stAt"></small></div>
+    <div class="card pad"><div id="stCar"></div><div id="stOpen"></div><small id="stAt"></small></div>
     <h2 data-i18n="services">Scadenze</h2>
     <div class="card" id="jDue"></div>
     <button class="btn sec" id="myBmw" data-i18n="my_bmw">Apri My BMW</button>
@@ -943,23 +948,46 @@ var PHOTO = {w: 1125, h: 675}, WHEELS = [{x: 252, y: 435.8, m: [33.8, 1, 50.4], 
 // cioè si muove proprio nella direzione in cui guarda.
 var FROM = {x: -1.522, y: .446}, DRIVE = 1700, SETTLE = 450, TYRE = 1.2, PX = 240;
 // Il cerchione ha 5 gruppi di razze uguali: se ne prende uno senza freno dietro (a sinistra) e si ripete, così disco e pinza non girano con le razze.
+// In prospettiva il mozzo non sta al centro dell'ellisse del cerchio: "hub" dice dove. seen() porta un punto della ruota vista di fronte
+// nella foto lasciando il bordo sul bordo e il centro sul mozzo; con la stessa regola la ruota poi gira, e il mozzo resta fermo.
+function seen(v, x, y){
+  var e = Math.sqrt(v.hub[0] * v.hub[0] + v.hub[1] * v.hub[1]), c = e ? v.hub[0] / e : 1, s = e ? v.hub[1] / e : 0, p = x * c + y * s, q = y * c - x * s, w = 1 + e * p, i = (p + e) / w, j = q * Math.sqrt(1 - e * e) / w;
+  return [i * c - j * s, i * s + j * c];
+}
+/** La stessa regola come matrice CSS, per una ruota larga PX con il centro in 0,0. size: pixel dello schermo per punto della foto. */
+function hubMatrix(v, size){
+  var e2 = v.hub[0] * v.hub[0] + v.hub[1] * v.hub[1], k = Math.sqrt(1 - e2), f = e2 ? (1 - k) / e2 : 0, hx = v.hub[0], hy = v.hub[1], u = TYRE * 2 / PX,
+    A = [[k + f * hx * hx, f * hx * hy, hx], [f * hx * hy, k + f * hy * hy, hy]], m = v.m, r = A[0].map(function(t, i){ return [(m[0] * t + m[1] * A[1][i]) * size, (m[1] * t + m[2] * A[1][i]) * size]; });
+  return 'matrix3d(' + [r[0][0] * u, r[0][1] * u, 0, hx * u, r[1][0] * u, r[1][1] * u, 0, hy * u, 0, 0, 1, 0, r[2][0], r[2][1], 0, 1].map(function(n){ return n.toFixed(7); }).join(',') + ')';
+}
 function wheelArt(img, v){
-  var c = document.createElement('canvas'), g = c.getContext('2d'), r = PX / 2 / TYRE, a = v.m[0], b = v.m[1], d = v.m[2], det = a * d - b * b, rad = Math.PI / 180, k;
+  var c = document.createElement('canvas'), g = c.getContext('2d'), r = PX / 2 / TYRE, rad = Math.PI / 180, k, i, j, R = [0, .2, .45, .72, 1.01], N = 6, from = 163.5, step = 73 / N;
   c.width = c.height = PX;
   g.translate(PX / 2, PX / 2); g.scale(r, r);
-  function photo(x, y){ g.transform(d / det, -b / det, -b / det, a / det, 0, 0); g.drawImage(img, -v.x - (a * x + b * y), -v.y - (b * x + d * y), PHOTO.w, PHOTO.h); }
+  // Un pezzetto di foto alla volta, raddrizzato: dentro ogni pezzo la prospettiva è quasi piana.
+  function piece(r0, r1, a0, a1, grow){
+    var p = [[r0, a0], [r1, a0], [r1, a1]].map(function(q){ return [q[0] * Math.cos(q[1] * rad), q[0] * Math.sin(q[1] * rad)]; }), mid = (r0 + r1) / 2, am = (a0 + a1) / 2 * rad, x = mid * Math.cos(am), y = mid * Math.sin(am), d = .02;
+    function at(x, y){ var s = seen(v, x, y); return [v.x + v.m[0] * s[0] + v.m[1] * s[1], v.y + v.m[1] * s[0] + v.m[2] * s[1]]; }
+    var o = at(x, y), ax = at(x + d, y), ay = at(x, y + d), a = (ax[0] - o[0]) / d, b = (ax[1] - o[1]) / d, e = (ay[0] - o[0]) / d, f = (ay[1] - o[1]) / d, det = a * f - b * e;
+    g.save(); g.beginPath(); g.arc(0, 0, r1 + grow, (a0 - grow * 40) * rad, (a1 + grow * 40) * rad);
+    if (r0) g.arc(0, 0, Math.max(0, r0 - grow), (a1 + grow * 40) * rad, (a0 - grow * 40) * rad, true); else g.lineTo(0, 0);
+    g.closePath(); g.clip();
+    // Inversa di quella mappa: dalla foto alla ruota di fronte.
+    g.transform(f / det, -b / det, -e / det, a / det, x - (f * o[0] - e * o[1]) / det, y - (a * o[1] - b * o[0]) / det);
+    g.drawImage(img, 0, 0, PHOTO.w, PHOTO.h); g.restore();
+  }
   // La gomma è nera e girando non si noterebbe: appena un accenno di scritta sul fianco.
   g.strokeStyle = 'rgba(190,196,204,.3)'; g.lineWidth = .05;
   [20, 200].forEach(function(x){ g.beginPath(); g.arc(0, 0, 1.1, x * rad, (x + 42) * rad); g.stroke(); });
   g.fillStyle = '#0c0c0d'; g.beginPath(); g.arc(0, 0, .99, 0, 7); g.fill();
   for (k = 0; k < 5; k++){
     g.save(); g.rotate(k * 72 * rad);
-    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1.01, 163.5 * rad, 236.5 * rad); g.closePath(); g.clip();
-    photo(0, 0); g.restore();
+    for (i = 0; i < R.length - 1; i++) for (j = 0; j < N; j++) piece(R[i], R[i + 1], from + j * step, from + (j + 1) * step, .008);
+    g.restore();
     // Un angolo del disco spunta vicino al mozzo: si copre.
-    g.save(); g.rotate(k * 72 * rad); g.strokeStyle = '#0c0c0d'; g.lineWidth = .3; g.beginPath(); g.arc(0, 0, .43, 229 * rad, 238 * rad); g.stroke(); g.restore();
+    g.save(); g.rotate(k * 72 * rad); g.strokeStyle = '#0c0c0d'; g.lineWidth = .3; g.beginPath(); g.arc(0, 0, .43, 224 * rad, 239 * rad); g.stroke(); g.restore();
   }
-  g.save(); g.beginPath(); g.arc(0, 0, .13, 0, 7); g.clip(); photo(v.hub[0], v.hub[1]); g.restore();
+  for (k = 0; k < 6; k++) piece(0, .13, k * 60, k * 60 + 60, .008);
   return c;
 }
 // La stessa ruota mossa, come in una foto: a velocità piena le razze nitide sembrerebbero girare a scatti o al contrario.
@@ -989,16 +1017,18 @@ function drive(move, img){
   // Se BMW mandasse una foto di altre proporzioni le ruote non sarebbero lì: meglio ferme che storte.
   if (Math.abs(img.naturalWidth / img.naturalHeight - PHOTO.w / PHOTO.h) > .015) return;
   WHEELS.forEach(function(v){
-    var art = wheelArt(img, v), size = w / PHOTO.w * TYRE * 2 / PX;
+    var art = wheelArt(img, v);
+    // La cornice è ferma e tiene la prospettiva: dentro c'è solo una rotazione attorno al mozzo.
+    var rim = document.createElement('div');
+    rim.className = 'wheel'; rim.style.transform = 'translate(' + v.x / PHOTO.w * w + 'px,' + v.y / PHOTO.w * w + 'px) ' + hubMatrix(v, w / PHOTO.w);
+    move.insertBefore(rim, move.querySelector('.lamp'));
     [art, blurred(art, 26)].forEach(function(c, soft){
-      c.className = 'wheel';
-      c.style.left = (v.x / PHOTO.w * w - PX / 2) + 'px'; c.style.top = (v.y / PHOTO.w * w - PX / 2) + 'px';
-      move.insertBefore(c, move.querySelector('.lamp'));
+      rim.appendChild(c);
       c.animate(roll.map(function(r, k){
         // Quella mossa copre la nitida ad alta velocità; da ferma la ruota disegnata lascia il posto alla foto.
         var shown = soft ? Math.max(0, Math.min(1, (r.speed - .22) / .3)) : k > n ? 0 : 1;
-        return {offset: r.offset, opacity: shown, transform: 'matrix(' + [v.m[0] * size, v.m[1] * size, v.m[1] * size, v.m[2] * size, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg)'};
-      }), {duration: time}).onfinish = function(){ c.remove(); };
+        return {offset: r.offset, opacity: shown, transform: 'rotate(' + r.g.toFixed(2) + 'deg)'};
+      }), {duration: time}).onfinish = function(){ rim.remove(); };
     });
   });
 }
@@ -1238,6 +1268,9 @@ function drawState(){
   var c = parse(A.car()) || {}, g = c.groups || [], known = g.some(function(x){ return x.seen; });
   J = parse(A.journal()) || {};
   el('stBox').hidden = !(J.linked || (J.fills || []).length);
+  el('stCar').innerHTML = (J.odo ? '<div class="row"><span>' + t('odometer') + '</span><b class="pr">' + num(J.odo, 0) + ' km</b></div>' : '') +
+    '<button class="row" id="stPlate"><span>' + t('plate') + '</span><b>' + (c.plate ? esc(c.plate) : t('plate_add')) + ' ›</b></button>';
+  el('stPlate').onclick = function(){ askPlate(c.plate || ''); };
   el('stOpen').innerHTML = !known ? '<p style="font-size:14px">' + t(c.linked ? 'open_never' : 'open_unlinked') + '</p>' : g.filter(function(x){ return x.seen || x.k !== 'sunroof'; }).map(function(x){
     var n = x.open.length, half = n && x.open.every(function(o){ return o.half; }), small = '';
     if (n && x.total > 1) small = x.open.map(function(o){ return t('at_' + o.at) + (o.half && !half ? ' (' + t('a_little') + ')' : ''); }).join(', ');
@@ -1303,6 +1336,11 @@ function askFill(x){
     var l = decimal('fL'), p = decimal('fP');
     return l > 0 && p >= 0 && !!A.editFill(x ? x.id : 0, el('fDay').value, l, p, el('fS').value);
   }, x ? t('delete') : '', function(){ A.deleteFill(x.id); });
+}
+function askPlate(now){
+  form(t('plate'), [{id: 'fT', label: t('plate_text'), type: 'text', max: 12, value: now}], function(){ return !!el('fT').value.trim() && !!A.set('plate', el('fT').value); },
+    now ? t('delete') : '', function(){ A.set('plate', ''); });
+  el('fT').maxLength = 12; el('fT').autocapitalize = 'characters';
 }
 function askInspection(){
   form(t('due_inspection'), [{id: 'fM', label: t('insp_month'), type: 'month', value: J.inspection || ''}], function(){
