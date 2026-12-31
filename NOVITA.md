@@ -1,1 +1,1 @@
-- Tante nuove frasi simpatiche sullo stato del serbatoio: ora sono almeno dieci per ogni situazione, una diversa al giorno.
+- Il prezzo più basso in zona ora si trova in Storico, sotto "Prezzi". In Vicino restano la tua auto e i preferiti.
