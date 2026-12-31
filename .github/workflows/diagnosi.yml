@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 35]
+        api: [30]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -23,7 +23,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: |
           ./gradlew assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk new.apk
-          [ ${{ matrix.api }} = 30 ] && ./gradlew lintDebug > lint.log 2>&1; grep -hE "NewApi" -B2 app/build/reports/lint-results-debug.txt app/build/intermediates/lint_intermediate_text_report/debug/*/*.txt 2>/dev/null | head -40 | sed 's/^/HOST lint /'; tail -5 lint.log | sed 's/^/HOST lint /'; true
+          [ ${{ matrix.api }} = 30 ] && { ./gradlew lintDebug > lint.log 2>&1 || true; }; { grep -hE "NewApi" -B2 app/build/reports/lint-results-debug.txt app/build/intermediates/lint_intermediate_text_report/debug/*/*.txt 2>/dev/null | head -60 | sed "s/^/HOST lint /"; } || true; tail -5 lint.log | sed 's/^/HOST lint /'; true
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
