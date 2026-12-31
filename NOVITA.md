@@ -1,2 +1,1 @@
-- In Storico "La mia auto" ora viene prima di "Prezzi" ed è la scheda che si apre.
-- Quando mancano ancora i prezzi più recenti del ministero, l'app ricontrolla più spesso.
+- Tante nuove frasi simpatiche sullo stato del serbatoio: ora sono almeno dieci per ogni situazione, una diversa al giorno.
