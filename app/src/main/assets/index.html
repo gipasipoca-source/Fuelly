@@ -267,7 +267,7 @@ body.mapon{overflow:hidden}
 @keyframes snow{to{transform:translate(0,200px)}}
 @keyframes flash{0%,3.5%,100%{opacity:0}1%{opacity:.4}}
 @media (prefers-reduced-motion:reduce){.wx i,.flash{animation:none}}
-.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 10px;margin:8px 0 14px}
+.scenes{display:grid;align-items:start;grid-template-columns:repeat(3,1fr);gap:10px 10px;margin:8px 0 14px}
 .scenes button{padding:0;border:0;background:none;color:var(--label);font:600 12px system-ui,sans-serif;text-align:center}
 .scenes i{position:relative;display:block;height:60px;margin-bottom:6px;border-radius:16px;background:var(--track) center/cover;box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden}
 .scenes i img{position:absolute;left:8%;bottom:2%;width:84%;height:auto}
@@ -1148,17 +1148,18 @@ function drawCarCard(){
   seg(el('openNotify'), c.openNotify === false ? 0 : 1, function(v){ A.set('openNotify', v); drawDetails(); });
   el('openNote').textContent = t(c.openSeen === 0 ? 'open_never' : 'open_text');
   el('sceneBox').hidden = !c.image;
-  var w = c.scene === 'auto' && c.weatherInfo, clock = function(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour: '2-digit', minute: '2-digit'}); };
-  el('weatherInfo').hidden = c.scene !== 'auto';
+  var auto = c.scene === 'auto' || c.scene === 'autocity', w = auto && c.weatherInfo, clock = function(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour: '2-digit', minute: '2-digit'}); };
+  el('weatherInfo').hidden = !auto;
   el('weatherInfo').textContent = !w ? t('weather_none') : t('weather_now', t('weather_' + w.kind), clock(w.at)) + ' ' + t('weather_model', num(w.mm, 1), w.code) + ' ' +
     (w.station === 'ok' ? t(w.wet ? 'weather_wet' : 'weather_dry', w.name, num(w.km, 0), clock(w.seen)) : t('weather_station_' + w.station));
   if (c.image && !el('scenes').firstChild) el('scenes').innerHTML = SCENES.names.map(function(n){ return '<button data-v="' + n + '"><i>' + carImg(c, '') + '</i>' + t('scene_' + n) + '</button>'; }).join('');
   [].forEach.call(el('scenes').children, function(b){
     var on = b.dataset.v === (c.scene || 'none'), i = b.firstChild;
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-    if (b.dataset.v !== 'none' && !i.style.backgroundImage) i.style.backgroundImage = SCENES.url(b.dataset.v === 'auto' ? 'mountain' : b.dataset.v);
+    var pair = {auto: ['mountain', 'city'], autocity: ['townday', 'townnight']}[b.dataset.v];
+    if (b.dataset.v !== 'none' && !i.style.backgroundImage) i.style.backgroundImage = SCENES.url(pair ? pair[0] : b.dataset.v);
     // Automatico: metà giorno e metà notte.
-    if (b.dataset.v === 'auto' && !i.querySelector('b')){ var h = document.createElement('b'); h.style.backgroundImage = SCENES.url('city'); i.insertBefore(h, i.firstChild); }
+    if (pair && !i.querySelector('b')){ var h = document.createElement('b'); h.style.backgroundImage = SCENES.url(pair[1]); i.insertBefore(h, i.firstChild); }
   });
   el('hornBox').hidden = !c.image;
   // Accendendolo si sente subito com'è.

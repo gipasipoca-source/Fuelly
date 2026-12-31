@@ -1,3 +1,1 @@
-- Nello stato dell'auto, nella pagina principale, ci sono anche i chilometri fatti e la targa. La targa la scrivi tu e resta solo sul telefono.
-- L'auto si legge circa ogni ora, anche con l'app chiusa, invece che ogni 3. L'app resta sotto il limite di BMW: tiene da parte le richieste per le letture di ogni ora fino a mezzanotte.
-- Le ruote dell'animazione d'arrivo ora girano fissate al mozzo, senza ondeggiare.
+- Nuovo sfondo dietro l'auto: "Automatico città". È una via di città che segue l'ora e il meteo reali, con finestre e lampioni che si accendono al buio. Lo scegli in Dettagli; l'altro sfondo automatico resta com'era.

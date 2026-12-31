@@ -29,6 +29,11 @@ final class Settings {
         return p.getString("carShow", "favorites");
     }
 
+    /** I due sfondi automatici seguono anche il meteo. */
+    boolean sceneNeedsWeather() {
+        return scene().startsWith("auto");
+    }
+
     /** Sfondo dietro l'auto (assets/scenes.js); "none" di partenza. */
     String scene() {
         return p.getString("scene", "none");
@@ -122,7 +127,7 @@ final class Settings {
                     e.putString(key, value);
                     break;
                 case "scene":
-                    if (!Arrays.asList("none", "auto", "blue", "msport", "sunset", "city", "mountain", "garage").contains(value)) return false;
+                    if (!Arrays.asList("none", "auto", "autocity", "blue", "msport", "sunset", "city", "mountain", "garage").contains(value)) return false;
                     e.putString(key, value);
                     break;
                 case "paint":
