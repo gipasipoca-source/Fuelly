@@ -300,6 +300,12 @@ body.mapon{overflow:hidden}
 .adv .btn{margin-top:14px}
 .fillAt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px;padding:10px 18px;border:0;border-radius:22px;background:var(--track);color:var(--text);font:14px system-ui,sans-serif;text-align:left}
 small+.fillAt{margin-top:14px}
+.orderNote,.adv p.orderNote{display:block;width:100%;margin:12px 0 0;padding:4px 0;border:0;background:none;color:var(--muted);font:13px system-ui,sans-serif;text-align:center}
+button.orderNote{color:var(--accent);font-weight:600}
+#favBox .orderNote{margin:0;padding:12px 0}
+#carBox [data-id],#favBox [data-id]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sorting [data-id]{transition:transform .16s ease-out}
+.sorting .lifted{position:relative;z-index:3;transition:none;opacity:1!important;background:linear-gradient(var(--sel),var(--sel)),var(--card);border-radius:22px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .fillAt span:first-child{min-width:0}
 .fillAt span:last-child{flex:none;text-align:right}
 .fillAt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
@@ -600,6 +606,77 @@ tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
   }, {passive: true});
   document.addEventListener('touchcancel', function(){ start = null; }, {passive: true});
 })();
+// Tenendo premuto un preferito in Vicino la riga si stacca e si trascina al posto voluto.
+// Finché è staccata il dito non scorre la pagina, non cambia scheda e non fa partire l'aggiornamento.
+var dragging = null;
+(function(){
+  var wait = 0, start = null;
+  function cancel(){ clearTimeout(wait); wait = 0; start = null; }
+  function lift(row, rows, y){
+    wait = 0;
+    var tops = rows.map(function(r){ return r.offsetTop; });
+    dragging = {row: row, rows: rows, from: rows.indexOf(row), to: rows.indexOf(row), y: y, last: y, scroll: window.scrollY, tops: tops,
+      step: rows.length > 1 ? Math.abs(tops[1] - tops[0]) : 0};
+    row.classList.add('lifted'); row.parentNode.classList.add('sorting');
+    if (A.bump) A.bump();
+    requestAnimationFrame(edge);
+  }
+  function place(){
+    var g = dragging, n = g.rows.length - 1, dy = g.last - g.y + window.scrollY - g.scroll;
+    dy = Math.max(g.tops[0] - g.tops[g.from] - 8, Math.min(g.tops[n] - g.tops[g.from] + 8, dy));
+    g.to = Math.max(0, Math.min(n, g.from + Math.round(dy / g.step)));
+    g.rows.forEach(function(r, i){
+      r.style.transform = r === g.row ? 'translateY(' + dy + 'px) scale(1.02)' : i > g.from && i <= g.to ? 'translateY(' + -g.step + 'px)' : i < g.from && i >= g.to ? 'translateY(' + g.step + 'px)' : '';
+    });
+  }
+  // Vicino ai bordi dello schermo la pagina scorre da sola, per gli elenchi lunghi.
+  function edge(){
+    if (!dragging) return;
+    var y = dragging.last, r = dragging.row.getBoundingClientRect(), v = y < 110 && dragging.to > 0 ? -7 : y > window.innerHeight - 130 && dragging.to < dragging.rows.length - 1 ? 7 : 0;
+    if (v && r.height){ window.scrollBy(0, v); place(); }
+    requestAnimationFrame(edge);
+  }
+  function drop(save){
+    var g = dragging, ids = g.rows.map(function(r){ return r.dataset.id; });
+    dragging = null;
+    g.row.parentNode.classList.remove('sorting'); g.row.classList.remove('lifted');
+    g.rows.forEach(function(r){ r.style.transform = ''; });
+    if (save && g.to !== g.from){ ids.splice(g.to, 0, ids.splice(g.from, 1)[0]); A.orderFavorites(ids.join(',')); }
+    draw();
+  }
+  ['carBox', 'favBox'].forEach(function(id){
+    var box = el(id);
+    box.addEventListener('touchstart', function(e){
+      cancel();
+      if (dragging){ drop(false); return; }
+      var row = e.target.closest('[data-id]'), rows = [].slice.call(box.querySelectorAll('[data-id]')), p = e.touches[0];
+      if (!row || rows.length < 2 || e.touches.length > 1 || e.target.closest('.star') || !isFav(+row.dataset.id) || !A.orderFavorites) return;
+      start = {x: p.clientX, y: p.clientY};
+      var y = p.clientY;
+      wait = setTimeout(function(){
+        // Se intanto i dati sono cambiati, le righe sono state riscritte: si riprende la stessa stazione.
+        rows = [].slice.call(box.querySelectorAll('[data-id]'));
+        row = rows.filter(function(r){ return r.dataset.id === row.dataset.id; })[0];
+        if (row && rows.length > 1) lift(row, rows, y);
+      }, 300);
+    }, {passive: true});
+    box.addEventListener('touchmove', function(e){
+      var p = e.touches[0];
+      if (!dragging){ if (start && (Math.abs(p.clientX - start.x) > 9 || Math.abs(p.clientY - start.y) > 9)) cancel(); return; }
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      dragging.last = p.clientY; place();
+    }, {passive: false});
+    box.addEventListener('touchend', function(e){
+      cancel();
+      if (!dragging) return;
+      if (e.cancelable) e.preventDefault();     // niente tocco: la scheda del distributore non si apre
+      e.stopPropagation(); drop(true);
+    }, {passive: false});
+    box.addEventListener('touchcancel', function(){ cancel(); if (dragging) drop(false); }, {passive: true});
+    box.addEventListener('contextmenu', function(e){ if (e.target.closest('[data-id]')) e.preventDefault(); });
+  });
+})();
 // Trascina verso il basso in Vicino, dalla cima della pagina: controlla prezzi e auto e l'auto arriva di nuovo.
 var pullDone = 0, pulling = 0;
 (function(){
@@ -690,6 +767,8 @@ function item(s){
     '<div class="val"><b class="pr">' + (s.price === undefined ? '–' : euro(s.price)) + '</b><span>' + (s.price === undefined ? t('n_a') : t(s.self ? 'self_l' : 'served_l')) + '</span></div>' +
     '<button class="star' + (f ? ' on' : '') + '" data-star="' + s.id + '" aria-pressed="' + f + '" aria-label="' + esc(t('favorite')) + '">' + STAR + '</button></div>';
 }
+// Sotto i preferiti: come si riordinano oppure, dopo averlo fatto, come tornare all'ordine di prezzo.
+function orderNote(n){ return n < 2 ? '' : S.byHand ? '<button class="orderNote" data-act="byPrice">' + t('order_by_price') + '</button>' : '<p class="orderNote">' + t('order_hint') + '</p>'; }
 function msg(k){ return '<p class="msg">' + t(k) + '</p>'; }
 function tile(k, v, wide){ return '<div class="tile"' + (wide ? ' style="grid-column:1/-1"' : '') + '><span>' + t(k) + '</span><b class="pr">' + v + '</b></div>'; }
 document.addEventListener('click', function(e){
@@ -707,6 +786,7 @@ document.addEventListener('click', function(e){
   if (r){ openStation(+r.dataset.id); return; }
   var a = e.target.closest('[data-act]');
   if (a && a.dataset.act === 'gps') askGps();
+  if (a && a.dataset.act === 'byPrice'){ A.orderFavorites(''); draw(); }
   if (e.target.closest('.fuelTag')) openTab(tabs[4], 1);
   if (a && a.dataset.act === 'car') A.carGo();
   if (a && a.dataset.act === 'town'){ openTab(tabs[2], 1); el('q').focus(); }
@@ -766,6 +846,7 @@ function drawNote(){
   n.hidden = !k; n.textContent = k; n.className = bad ? 'bad' : '';
 }
 function drawNear(){
+  if (dragging) return;     // si ridisegna quando la riga viene lasciata
   var d = S.ready ? parse(A.near(sort)) : null, favs = S.ready && S.favorites.length ? parse(A.favorites()) || [] : [];
   var ask = S.ready && !S.place && !S.locating;
   el('askBox').hidden = !ask; el('heroBox').hidden = ask;
@@ -792,7 +873,7 @@ function drawNear(){
     el('fill').style.width = (d.avg - d.min) / (d.max - d.min) * 100 + '%';
     el('heroScale').innerHTML = '<span>' + t('min') + ' ' + euro(d.min) + '</span><span>' + t('avg') + ' ' + euro(d.avg) + '</span><span>' + t('max') + ' ' + euro(d.max) + '</span>';
   }
-  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + '</div>' : '';
+  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + (carShown.ids.length > 1 ? '' : orderNote(favs.length)) + '</div>' : '';
   el('tiles').innerHTML = b ? tile('area_average', euro(d.avg)) + tile('saving', num((d.avg - b.price) * S.tank, 2) + ' €') +
     tile('nearest', dist(d.nearest.km)) + tile('stations', d.count) : '';
 }
@@ -1056,7 +1137,8 @@ document.addEventListener('visibilitychange', function(){
   if (hiddenAt && Date.now() - hiddenAt > 60000){ arrive = true; carArrives(); }
 });
 function drawCar(){
-  var c = parse(A.car()) || {}, a = c.advice, scene = sceneOf(c), key = JSON.stringify([c, S.fuel, scene]);
+  if (dragging) return;
+  var c = parse(A.car()) || {}, a = c.advice, scene = sceneOf(c), key = JSON.stringify([c, S.fuel, scene, S.byHand]);
   if (key === carKey){ carArrives(); return; }     // niente di nuovo: la foto non lampeggia
   carKey = key;
   var mine = c.show === 'favorites', rows = a && a.list && (mine || a.code !== 'full') ? a.list : [];
@@ -1072,7 +1154,7 @@ function drawCar(){
     (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
     (rows.map(function(s){
       return '<button class="fillAt" data-id="' + s.id + '"><span><b>' + (isFav(s.id) ? '★ ' : '') + esc(title(s)) + '</b><small>' + esc((s.km === undefined ? '' : dist(s.km) + ' · ') + where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t(s.self ? 'self_l' : 'served_l') + ' · ' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
-    }).join('')) + '</div>';
+    }).join('')) + (mine ? orderNote(rows.length) : '') + '</div>';
   if (document.querySelector('.scene')) document.querySelector('.scene').style.backgroundImage = SCENES.url(scene);
   // Stessa foto: si tiene quella già sullo schermo, così un aggiornamento non interrompe l'animazione.
   var now = document.querySelector('.carStage');

@@ -255,6 +255,14 @@ public class CarTest {
     }
 
     @Test
+    public void reordersFavorites() {
+        java.util.Set<Integer> now = new java.util.LinkedHashSet<>(java.util.Arrays.asList(1, 2, 3, 4));
+        assertEquals("4,1,2,3", Settings.reorder(now, "4,1,2,3"));
+        assertEquals("il 2, senza prezzo e quindi non mostrato, resta dov'è", "4,2,1,3", Settings.reorder(now, "4,1,3"));
+        assertEquals("sconosciuti e doppioni non entrano", "3,2,1,4", Settings.reorder(now, "3,9,3,1"));
+    }
+
+    @Test
     public void readsPlates() {
         assertEquals("ZZ 000 ZZ", Settings.plate(" zz000zz "));
         assertEquals("ZZ 000 ZZ", Settings.plate("ZZ-000 ZZ"));

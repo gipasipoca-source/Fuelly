@@ -340,7 +340,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject o = new JSONObject().put("fuel", settings.fuel()).put("mode", settings.mode()).put("radius", settings.radius())
                         .put("tank", settings.tank()).put("place", settings.placeKind()).put("placeName", settings.placeName())
-                        .put("favorites", new JSONArray(settings.favorites())).put("locating", locating).put("fixes", fixes).put("locationError", locationError)
+                        .put("favorites", new JSONArray(settings.favorites())).put("byHand", settings.favoriteOrder() != null).put("locating", locating).put("fixes", fixes).put("locationError", locationError)
                         .put("busy", Store.busy).put("error", Store.error).put("checked", Store.checked(MainActivity.this))
                         .put("ready", db != null)
                         .put("version", getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
@@ -387,7 +387,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String favorites() {
-            return orEmpty(db -> Engine.pick(db, settings.favorites(), settings.fuel(), settings.mode(), settings.lat(), settings.lon()));
+            return orEmpty(db -> Engine.ordered(Engine.pick(db, settings.favorites(), settings.fuel(), settings.mode(), settings.lat(), settings.lon()), settings.favoriteOrder()));
         }
 
         @JavascriptInterface
@@ -421,6 +421,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean toggleFavorite(int id) {
             return settings.toggleFavorite(id);
+        }
+
+        @JavascriptInterface
+        public boolean orderFavorites(String ids) {
+            return settings.orderFavorites(ids);
+        }
+
+        /** Il colpetto quando una riga si stacca per essere trascinata. */
+        @JavascriptInterface
+        public void bump() {
+            main.post(() -> web.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS));
         }
 
         @JavascriptInterface

@@ -1,1 +1,3 @@
-- Nuovo sfondo dietro l'auto: "Automatico città". È una via di città che segue l'ora e il meteo reali, con finestre e lampioni che si accendono al buio. Lo scegli in Dettagli; l'altro sfondo automatico resta com'era.
+- I preferiti in Vicino si riordinano a mano: tieni premuto un distributore e trascinalo dove vuoi. L'ordine resta salvato, e con un tocco torni a quello di prezzo.
+- L'avviso e il widget continuano a indicare il preferito più economico.
+- Su Android 10, 11 e 12 lo storico dei prezzi e i dati che ne dipendono ora si leggono correttamente.

@@ -5,11 +5,13 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
@@ -100,7 +102,7 @@ final class History {
         for (File file : Arrays.copyOfRange(all, Math.max(0, all.length - last), all.length)) {
             try (GZIPInputStream zip = new GZIPInputStream(new FileInputStream(file), 1 << 16)) {
                 // Tutto in memoria (circa mezzo MB): molto più veloce che leggere un numero alla volta.
-                ByteBuffer in = ByteBuffer.wrap(zip.readAllBytes());
+                ByteBuffer in = ByteBuffer.wrap(all(zip));
                 double[] v = id == 0 ? means(in) : station(in, id);
                 if (v == null) continue;
                 double self = v[slot(f, true)], served = v[slot(f, false)], x;
@@ -113,6 +115,14 @@ final class History {
             }
         }
         return out;
+    }
+
+    /** Come InputStream.readAllBytes(), che c'è solo da Android 13. */
+    private static byte[] all(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream(1 << 19);
+        byte[] b = new byte[1 << 16];
+        for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+        return out.toByteArray();
     }
 
     private static double[] means(ByteBuffer in) {
