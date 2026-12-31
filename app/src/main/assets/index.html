@@ -652,7 +652,7 @@ var dragging = null;
       var row = e.target.closest('[data-id]'), rows = [].slice.call(box.querySelectorAll('[data-id]')), p = e.touches[0];
       if (!row || rows.length < 2 || e.touches.length > 1 || e.target.closest('.star') || !isFav(+row.dataset.id) || !A.orderFavorites) return;
       start = {x: p.clientX, y: p.clientY};
-      wait = setTimeout(function(){ if (document.contains(row)) lift(row, rows, start.y); }, 380);
+      wait = setTimeout(function(){ if (document.contains(row)) lift(row, rows, start.y); }, 300);
     }, {passive: true});
     box.addEventListener('touchmove', function(e){
       var p = e.touches[0];

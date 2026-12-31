@@ -53,4 +53,5 @@ jobs:
           pos 4; X1=$PX; Y1=$PY; pos 1; adb shell input draganddrop $X1 $Y1 $X1 $PY 1200; sleep 2; echo "HOST su $(riga)"; shot dopo-${{ matrix.api }}
           pos 2; adb shell input tap $PX $PY; sleep 2; echo "HOST tocco $(riga)"
           adb logcat -d -s HOST | grep -E "console|ECC|errore|staccata=true" | head -8
+          adb logcat -d | grep -E -A14 "System.err|JavaBridge|Exception" | grep -vE "RIGHE|HID" | cut -c20-230 | head -40 | sed "s/^/HOST /"
           exit 0
