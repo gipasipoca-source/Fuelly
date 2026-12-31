@@ -188,6 +188,10 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 .row b.ok{color:var(--ok)}.row b.bad{color:var(--low)}.row b.na{color:var(--muted)}
 .row span small{display:block;margin-top:3px;color:var(--muted);font-size:13px}
 #stAt{display:block;margin-top:4px;color:var(--muted);font-size:12px}
+#stCar .row:last-child{border-bottom:1px solid var(--line)}
+#stOpen p{padding-top:14px}
+#stPlate{width:100%;padding:16px 0;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:15px;text-align:left}
+#stCar .row:first-child{border-top:0}
 #myBmw{margin:0 0 10px}
 .row.due1 b{color:#c77700}.row.due2 b{color:var(--low)}
 .dlg label{display:block;margin:12px 0 0;color:var(--muted);font-size:13px;font-weight:600}
@@ -316,7 +320,7 @@ small+.fillAt{margin-top:14px}
   <div id="carBox"></div>
   <div id="stBox" hidden>
     <h2 data-i18n="car_state">Stato dell'auto</h2>
-    <div class="card pad"><div id="stOpen"></div><small id="stAt"></small></div>
+    <div class="card pad"><div id="stCar"></div><div id="stOpen"></div><small id="stAt"></small></div>
     <h2 data-i18n="services">Scadenze</h2>
     <div class="card" id="jDue"></div>
     <button class="btn sec" id="myBmw" data-i18n="my_bmw">Apri My BMW</button>
@@ -1238,6 +1242,9 @@ function drawState(){
   var c = parse(A.car()) || {}, g = c.groups || [], known = g.some(function(x){ return x.seen; });
   J = parse(A.journal()) || {};
   el('stBox').hidden = !(J.linked || (J.fills || []).length);
+  el('stCar').innerHTML = (J.odo ? '<div class="row"><span>' + t('odometer') + '</span><b class="pr">' + num(J.odo, 0) + ' km</b></div>' : '') +
+    '<button class="row" id="stPlate"><span>' + t('plate') + '</span><b>' + (c.plate ? esc(c.plate) : t('plate_add')) + ' ›</b></button>';
+  el('stPlate').onclick = function(){ askPlate(c.plate || ''); };
   el('stOpen').innerHTML = !known ? '<p style="font-size:14px">' + t(c.linked ? 'open_never' : 'open_unlinked') + '</p>' : g.filter(function(x){ return x.seen || x.k !== 'sunroof'; }).map(function(x){
     var n = x.open.length, half = n && x.open.every(function(o){ return o.half; }), small = '';
     if (n && x.total > 1) small = x.open.map(function(o){ return t('at_' + o.at) + (o.half && !half ? ' (' + t('a_little') + ')' : ''); }).join(', ');
@@ -1303,6 +1310,11 @@ function askFill(x){
     var l = decimal('fL'), p = decimal('fP');
     return l > 0 && p >= 0 && !!A.editFill(x ? x.id : 0, el('fDay').value, l, p, el('fS').value);
   }, x ? t('delete') : '', function(){ A.deleteFill(x.id); });
+}
+function askPlate(now){
+  form(t('plate'), [{id: 'fT', label: t('plate_text'), type: 'text', max: 12, value: now}], function(){ return !!el('fT').value.trim() && !!A.set('plate', el('fT').value); },
+    now ? t('delete') : '', function(){ A.set('plate', ''); });
+  el('fT').maxLength = 12; el('fT').autocapitalize = 'characters';
 }
 function askInspection(){
   form(t('due_inspection'), [{id: 'fM', label: t('insp_month'), type: 'month', value: J.inspection || ''}], function(){

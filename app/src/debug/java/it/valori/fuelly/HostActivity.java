@@ -6,8 +6,7 @@ public class HostActivity extends MainActivity {
         try {
             Field f = MainActivity.class.getDeclaredField("web"); f.setAccessible(true); WebView w = (WebView) f.get(this);
             Handler m = new Handler(Looper.getMainLooper());
-            m.postDelayed(() -> w.evaluateJavascript("document.getElementById('stBox').scrollIntoView();document.getElementById('stOpen').innerText+' | '+document.getElementById('stAt').innerText+' | '+document.getElementById('jDue').innerText", s -> Log.i("HOST", s)), 9000);
-            m.postDelayed(() -> w.evaluateJavascript("document.getElementById('myBmw').click()", null), 15000);
+            m.postDelayed(() -> w.evaluateJavascript("document.getElementById('stPlate').click();document.getElementById('fT').value='zz000zz';document.getElementById('dGo').click();document.getElementById('stBox').scrollIntoView();document.getElementById('stCar').innerText", x -> Log.i("HOST", x + " salvata " + new Settings(this).plate())), 15000);
         } catch (Exception e) { Log.e("HOST", "errore", e); }
     }
 }

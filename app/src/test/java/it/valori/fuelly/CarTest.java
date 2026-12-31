@@ -230,6 +230,16 @@ public class CarTest {
     }
 
     @Test
+    public void readsPlates() {
+        assertEquals("ZZ 000 ZZ", Settings.plate(" zz000zz "));
+        assertEquals("ZZ 000 ZZ", Settings.plate("ZZ-000 ZZ"));
+        assertEquals("targa straniera: com'è", "M-X 1234", Settings.plate("m-x  1234"));
+        assertEquals("", Settings.plate(" "));
+        assertEquals(null, Settings.plate("<b>"));
+        assertEquals(null, Settings.plate("1234567890123"));
+    }
+
+    @Test
     public void honksTwice() {
         short[] s = Horn.samples();
         int toots = 0, quiet = Horn.RATE, peak = 0;

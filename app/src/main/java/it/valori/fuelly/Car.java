@@ -515,7 +515,7 @@ final class Car {
         if (Weather.info(c) != null) o.put("weatherInfo", Weather.info(c));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified() + "-" + new Settings(c).paint()).put("paint", new Settings(c).paint()).put("paintable", prefs(c).getBoolean("paintable", true));
-        o.put("openNotify", new Settings(c).openNotify());
+        o.put("openNotify", new Settings(c).openNotify()).put("plate", new Settings(c).plate());
         if (d.linked() && d.s.has("open")) {
             JSONArray open = d.s.getJSONArray("open"), words = new JSONArray();
             for (int i = 0; i < open.length(); i++) words.put(opening(open.getJSONObject(i), "it".equals(Lang.get(c))));

@@ -59,6 +59,19 @@ final class Settings {
         return p.getInt("hornVolume", 80);
     }
 
+    /** Targa scritta a mano, solo da mostrare: resta sul telefono. */
+    String plate() {
+        return p.getString("plate", "");
+    }
+
+    /** Maiuscola e con spazi singoli; null se non può essere una targa. Quelle italiane si separano: due lettere, tre cifre, due lettere. */
+    static String plate(String v) {
+        String s = v.trim().toUpperCase(java.util.Locale.ROOT).replaceAll("\\s+", " ");
+        if (!s.matches("[A-Z0-9 -]{0,12}")) return null;
+        String x = s.replaceAll("[ -]", "");
+        return x.matches("[A-Z]{2}[0-9]{3}[A-Z]{2}") ? x.substring(0, 2) + " " + x.substring(2, 5) + " " + x.substring(5) : s;
+    }
+
     int radius() {
         return p.getInt("radius", 20);
     }
@@ -115,6 +128,10 @@ final class Settings {
                 case "paint":
                     if (!value.isEmpty() && !value.matches("[0-9a-f]{6}")) return false;
                     e.putString(key, value);
+                    break;
+                case "plate":
+                    if (plate(value) == null) return false;
+                    e.putString(key, plate(value));
                     break;
                 case "nav":
                     if (!value.matches("[A-Za-z0-9_.]{0,150}")) return false;
