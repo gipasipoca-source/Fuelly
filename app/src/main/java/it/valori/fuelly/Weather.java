@@ -42,7 +42,7 @@ final class Weather {
 
     /** lat e lon: l'auto parcheggiata se si conosce, altrimenti il telefono. */
     static void refresh(Context context, double lat, double lon, Runnable changed) {
-        if (Double.isNaN(lat) || Double.isNaN(lon) || !"auto".equals(new Settings(context).scene())) return;
+        if (Double.isNaN(lat) || Double.isNaN(lon) || !new Settings(context).sceneNeedsWeather()) return;
         Context c = context.getApplicationContext();
         String place = String.format(Locale.ROOT, "latitude=%.1f&longitude=%.1f", lat, lon);
         WORK.execute(() -> {

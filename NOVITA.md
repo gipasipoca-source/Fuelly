@@ -1,3 +1,1 @@
-- Nella pagina principale, sotto la tua BMW: portiere, finestrini, cofano e portellone, in verde se chiusi e in rosso se aperti. Quello che l'auto non comunica è scritto in grigio.
-- Le scadenze (tagliando, revisione e le altre) sono passate da Storico alla pagina principale.
-- Pulsante che apre l'app My BMW, per i comandi all'auto.
+- Nuovo sfondo dietro l'auto: "Automatico città". È una via di città che segue l'ora e il meteo reali, con finestre e lampioni che si accendono al buio. Lo scegli in Dettagli; l'altro sfondo automatico resta com'era.

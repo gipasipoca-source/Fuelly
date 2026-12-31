@@ -542,7 +542,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void carRefresh() {
-            Car.refresh(MainActivity.this, 0, null);
+            Car.refreshNow(MainActivity.this);
         }
 
         @JavascriptInterface

@@ -230,6 +230,41 @@ public class CarTest {
     }
 
     @Test
+    public void keepsRequestsForEveryHour() throws Exception {
+        // Una giornata intera (UTC) con qualcuno che chiede l'auto di continuo: le letture di ogni ora ci sono tutte.
+        for (int from : new int[]{0, 7, 20}) {
+            long day = LocalDate.of(2027, 1, 10).toEpochDay() * 86_400_000L;
+            CarData d = new CarData("", "", new JSONObject());
+            int hourly = 0, more = 0;
+            for (int minute = 0; minute < 1440; minute++) {
+                long now = day + minute * 60_000L;
+                if (minute % 60 == 59) {
+                    d.count(now);
+                    hourly++;
+                }
+                if (minute == 300 || minute == 301 || minute == 610 || minute == 1330) d.count(now); // scadenze, foto e prezzi
+                if (minute >= from * 60 && d.spare(now) > 0) {
+                    d.count(now);
+                    more++;
+                }
+            }
+            assertEquals(24, hourly);
+            assertTrue("dall'app: " + more, more >= 12);
+            assertTrue(d.used(day + 86_399_000L) <= CarData.DAILY);
+        }
+    }
+
+    @Test
+    public void readsPlates() {
+        assertEquals("ZZ 000 ZZ", Settings.plate(" zz000zz "));
+        assertEquals("ZZ 000 ZZ", Settings.plate("ZZ-000 ZZ"));
+        assertEquals("targa straniera: com'è", "M-X 1234", Settings.plate("m-x  1234"));
+        assertEquals("", Settings.plate(" "));
+        assertEquals(null, Settings.plate("<b>"));
+        assertEquals(null, Settings.plate("1234567890123"));
+    }
+
+    @Test
     public void honksTwice() {
         short[] s = Horn.samples();
         int toots = 0, quiet = Horn.RATE, peak = 0;
@@ -298,15 +333,12 @@ public class CarTest {
         assertTrue(d.s.getJSONArray("open").getJSONObject(1).getBoolean("half"));
         assertEquals("cofano non valido: non si sa", "[\"door_fl\",\"trunk\",\"window_fl\"]", d.s.getJSONArray("openSeen").toString());
         assertEquals("2026-12-29T18:30:00Z", d.s.getString("heard"));
-        assertFalse("prima lettura", d.s.getBoolean("moved"));
         reply(200, withOpenings("2026-12-29T18:30:00Z", "true", "CLOSED"));
         d.read(NOW, 50);
         assertEquals(1, d.s.getJSONArray("open").length());
-        assertFalse(d.s.getBoolean("moved"));
         reply(200, withOpenings("2026-12-29T19:30:00Z", "false", "CLOSED"));
         d.read(NOW, 50);
         assertEquals(0, d.s.getJSONArray("open").length());
-        assertTrue(d.s.getBoolean("moved"));
     }
 
     @Test

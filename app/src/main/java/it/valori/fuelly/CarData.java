@@ -49,7 +49,9 @@ final class CarData {
     // Il nome del contenitore resta quello vecchio: con un altro andrebbe creato di nuovo.
     private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2", WITH_OPENINGS = "Fuel level, position and openings v1";
     /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
-    private static final int DAILY = 45;
+    static final int DAILY = 45;
+    /** Oltre alle letture di ogni ora: scadenze, foto, le due con i prezzi e un po' di margine. */
+    private static final int RESERVED = 5;
     private static final int LOG = 60;
 
     /** why: "network", "bmw" (con il codice HTTP), "client", "denied", "code", "expired", "access", "limit", "nocar", "nofuel". */
@@ -315,7 +317,6 @@ final class CarData {
         if (unit.toLowerCase(java.util.Locale.ROOT).startsWith("mi")) range *= 1.609344;
         if (!(litres >= 0 && litres <= 150)) litres = level >= 0 && level <= 100 ? tank * level / 100 : Double.NaN;
         if (Double.isNaN(litres)) throw new Failure("nofuel", 200);
-        double before = s.optDouble("odo", Double.NaN);
         String when = time(d, FUEL);
         if (when.isEmpty()) when = time(d, LEVEL);
         put("litres", litres);
@@ -335,8 +336,7 @@ final class CarData {
         put("odo", odo > 0 ? odo : Double.NaN);
         if (openings) openings(d);
         String heard = latest(d);
-        // Usata da poco: qualcosa è cambiato dalla lettura di prima.
-        s.put("moved", s.has("heard") && !heard.equals(s.optString("heard")) || odo > before).put("heard", heard);
+        s.put("heard", heard);
         // Un punto al giorno di contachilometri: serve a sapere quanti km fai in media.
         if (odo > 0) {
             String day = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toString();
@@ -485,12 +485,18 @@ final class CarData {
         return day(now).equals(s.optString("usedDay")) ? s.optInt("used") : 0;
     }
 
+    /** Quante letture in più (dall'app o per ricontrollare) si possono fare senza toglierne a quelle di ogni ora, da qui a mezzanotte UTC. */
+    int spare(long now) {
+        long day = 86_400_000L, hour = 3_600_000L;
+        return DAILY - RESERVED - used(now) - (int) ((day - now % day + hour - 1) / hour);
+    }
+
     /** Il conteggio di BMW riparte a mezzanotte UTC. */
     private static String day(long now) {
         return Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().toString();
     }
 
-    private void count(long now) throws Failure, JSONException {
+    void count(long now) throws Failure, JSONException {
         int n = used(now);
         if (n >= DAILY) throw new Failure("limit", 0);
         s.put("usedDay", day(now)).put("used", n + 1);
