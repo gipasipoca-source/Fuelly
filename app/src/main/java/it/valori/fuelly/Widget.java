@@ -84,9 +84,9 @@ public class Widget extends AppWidgetProvider {
         String key = (a != null) + "|" + (a == null ? s.fuel() : Car.fuel(c)) + "|" + s.mode() + "|" + s.carShow();
         JSONObject best = null;
         if (db != null) {
-            JSONArray list = a != null ? a.optJSONArray("list")
+            JSONArray list = a != null ? null
                     : Engine.fillAt(db, "favorites".equals(s.carShow()) ? s.favorites() : null, s.fuel(), s.mode(), s.lat(), s.lon(), s.radius(), 0);
-            best = list == null ? null : list.optJSONObject(0);
+            best = a != null ? a.optJSONObject("best") : list.optJSONObject(0);
             p.edit().putString("best", best == null ? "" : best.toString()).putString("key", key).apply();
         } else if (key.equals(p.getString("key", "")) && !p.getString("best", "").isEmpty()) {
             best = new JSONObject(p.getString("best", ""));
