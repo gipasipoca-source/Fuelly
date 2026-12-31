@@ -267,7 +267,7 @@ body.mapon{overflow:hidden}
 @keyframes snow{to{transform:translate(0,200px)}}
 @keyframes flash{0%,3.5%,100%{opacity:0}1%{opacity:.4}}
 @media (prefers-reduced-motion:reduce){.wx i,.flash{animation:none}}
-.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 10px;margin:8px 0 14px}
+.scenes{display:grid;align-items:start;grid-template-columns:repeat(3,1fr);gap:10px 10px;margin:8px 0 14px}
 .scenes button{padding:0;border:0;background:none;color:var(--label);font:600 12px system-ui,sans-serif;text-align:center}
 .scenes i{position:relative;display:block;height:60px;margin-bottom:6px;border-radius:16px;background:var(--track) center/cover;box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden}
 .scenes i img{position:absolute;left:8%;bottom:2%;width:84%;height:auto}
@@ -286,7 +286,8 @@ body.mapon{overflow:hidden}
 .lamp:after{width:42px;height:15px;transform:translate(-50%,-50%) rotate(8deg);border-radius:50%;background:radial-gradient(closest-side,#fff 45%,rgba(235,244,255,.85) 65%,transparent)}
 .lamp.far:before{width:72px;height:62px}
 .lamp.far:after{width:13px;height:12px;transform:translate(-50%,-50%)}
-.wheel{position:absolute;width:240px;height:240px;will-change:transform}
+.wheel{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;will-change:transform}
+.wheel canvas{position:absolute;left:-120px;top:-120px;width:240px;height:240px;will-change:transform}
 .adv h3{font-size:20px;font-weight:700}
 .adv h3.now{color:var(--low)}
 .adv h3.good{color:var(--ok)}
@@ -299,6 +300,12 @@ body.mapon{overflow:hidden}
 .adv .btn{margin-top:14px}
 .fillAt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:8px;padding:10px 18px;border:0;border-radius:22px;background:var(--track);color:var(--text);font:14px system-ui,sans-serif;text-align:left}
 small+.fillAt{margin-top:14px}
+.orderNote,.adv p.orderNote{display:block;width:100%;margin:12px 0 0;padding:4px 0;border:0;background:none;color:var(--muted);font:13px system-ui,sans-serif;text-align:center}
+button.orderNote{color:var(--accent);font-weight:600}
+#favBox .orderNote{margin:0;padding:12px 0}
+#carBox [data-id],#favBox [data-id]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.sorting [data-id]{transition:transform .16s ease-out}
+.sorting .lifted{position:relative;z-index:3;transition:none;opacity:1!important;background:linear-gradient(var(--sel),var(--sel)),var(--card);border-radius:22px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .fillAt span:first-child{min-width:0}
 .fillAt span:last-child{flex:none;text-align:right}
 .fillAt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
@@ -599,6 +606,71 @@ tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
   }, {passive: true});
   document.addEventListener('touchcancel', function(){ start = null; }, {passive: true});
 })();
+// Tenendo premuto un preferito in Vicino la riga si stacca e si trascina al posto voluto.
+// Finché è staccata il dito non scorre la pagina, non cambia scheda e non fa partire l'aggiornamento.
+var dragging = null;
+(function(){
+  var wait = 0, start = null;
+  function cancel(){ clearTimeout(wait); wait = 0; start = null; }
+  function lift(row, rows, y){
+    wait = 0;
+    var tops = rows.map(function(r){ return r.offsetTop; });
+    dragging = {row: row, rows: rows, from: rows.indexOf(row), to: rows.indexOf(row), y: y, last: y, scroll: window.scrollY, tops: tops,
+      step: rows.length > 1 ? Math.abs(tops[1] - tops[0]) : 0};
+    row.classList.add('lifted'); row.parentNode.classList.add('sorting');
+    if (A.bump) A.bump();
+    requestAnimationFrame(edge);
+  }
+  function place(){
+    var g = dragging, n = g.rows.length - 1, dy = g.last - g.y + window.scrollY - g.scroll;
+    dy = Math.max(g.tops[0] - g.tops[g.from] - 8, Math.min(g.tops[n] - g.tops[g.from] + 8, dy));
+    g.to = Math.max(0, Math.min(n, g.from + Math.round(dy / g.step)));
+    g.rows.forEach(function(r, i){
+      r.style.transform = r === g.row ? 'translateY(' + dy + 'px) scale(1.02)' : i > g.from && i <= g.to ? 'translateY(' + -g.step + 'px)' : i < g.from && i >= g.to ? 'translateY(' + g.step + 'px)' : '';
+    });
+  }
+  // Vicino ai bordi dello schermo la pagina scorre da sola, per gli elenchi lunghi.
+  function edge(){
+    if (!dragging) return;
+    var y = dragging.last, r = dragging.row.getBoundingClientRect(), v = y < 110 && dragging.to > 0 ? -7 : y > window.innerHeight - 130 && dragging.to < dragging.rows.length - 1 ? 7 : 0;
+    if (v && r.height){ window.scrollBy(0, v); place(); }
+    requestAnimationFrame(edge);
+  }
+  function drop(save){
+    var g = dragging, ids = g.rows.map(function(r){ return r.dataset.id; });
+    dragging = null;
+    g.row.parentNode.classList.remove('sorting'); g.row.classList.remove('lifted');
+    g.rows.forEach(function(r){ r.style.transform = ''; });
+    if (save && g.to !== g.from){ ids.splice(g.to, 0, ids.splice(g.from, 1)[0]); A.orderFavorites(ids.join(',')); }
+    draw();
+  }
+  ['carBox', 'favBox'].forEach(function(id){
+    var box = el(id);
+    box.addEventListener('touchstart', function(e){
+      cancel();
+      if (dragging){ drop(false); return; }
+      var row = e.target.closest('[data-id]'), rows = [].slice.call(box.querySelectorAll('[data-id]')), p = e.touches[0];
+      if (!row || rows.length < 2 || e.touches.length > 1 || e.target.closest('.star') || !isFav(+row.dataset.id) || !A.orderFavorites) return;
+      start = {x: p.clientX, y: p.clientY};
+      wait = setTimeout(function(){ if (document.contains(row)) lift(row, rows, start.y); }, 380);
+    }, {passive: true});
+    box.addEventListener('touchmove', function(e){
+      var p = e.touches[0];
+      if (!dragging){ if (start && (Math.abs(p.clientX - start.x) > 9 || Math.abs(p.clientY - start.y) > 9)) cancel(); return; }
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      dragging.last = p.clientY; place();
+    }, {passive: false});
+    box.addEventListener('touchend', function(e){
+      cancel();
+      if (!dragging) return;
+      if (e.cancelable) e.preventDefault();     // niente tocco: la scheda del distributore non si apre
+      e.stopPropagation(); drop(true);
+    }, {passive: false});
+    box.addEventListener('touchcancel', function(){ cancel(); if (dragging) drop(false); }, {passive: true});
+    box.addEventListener('contextmenu', function(e){ if (e.target.closest('[data-id]')) e.preventDefault(); });
+  });
+})();
 // Trascina verso il basso in Vicino, dalla cima della pagina: controlla prezzi e auto e l'auto arriva di nuovo.
 var pullDone = 0, pulling = 0;
 (function(){
@@ -689,6 +761,8 @@ function item(s){
     '<div class="val"><b class="pr">' + (s.price === undefined ? '–' : euro(s.price)) + '</b><span>' + (s.price === undefined ? t('n_a') : t(s.self ? 'self_l' : 'served_l')) + '</span></div>' +
     '<button class="star' + (f ? ' on' : '') + '" data-star="' + s.id + '" aria-pressed="' + f + '" aria-label="' + esc(t('favorite')) + '">' + STAR + '</button></div>';
 }
+// Sotto i preferiti: come si riordinano oppure, dopo averlo fatto, come tornare all'ordine di prezzo.
+function orderNote(n){ return n < 2 ? '' : S.byHand ? '<button class="orderNote" data-act="byPrice">' + t('order_by_price') + '</button>' : '<p class="orderNote">' + t('order_hint') + '</p>'; }
 function msg(k){ return '<p class="msg">' + t(k) + '</p>'; }
 function tile(k, v, wide){ return '<div class="tile"' + (wide ? ' style="grid-column:1/-1"' : '') + '><span>' + t(k) + '</span><b class="pr">' + v + '</b></div>'; }
 document.addEventListener('click', function(e){
@@ -706,6 +780,7 @@ document.addEventListener('click', function(e){
   if (r){ openStation(+r.dataset.id); return; }
   var a = e.target.closest('[data-act]');
   if (a && a.dataset.act === 'gps') askGps();
+  if (a && a.dataset.act === 'byPrice'){ A.orderFavorites(''); draw(); }
   if (e.target.closest('.fuelTag')) openTab(tabs[4], 1);
   if (a && a.dataset.act === 'car') A.carGo();
   if (a && a.dataset.act === 'town'){ openTab(tabs[2], 1); el('q').focus(); }
@@ -765,6 +840,7 @@ function drawNote(){
   n.hidden = !k; n.textContent = k; n.className = bad ? 'bad' : '';
 }
 function drawNear(){
+  if (dragging) return;     // si ridisegna quando la riga viene lasciata
   var d = S.ready ? parse(A.near(sort)) : null, favs = S.ready && S.favorites.length ? parse(A.favorites()) || [] : [];
   var ask = S.ready && !S.place && !S.locating;
   el('askBox').hidden = !ask; el('heroBox').hidden = ask;
@@ -791,7 +867,7 @@ function drawNear(){
     el('fill').style.width = (d.avg - d.min) / (d.max - d.min) * 100 + '%';
     el('heroScale').innerHTML = '<span>' + t('min') + ' ' + euro(d.min) + '</span><span>' + t('avg') + ' ' + euro(d.avg) + '</span><span>' + t('max') + ' ' + euro(d.max) + '</span>';
   }
-  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + '</div>' : '';
+  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + (carShown.ids.length > 1 ? '' : orderNote(favs.length)) + '</div>' : '';
   el('tiles').innerHTML = b ? tile('area_average', euro(d.avg)) + tile('saving', num((d.avg - b.price) * S.tank, 2) + ' €') +
     tile('nearest', dist(d.nearest.km)) + tile('stations', d.count) : '';
 }
@@ -947,23 +1023,46 @@ var PHOTO = {w: 1125, h: 675}, WHEELS = [{x: 252, y: 435.8, m: [33.8, 1, 50.4], 
 // cioè si muove proprio nella direzione in cui guarda.
 var FROM = {x: -1.522, y: .446}, DRIVE = 1700, SETTLE = 450, TYRE = 1.2, PX = 240;
 // Il cerchione ha 5 gruppi di razze uguali: se ne prende uno senza freno dietro (a sinistra) e si ripete, così disco e pinza non girano con le razze.
+// In prospettiva il mozzo non sta al centro dell'ellisse del cerchio: "hub" dice dove. seen() porta un punto della ruota vista di fronte
+// nella foto lasciando il bordo sul bordo e il centro sul mozzo; con la stessa regola la ruota poi gira, e il mozzo resta fermo.
+function seen(v, x, y){
+  var e = Math.sqrt(v.hub[0] * v.hub[0] + v.hub[1] * v.hub[1]), c = e ? v.hub[0] / e : 1, s = e ? v.hub[1] / e : 0, p = x * c + y * s, q = y * c - x * s, w = 1 + e * p, i = (p + e) / w, j = q * Math.sqrt(1 - e * e) / w;
+  return [i * c - j * s, i * s + j * c];
+}
+/** La stessa regola come matrice CSS, per una ruota larga PX con il centro in 0,0. size: pixel dello schermo per punto della foto. */
+function hubMatrix(v, size){
+  var e2 = v.hub[0] * v.hub[0] + v.hub[1] * v.hub[1], k = Math.sqrt(1 - e2), f = e2 ? (1 - k) / e2 : 0, hx = v.hub[0], hy = v.hub[1], u = TYRE * 2 / PX,
+    A = [[k + f * hx * hx, f * hx * hy, hx], [f * hx * hy, k + f * hy * hy, hy]], m = v.m, r = A[0].map(function(t, i){ return [(m[0] * t + m[1] * A[1][i]) * size, (m[1] * t + m[2] * A[1][i]) * size]; });
+  return 'matrix3d(' + [r[0][0] * u, r[0][1] * u, 0, hx * u, r[1][0] * u, r[1][1] * u, 0, hy * u, 0, 0, 1, 0, r[2][0], r[2][1], 0, 1].map(function(n){ return n.toFixed(7); }).join(',') + ')';
+}
 function wheelArt(img, v){
-  var c = document.createElement('canvas'), g = c.getContext('2d'), r = PX / 2 / TYRE, a = v.m[0], b = v.m[1], d = v.m[2], det = a * d - b * b, rad = Math.PI / 180, k;
+  var c = document.createElement('canvas'), g = c.getContext('2d'), r = PX / 2 / TYRE, rad = Math.PI / 180, k, i, j, R = [0, .2, .45, .72, 1.01], N = 6, from = 163.5, step = 73 / N;
   c.width = c.height = PX;
   g.translate(PX / 2, PX / 2); g.scale(r, r);
-  function photo(x, y){ g.transform(d / det, -b / det, -b / det, a / det, 0, 0); g.drawImage(img, -v.x - (a * x + b * y), -v.y - (b * x + d * y), PHOTO.w, PHOTO.h); }
+  // Un pezzetto di foto alla volta, raddrizzato: dentro ogni pezzo la prospettiva è quasi piana.
+  function piece(r0, r1, a0, a1, grow){
+    var p = [[r0, a0], [r1, a0], [r1, a1]].map(function(q){ return [q[0] * Math.cos(q[1] * rad), q[0] * Math.sin(q[1] * rad)]; }), mid = (r0 + r1) / 2, am = (a0 + a1) / 2 * rad, x = mid * Math.cos(am), y = mid * Math.sin(am), d = .02;
+    function at(x, y){ var s = seen(v, x, y); return [v.x + v.m[0] * s[0] + v.m[1] * s[1], v.y + v.m[1] * s[0] + v.m[2] * s[1]]; }
+    var o = at(x, y), ax = at(x + d, y), ay = at(x, y + d), a = (ax[0] - o[0]) / d, b = (ax[1] - o[1]) / d, e = (ay[0] - o[0]) / d, f = (ay[1] - o[1]) / d, det = a * f - b * e;
+    g.save(); g.beginPath(); g.arc(0, 0, r1 + grow, (a0 - grow * 40) * rad, (a1 + grow * 40) * rad);
+    if (r0) g.arc(0, 0, Math.max(0, r0 - grow), (a1 + grow * 40) * rad, (a0 - grow * 40) * rad, true); else g.lineTo(0, 0);
+    g.closePath(); g.clip();
+    // Inversa di quella mappa: dalla foto alla ruota di fronte.
+    g.transform(f / det, -b / det, -e / det, a / det, x - (f * o[0] - e * o[1]) / det, y - (a * o[1] - b * o[0]) / det);
+    g.drawImage(img, 0, 0, PHOTO.w, PHOTO.h); g.restore();
+  }
   // La gomma è nera e girando non si noterebbe: appena un accenno di scritta sul fianco.
   g.strokeStyle = 'rgba(190,196,204,.3)'; g.lineWidth = .05;
   [20, 200].forEach(function(x){ g.beginPath(); g.arc(0, 0, 1.1, x * rad, (x + 42) * rad); g.stroke(); });
   g.fillStyle = '#0c0c0d'; g.beginPath(); g.arc(0, 0, .99, 0, 7); g.fill();
   for (k = 0; k < 5; k++){
     g.save(); g.rotate(k * 72 * rad);
-    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1.01, 163.5 * rad, 236.5 * rad); g.closePath(); g.clip();
-    photo(0, 0); g.restore();
+    for (i = 0; i < R.length - 1; i++) for (j = 0; j < N; j++) piece(R[i], R[i + 1], from + j * step, from + (j + 1) * step, .008);
+    g.restore();
     // Un angolo del disco spunta vicino al mozzo: si copre.
-    g.save(); g.rotate(k * 72 * rad); g.strokeStyle = '#0c0c0d'; g.lineWidth = .3; g.beginPath(); g.arc(0, 0, .43, 229 * rad, 238 * rad); g.stroke(); g.restore();
+    g.save(); g.rotate(k * 72 * rad); g.strokeStyle = '#0c0c0d'; g.lineWidth = .3; g.beginPath(); g.arc(0, 0, .43, 224 * rad, 239 * rad); g.stroke(); g.restore();
   }
-  g.save(); g.beginPath(); g.arc(0, 0, .13, 0, 7); g.clip(); photo(v.hub[0], v.hub[1]); g.restore();
+  for (k = 0; k < 6; k++) piece(0, .13, k * 60, k * 60 + 60, .008);
   return c;
 }
 // La stessa ruota mossa, come in una foto: a velocità piena le razze nitide sembrerebbero girare a scatti o al contrario.
@@ -993,16 +1092,18 @@ function drive(move, img){
   // Se BMW mandasse una foto di altre proporzioni le ruote non sarebbero lì: meglio ferme che storte.
   if (Math.abs(img.naturalWidth / img.naturalHeight - PHOTO.w / PHOTO.h) > .015) return;
   WHEELS.forEach(function(v){
-    var art = wheelArt(img, v), size = w / PHOTO.w * TYRE * 2 / PX;
+    var art = wheelArt(img, v);
+    // La cornice è ferma e tiene la prospettiva: dentro c'è solo una rotazione attorno al mozzo.
+    var rim = document.createElement('div');
+    rim.className = 'wheel'; rim.style.transform = 'translate(' + v.x / PHOTO.w * w + 'px,' + v.y / PHOTO.w * w + 'px) ' + hubMatrix(v, w / PHOTO.w);
+    move.insertBefore(rim, move.querySelector('.lamp'));
     [art, blurred(art, 26)].forEach(function(c, soft){
-      c.className = 'wheel';
-      c.style.left = (v.x / PHOTO.w * w - PX / 2) + 'px'; c.style.top = (v.y / PHOTO.w * w - PX / 2) + 'px';
-      move.insertBefore(c, move.querySelector('.lamp'));
+      rim.appendChild(c);
       c.animate(roll.map(function(r, k){
         // Quella mossa copre la nitida ad alta velocità; da ferma la ruota disegnata lascia il posto alla foto.
         var shown = soft ? Math.max(0, Math.min(1, (r.speed - .22) / .3)) : k > n ? 0 : 1;
-        return {offset: r.offset, opacity: shown, transform: 'matrix(' + [v.m[0] * size, v.m[1] * size, v.m[1] * size, v.m[2] * size, 0, 0] + ') rotate(' + r.g.toFixed(2) + 'deg)'};
-      }), {duration: time}).onfinish = function(){ c.remove(); };
+        return {offset: r.offset, opacity: shown, transform: 'rotate(' + r.g.toFixed(2) + 'deg)'};
+      }), {duration: time}).onfinish = function(){ rim.remove(); };
     });
   });
 }
@@ -1030,7 +1131,8 @@ document.addEventListener('visibilitychange', function(){
   if (hiddenAt && Date.now() - hiddenAt > 60000){ arrive = true; carArrives(); }
 });
 function drawCar(){
-  var c = parse(A.car()) || {}, a = c.advice, scene = sceneOf(c), key = JSON.stringify([c, S.fuel, scene]);
+  if (dragging) return;
+  var c = parse(A.car()) || {}, a = c.advice, scene = sceneOf(c), key = JSON.stringify([c, S.fuel, scene, S.byHand]);
   if (key === carKey){ carArrives(); return; }     // niente di nuovo: la foto non lampeggia
   carKey = key;
   var mine = c.show === 'favorites', rows = a && a.list && (mine || a.code !== 'full') ? a.list : [];
@@ -1046,7 +1148,7 @@ function drawCar(){
     (c.error ? '<small style="color:var(--low)">' + carError(c) + '</small>' : '') +
     (rows.map(function(s){
       return '<button class="fillAt" data-id="' + s.id + '"><span><b>' + (isFav(s.id) ? '★ ' : '') + esc(title(s)) + '</b><small>' + esc((s.km === undefined ? '' : dist(s.km) + ' · ') + where(s)) + '</small></span><span class="pr"><b>' + euro(s.price) + ' €/L</b><small>' + t(s.self ? 'self_l' : 'served_l') + ' · ' + t('fill_cost', num(a.fill, 0), num(s.cost, 0)) + '</small></span></button>';
-    }).join('')) + '</div>';
+    }).join('')) + (mine ? orderNote(rows.length) : '') + '</div>';
   if (document.querySelector('.scene')) document.querySelector('.scene').style.backgroundImage = SCENES.url(scene);
   // Stessa foto: si tiene quella già sullo schermo, così un aggiornamento non interrompe l'animazione.
   var now = document.querySelector('.carStage');
@@ -1122,17 +1224,18 @@ function drawCarCard(){
   seg(el('openNotify'), c.openNotify === false ? 0 : 1, function(v){ A.set('openNotify', v); drawDetails(); });
   el('openNote').textContent = t(c.openSeen === 0 ? 'open_never' : 'open_text');
   el('sceneBox').hidden = !c.image;
-  var w = c.scene === 'auto' && c.weatherInfo, clock = function(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour: '2-digit', minute: '2-digit'}); };
-  el('weatherInfo').hidden = c.scene !== 'auto';
+  var auto = c.scene === 'auto' || c.scene === 'autocity', w = auto && c.weatherInfo, clock = function(ms){ return new Date(ms).toLocaleTimeString(LOC, {hour: '2-digit', minute: '2-digit'}); };
+  el('weatherInfo').hidden = !auto;
   el('weatherInfo').textContent = !w ? t('weather_none') : t('weather_now', t('weather_' + w.kind), clock(w.at)) + ' ' + t('weather_model', num(w.mm, 1), w.code) + ' ' +
     (w.station === 'ok' ? t(w.wet ? 'weather_wet' : 'weather_dry', w.name, num(w.km, 0), clock(w.seen)) : t('weather_station_' + w.station));
   if (c.image && !el('scenes').firstChild) el('scenes').innerHTML = SCENES.names.map(function(n){ return '<button data-v="' + n + '"><i>' + carImg(c, '') + '</i>' + t('scene_' + n) + '</button>'; }).join('');
   [].forEach.call(el('scenes').children, function(b){
     var on = b.dataset.v === (c.scene || 'none'), i = b.firstChild;
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-    if (b.dataset.v !== 'none' && !i.style.backgroundImage) i.style.backgroundImage = SCENES.url(b.dataset.v === 'auto' ? 'mountain' : b.dataset.v);
+    var pair = {auto: ['mountain', 'city'], autocity: ['townday', 'townnight']}[b.dataset.v];
+    if (b.dataset.v !== 'none' && !i.style.backgroundImage) i.style.backgroundImage = SCENES.url(pair ? pair[0] : b.dataset.v);
     // Automatico: metà giorno e metà notte.
-    if (b.dataset.v === 'auto' && !i.querySelector('b')){ var h = document.createElement('b'); h.style.backgroundImage = SCENES.url('city'); i.insertBefore(h, i.firstChild); }
+    if (pair && !i.querySelector('b')){ var h = document.createElement('b'); h.style.backgroundImage = SCENES.url(pair[1]); i.insertBefore(h, i.firstChild); }
   });
   el('hornBox').hidden = !c.image;
   // Accendendolo si sente subito com'è.

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -27,6 +28,11 @@ final class Settings {
     /** Cosa mostra la scheda dell'auto: "favorites" (senza preferiti, il più economico vicino) o "near". */
     String carShow() {
         return p.getString("carShow", "favorites");
+    }
+
+    /** I due sfondi automatici seguono anche il meteo. */
+    boolean sceneNeedsWeather() {
+        return scene().startsWith("auto");
     }
 
     /** Sfondo dietro l'auto (assets/scenes.js); "none" di partenza. */
@@ -122,7 +128,7 @@ final class Settings {
                     e.putString(key, value);
                     break;
                 case "scene":
-                    if (!Arrays.asList("none", "auto", "blue", "msport", "sunset", "city", "mountain", "garage").contains(value)) return false;
+                    if (!Arrays.asList("none", "auto", "autocity", "blue", "msport", "sunset", "city", "mountain", "garage").contains(value)) return false;
                     e.putString(key, value);
                     break;
                 case "paint":
@@ -175,5 +181,35 @@ final class Settings {
         for (int i : f) b.append(b.length() > 0 ? "," : "").append(i);
         p.edit().putString("favorites", b.toString()).apply();
         return on;
+    }
+
+    /** L'ordine dei preferiti scelto a mano; null se si vedono dal più economico. */
+    Set<Integer> favoriteOrder() {
+        return p.getBoolean("favoritesByHand", false) ? favorites() : null;
+    }
+
+    /** ids: i preferiti trascinati, nel nuovo ordine ("3,1,2"); vuoto per tornare all'ordine di prezzo. */
+    synchronized boolean orderFavorites(String ids) {
+        if (ids == null || !ids.matches("[0-9,]{0,2000}")) return false;
+        if (ids.isEmpty()) {
+            p.edit().remove("favoritesByHand").apply();
+            return true;
+        }
+        try {
+            p.edit().putString("favorites", reorder(favorites(), ids)).putBoolean("favoritesByHand", true).apply();
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /** Mette "ids" nel nuovo ordine nei posti che già occupavano; gli altri preferiti (magari senza prezzo) non si spostano né si perdono. */
+    static String reorder(Set<Integer> now, String ids) {
+        Set<Integer> moved = new LinkedHashSet<>();
+        for (String s : ids.split(",")) if (!s.isEmpty() && now.contains(Integer.parseInt(s))) moved.add(Integer.parseInt(s));
+        Iterator<Integer> next = moved.iterator();
+        StringBuilder b = new StringBuilder();
+        for (int i : now) b.append(b.length() > 0 ? "," : "").append(moved.contains(i) ? next.next() : i);
+        return b.toString();
     }
 }

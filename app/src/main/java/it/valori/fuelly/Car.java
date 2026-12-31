@@ -566,8 +566,9 @@ final class Car {
         Prices db = Store.db;
         if (db != null) {
             JSONArray list = Engine.fillAt(db, "favorites".equals(s.carShow()) ? s.favorites() : null, fuel, mode, s.lat(), s.lon(), s.radius(), a.getDouble("fill"));
-            a.put("list", list);
+            // "best" resta il più economico, per avviso e widget; l'elenco segue l'ordine scelto a mano, se c'è.
             if (list.length() > 0) a.put("best", list.getJSONObject(0));
+            a.put("list", Engine.ordered(list, s.favoriteOrder()));
         }
         return a;
     }

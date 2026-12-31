@@ -121,6 +121,10 @@ public class EngineTest {
         assertEquals(3, f.length());
         assertEquals(2, f.getJSONObject(0).getInt("id"));
         assertEquals("senza prezzo in fondo", 6, f.getJSONObject(2).getInt("id"));
+        JSONArray hand = Engine.ordered(f, Arrays.asList(6, 1, 2));
+        assertEquals(6, hand.getJSONObject(0).getInt("id"));
+        assertEquals(2, hand.getJSONObject(2).getInt("id"));
+        assertEquals(2, Engine.ordered(f, null).getJSONObject(0).getInt("id"));
         JSONObject s = Engine.station(db(), 5, Double.NaN, Double.NaN);
         assertTrue(s.getJSONArray("prices").getJSONObject(0).getBoolean("doubt"));
         assertNull(Engine.station(db(), 12345, 45, 9));

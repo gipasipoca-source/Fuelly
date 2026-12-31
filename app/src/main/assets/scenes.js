@@ -95,6 +95,53 @@ var SCENES = (function(){
       '<rect width="356" height="206" fill="url(#s)"/>' + (w && w !== 'clear' ? sky(w, 'day') : cloud) + peak(66, 40, 80, 106, '#8fa6bd', '#7890aa') + peak(300, 30, 96, 106, '#8fa6bd', '#7890aa') + peak(186, 48, 84, 106, '#a3b7ca', '#8ba1b8') + hills(3, 104, 11, 60, w === 'snow' ? '#cfdbe4' : '#6f9f63') + '<path fill="url(#v)" d="M0 107h356v99H0z"/>' + snowy(w, 'day') + '<g fill="' + (w === 'snow' ? '#5d7f78' : '#33683f') + '">' + trees + '</g>' +
       band(118, 340, 'url(#f)') + band(119.5, 121, '#fff" opacity=".85') + dashes(131, 133.4, '#fff" opacity=".8', 74, 38) + road(w, 'day') + over(w, 'day'));
   }
+  function mix(a, b, k){ return '#' + [1, 3, 5].map(function(i){ var p = parseInt(a.substr(i, 2), 16), q = parseInt(b.substr(i, 2), 16); return ('0' + Math.round(p + (q - p) * k).toString(16)).slice(-2); }).join(''); }
+  /** La via di città del secondo sfondo automatico: gli stessi palazzi di giorno, al tramonto e di notte; finestre e lampioni si accendono con il buio. */
+  function town(d, w){
+    var r = rnd(29), P = {day: ['#5aa7e8', '#cfe8f8', '#ffffff', 0, .05], dusk: ['#3a3270', '#ff9d68', '#4a2450', .5, .42], night: ['#060a1f', '#2a3263', '#080d28', .78, .58]}[d], dark = w === 'rain' || w === 'storm',
+      lit = d === 'day' ? (dark ? .3 : P[4]) : P[4], on = d !== 'day' || dark || w === 'fog', clear = !w || w === 'clear', roof = {day: '#f4f8fc', dusk: '#cfb6c6', night: '#7f8db8'}[d], s = '', i, j, k, x, bw, h, top, c, c2, o;
+    function tone(c){ return mix(c, P[2], P[3]); }
+    function box(x, y, w, h, fill, more){ return '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + fill + '"' + (more || '') + '/>'; }
+    s += '<rect width="356" height="206" fill="url(#s)"/>';
+    if (clear && d === 'day') s += '<circle cx="306" cy="22" r="46" fill="url(#g)"/><circle cx="306" cy="22" r="9" fill="#fff8dc"/><g fill="#fff" opacity=".85"><path d="M150 26a8 8 0 0 1 14-5 10 10 0 0 1 18 2 7 7 0 0 1 9 7h-45a5 5 0 0 1 4-4z"/><path transform="translate(-16 6) scale(.7)" d="M36 34a8 8 0 0 1 14-5 10 10 0 0 1 18 2 7 7 0 0 1 9 7H32a5 5 0 0 1 4-4z"/></g>';
+    if (clear && d === 'dusk') s += '<circle cx="230" cy="74" r="100" fill="url(#g)"/>';
+    if (clear && d === 'night'){ s += '<g fill="#dfe8ff" opacity=".85">'; for (i = 0; i < 30; i++) s += '<circle cx="' + (r() * 356).toFixed(1) + '" cy="' + (r() * 48).toFixed(1) + '" r="' + (.4 + r() * .5).toFixed(1) + '"/>'; s += '</g><circle cx="306" cy="22" r="34" fill="url(#g)"/><circle cx="306" cy="22" r="8" fill="#f3f1dc"/>'; }
+    r = rnd(29);
+    s += sky(w, d);
+    // Lontano: torri, una cupola e un campanile nella foschia.
+    c = {day: '#a9c3d9', dusk: '#95587a', night: '#263069'}[d];
+    s += '<g fill="' + c + '">';
+    for (x = -6; x < 360; x += bw + 2){ bw = 13 + r() * 16; h = 40 + r() * 34; s += '<path d="M' + x.toFixed(1) + ' ' + (110 - h).toFixed(1) + 'h' + bw.toFixed(1) + 'V110h-' + bw.toFixed(1) + 'z"/>'; }
+    s += '<path d="M118 110V44c0-12 9-19 18-20v-6h2v6c9 1 18 8 18 20v66zM246 110V30l6-12 6 12v80z"/></g>';
+    // I palazzi della via.
+    var walls = ['#d9a15f', '#e6cfa4', '#c9745a', '#e3b98a', '#b9c0c4', '#d88e6a', '#ecdcc0', '#c79a6b'], shop = ['#b23a3a', '#2f6d5a', '#2c5c94', '#b9812e'];
+    for (x = -14, k = 0; x < 360; x += bw, k++){
+      bw = 38 + Math.floor(r() * 3) * 9; h = 44 + Math.floor(r() * 4) * 9 + r() * 4; top = 113 - h; c = tone(walls[k % 8]);
+      s += box(x, top, bw, h, c) + box(x + bw - 3, top, 3, h, '#000', ' opacity=".1"') + box(x - 1, top - 2, bw + 2, 3, tone('#8a6a52'));
+      if (r() < .5) s += box(x + bw * .25, top - 7, 5, 5, tone('#8f5a45'));
+      if (w === 'snow') s += '<rect x="' + (x - 1).toFixed(1) + '" y="' + (top - 4).toFixed(1) + '" width="' + (bw + 2) + '" height="3.2" rx="1.6" fill="' + roof + '"/>';
+      for (j = top + 6; j < 113 - 21; j += 9) for (i = x + 5; i < x + bw - 6; i += 9){
+        o = r() < lit; c2 = r() < .8;
+        s += box(i, j, 3.8, 5.4, o ? (c2 ? '#ffd68c' : '#fff0cf') : tone('#5d7488')) + (o ? '' : box(i - 1.2, j, 1.1, 5.4, tone('#5f7a5c')) + box(i + 3.9, j, 1.1, 5.4, tone('#5f7a5c')));
+      }
+      // Negozi al piano terra, con la tenda.
+      s += box(x + 4, 101, bw - 8, 12, on ? '#ffdf9e' : tone('#44525e'), on && d !== 'day' ? '' : ' opacity=".9"') + '<path fill="' + mix(shop[k % 4], P[2], P[3] * .6) + '" d="M' + (x + 3) + ' 98h' + (bw - 6) + 'l2 5h-' + (bw - 2) + 'z"/>' + box(x + bw / 2 - .6, 103, 1.2, 10, c);
+    }
+    s += '<path fill="' + tone('#b8b4ab') + '" d="M0 112h356v94H0z"/>' + snowy(w, d);
+    // Alberi lungo il marciapiede.
+    [[70, 1], [160, .9], [288, 1.05]].forEach(function(a){
+      var g = 'translate(' + a[0] + ' 115) scale(' + a[1] + ')', leaf = w === 'snow' ? roof : tone('#5f9a4e');
+      s += '<g transform="' + g + '"><path fill="' + tone('#6b4d38') + '" d="M-1.2 0h2.4v-18h-2.4z"/><g fill="' + leaf + '"><circle cy="-24" r="10"/><circle cx="-7" cy="-18" r="7"/><circle cx="7" cy="-19" r="7.5"/></g><circle cx="3" cy="-27" r="5" fill="#fff" opacity="' + (d === 'day' ? .16 : .05) + '"/></g>';
+    });
+    s += band(117, 340, 'url(#f)') + band(115.6, 117.4, tone('#e4e0d6')) + dashes(131, 133.4, '#fff" opacity="' + (d === 'day' ? .8 : .45), 74, 38) + road(w, d);
+    // Lampioni: spenti di giorno, a meno che sia scuro per il temporale o la nebbia.
+    [26, 114, 206, 330].forEach(function(l){
+      if (on) s += '<circle cx="' + (l + 9) + '" cy="50" r="' + (d === 'day' ? 14 : 24) + '" fill="url(#h)"/>';
+      s += '<path fill="none" stroke="' + mix('#3b444d', '#0a0d1c', P[3]) + '" stroke-width="1.6" stroke-linecap="round" d="M' + l + ' 116V52q0-6 8-6"/>' + '<path fill="' + (on ? '#fff3cf' : '#dfe5ea') + '" d="M' + (l + 5) + ' 47h8l1.4 3.4h-10.8z"/>';
+      if (on && d !== 'day') s += '<ellipse cx="' + (l + 9) + '" cy="' + (dark ? 146 : 124) + '" rx="' + (dark ? 11 : 34) + '" ry="' + (dark ? 40 : 8) + '" fill="url(#h)" opacity="' + (dark ? .75 : .6) + '"/>';
+    });
+    return svg(grad('s', [[0, P[0]], [.3, mix(P[0], P[1], .5)], [.52, P[1]]]) + glow('g', {day: '#fff3c4', dusk: '#ffe0a0', night: '#c9d4ff'}[d], d === 'night' ? .4 : .9) + glow('h', '#ffc773', .7) + grad('f', {day: [[0, '#858b92'], [.3, '#6e757c'], [1, '#4f565d']], dusk: [[0, '#5a4257'], [.3, '#3f3045'], [1, '#262030']], night: [[0, '#262b48'], [.35, '#181c34'], [1, '#0d1022']]}[d]) + mist(d), s + over(w, d));
+  }
   function garage(){
     var b = '<rect width="356" height="206" fill="url(#s)"/>', i;
     for (i = 0; i < 6; i++) b += '<path fill="none" stroke="#000" stroke-opacity=".28" d="M' + (i * 66 + 10) + ' 18v98"/><path fill="none" stroke="#fff" stroke-opacity=".05" d="M' + (i * 66 + 11) + ' 18v98"/>';
@@ -114,7 +161,7 @@ var SCENES = (function(){
     [['#6ec4f0', 196], ['#1c4f9c', 228], ['#e4232f', 260]].forEach(function(l){ b += '<path fill="' + l[0] + '" opacity=".16" d="M' + (l[1] - 40) + ' 117h28l-24 89h-28z"/>'; });
     return svg(grad('s', [[0, '#16181d'], [.5, '#262a33'], [1, '#1a1d24']]) + glow('g', '#6d7c96', .5) + grad('f', [[0, '#2b2f39'], [.25, '#1b1e25'], [1, '#0e1014']]), b + band(115.6, 116.6, '#fff" opacity=".22'));
   }
-  var draw = {msport: msport, blue: blue, sunset: sunset, city: city, mountain: mountain, garage: garage}, made = {};
+  var draw = {msport: msport, blue: blue, sunset: sunset, city: city, mountain: mountain, garage: garage, townday: function(w){ return town('day', w); }, towndusk: function(w){ return town('dusk', w); }, townnight: function(w){ return town('night', w); }}, made = {};
   /** Lo sfondo come immagine: il telefono la disegna una volta sola e l'animazione resta fluida. Il nome può avere il meteo: "city/rain". */
   function url(name){
     var n = name.split('/');
@@ -143,11 +190,11 @@ var SCENES = (function(){
       dec = Math.asin(Math.sin(e) * Math.sin(L)), ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)), h = (18.697374558 + 24.06570982441908 * d) * 15 * rad + lon * rad - ra;
     return Math.asin(Math.sin(lat * rad) * Math.sin(dec) + Math.cos(lat * rad) * Math.cos(dec) * Math.cos(h)) / rad;
   }
-  /** "auto": montagna di giorno, tramonto all'alba e al tramonto, città di notte; con il meteo, se si conosce. */
+  /** "auto": montagna di giorno, tramonto all'alba e al tramonto, città di notte; "autocity": la stessa via di città nelle tre ore. Con il meteo, se si conosce. */
   function now(name, lat, lon, weather){
-    if (name !== 'auto') return draw[name] ? name : '';
+    if (name !== 'auto' && name !== 'autocity') return draw[name] ? name : '';
     var s = sun(Date.now(), lat === undefined ? 43 : lat, lon === undefined ? 12 : lon);
-    return (s > 6 ? 'mountain' : s > -6 ? 'sunset' : 'city') + (weather && weather !== 'clear' ? '/' + weather : '');
+    return (name === 'auto' ? ['mountain', 'sunset', 'city'] : ['townday', 'towndusk', 'townnight'])[s > 6 ? 0 : s > -6 ? 1 : 2] + (weather && weather !== 'clear' ? '/' + weather : '');
   }
-  return {names: ['none', 'auto', 'blue', 'msport', 'sunset', 'city', 'mountain', 'garage'], url: url, falling: falling, now: now, sun: sun};
+  return {names: ['none', 'auto', 'autocity', 'blue', 'msport', 'sunset', 'city', 'mountain', 'garage'], url: url, falling: falling, now: now, sun: sun};
 })();

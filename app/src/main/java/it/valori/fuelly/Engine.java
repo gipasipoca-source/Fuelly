@@ -187,6 +187,16 @@ final class Engine {
         return list;
     }
 
+    /** Gli stessi distributori nell'ordine scelto a mano; con "order" null restano come sono. */
+    static JSONArray ordered(JSONArray list, Collection<Integer> order) throws JSONException {
+        if (order == null) return list;
+        List<Integer> at = new ArrayList<>(order);
+        List<JSONObject> all = new ArrayList<>();
+        for (int i = 0; i < list.length(); i++) all.add(list.getJSONObject(i));
+        all.sort(java.util.Comparator.comparingInt(o -> at.contains(o.optInt("id")) ? at.indexOf(o.optInt("id")) : at.size()));
+        return new JSONArray(all);
+    }
+
     /** Scheda di un distributore con tutti i suoi prezzi, anche vecchi o speciali. Null se non c'è più. */
     static JSONObject station(Prices db, int id, double lat, double lon) throws JSONException {
         Prices.Station s = db.stations.get(id);
