@@ -1,1 +1,3 @@
-- Nuova opzione in Dettagli, spenta di partenza: due colpetti di clacson quando l'auto arriva, insieme ai lampeggi. Il volume è separato da quello di musica e video e si regola nell'app. In silenzioso o in vibrazione non suona.
+- Nella pagina principale, sotto la tua BMW: portiere, finestrini, cofano e portellone, in verde se chiusi e in rosso se aperti. Quello che l'auto non comunica è scritto in grigio.
+- Le scadenze (tagliando, revisione e le altre) sono passate da Storico alla pagina principale.
+- Pulsante che apre l'app My BMW, per i comandi all'auto.

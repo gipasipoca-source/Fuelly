@@ -216,6 +216,20 @@ public class CarTest {
     }
 
     @Test
+    public void groupsOpenings() throws Exception {
+        JSONObject s = new JSONObject().put("openSeen", new JSONArray("[\"door_fl\",\"door_rr\",\"trunk\"]")).put("open", new JSONArray("[{\"k\":\"door_rr\",\"half\":false}]"));
+        JSONArray g = CarData.groups(s);
+        assertEquals(5, g.length());
+        assertEquals(4, g.getJSONObject(0).getInt("total"));
+        assertEquals(2, g.getJSONObject(0).getInt("seen"));
+        assertEquals("rr", g.getJSONObject(0).getJSONArray("open").getJSONObject(0).getString("at"));
+        assertEquals("finestrini: non si sa", 0, g.getJSONObject(1).getInt("seen"));
+        assertEquals("trunk", g.getJSONObject(3).getString("k"));
+        assertEquals(0, g.getJSONObject(3).getJSONArray("open").length());
+        for (int i = 0; i < 5; i++) assertEquals(0, CarData.groups(new JSONObject()).getJSONObject(i).getInt("seen"));
+    }
+
+    @Test
     public void honksTwice() {
         short[] s = Horn.samples();
         int toots = 0, quiet = Horn.RATE, peak = 0;

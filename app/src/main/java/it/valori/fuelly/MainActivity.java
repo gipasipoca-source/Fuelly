@@ -496,6 +496,22 @@ public class MainActivity extends Activity {
             main.post(MainActivity.this::askNotifications);
         }
 
+        /** L'app My BMW, per i comandi che CarData non permette; se non c'è, la sua pagina sul Play Store. */
+        @JavascriptInterface
+        public void myBmw() {
+            for (String p : new String[]{"de.bmw.connected.mobile20.row", "de.bmw.connected.mobile20.na"}) {
+                Intent i = getPackageManager().getLaunchIntentForPackage(p);
+                if (i == null) continue;
+                try {
+                    startActivity(i);
+                    return;
+                } catch (RuntimeException e) {
+                    // disattivata: si prova l'altra o il Play Store
+                }
+            }
+            open(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=de.bmw.connected.mobile20.row")));
+        }
+
         /** Indicazioni per tornare all'auto. */
         @JavascriptInterface
         public void carGo() {

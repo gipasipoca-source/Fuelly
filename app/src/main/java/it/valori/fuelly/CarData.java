@@ -360,6 +360,31 @@ final class CarData {
         s.put("open", open).put("openSeen", seen);
     }
 
+    /**
+     * Lo stato per gruppi (door, window, hood, trunk, sunroof): total voci, seen quante ne manda l'auto, open quelle aperte con half se socchiuse.
+     * Con seen 0 non si sa niente: non vuol dire chiuso.
+     */
+    static JSONArray groups(JSONObject s) throws JSONException {
+        JSONArray open = s.optJSONArray("open"), seen = s.optJSONArray("openSeen"), out = new JSONArray();
+        for (String group : new String[]{"door", "window", "hood", "trunk", "sunroof"}) out.put(group(group, open, seen));
+        return out;
+    }
+
+    private static JSONObject group(String group, JSONArray open, JSONArray seen) throws JSONException {
+        JSONObject g = new JSONObject().put("k", group).put("total", 0).put("seen", 0).put("open", new JSONArray());
+        for (String[] k : OPENINGS) {
+            String[] n = k[0].split("_");
+            if (!n[0].equals(group)) continue;
+            g.put("total", g.getInt("total") + 1);
+            for (int i = 0; seen != null && i < seen.length(); i++) if (k[0].equals(seen.getString(i))) g.put("seen", g.getInt("seen") + 1);
+            for (int i = 0; open != null && i < open.length(); i++) {
+                JSONObject o = open.getJSONObject(i);
+                if (k[0].equals(o.getString("k"))) g.getJSONArray("open").put(new JSONObject().put("at", n.length > 1 ? n[1] : "").put("half", o.optBoolean("half")));
+            }
+        }
+        return g;
+    }
+
     /** L'ora più recente tra tutti i dati: quando l'auto si è fatta sentire. */
     private static String latest(JSONObject d) {
         String best = "";

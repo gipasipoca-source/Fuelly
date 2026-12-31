@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Sapere quali app di navigazione ci sono, per farne scegliere una -->
     <queries>
+        <!-- Il pulsante "Apri My BMW" -->
+        <package android:name="de.bmw.connected.mobile20.row" />
+        <package android:name="de.bmw.connected.mobile20.na" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />

@@ -8,7 +8,7 @@ App Android con i prezzi dei carburanti in Italia e l'interfaccia di [Voltly](ht
 - Medie per regione e per marca
 - Mappa con i prezzi, il preferito in evidenza e il più economico in verde
 - Con una BMW collegata: litri, autonomia, foto e posizione dell'auto e consiglio su quando fare il pieno, anche con una notifica di Android (l'auto si controlla circa ogni 3 ore, anche con l'app chiusa)
-- Consumo reale, costo al km, registro dei rifornimenti (stimati dalle letture, si correggono a mano) e scadenze di tagliando e revisione
+- Consumo reale, costo al km, registro dei rifornimenti (stimati dalle letture, si correggono a mano); nella pagina principale scadenze, portiere, finestrini, cofano e portellone
 - Widget per la schermata Home con auto, litri, consiglio e distributore
 - Temi automatico, chiaro, scuro, Amoled e dinamico; lingua automatica, italiana o inglese
 
