@@ -313,6 +313,8 @@ public class CarTest {
             int n = Phrase.all(code, it).length;
             for (int i = 0; i < n; i++) seen.add(Phrase.of(code, 0.8, it, day.plusDays(i)));
             assertEquals("tutte, una al giorno", n, seen.size());
+            assertTrue(code, n >= 10);
+            for (String p : seen) assertTrue("troppo lunga per il widget: " + p, p.length() <= 30);
             assertEquals(Phrase.of(code, 0.8, it, day), Phrase.of(code, 0.8, it, day.plusDays(n)));
         }
         assertTrue(java.util.Arrays.asList(Phrase.all("brim", true)).contains(Phrase.of("full", 0.96, true, day)));
