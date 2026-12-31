@@ -49,7 +49,7 @@ jobs:
           riga() { adb logcat -d -s HOST | grep RIGHE | tail -1; }
           pos() { L=$(riga); OY=$(echo "$L" | grep -oE '[0-9]+,[0-9]+ "RIGHE' | cut -d, -f2 | cut -d' ' -f1); R=$(echo "$L" | grep -oE '[0-9]+:[0-9]+:[0-9]+' | sed -n "$1p"); PX=$(echo $R | cut -d: -f2); PY=$(( $(echo $R | cut -d: -f3) + OY )); }
           echo "HOST prima $(riga)"; shot prima-${{ matrix.api }}
-          pos 1; X1=$PX; Y1=$PY; pos 3; adb shell input draganddrop $X1 $Y1 $X1 $((PY+12)) 2500 & sleep 2; shot ${{ matrix.api }}; wait; sleep 2; echo "HOST giu $(riga)"
+          pos 1; X1=$PX; Y1=$PY; pos 3; adb shell input draganddrop $X1 $Y1 $X1 $((PY+12)) 2500 & D=$!; sleep 2; shot ${{ matrix.api }}; wait $D; sleep 2; echo "HOST giu $(riga)"
           pos 4; X1=$PX; Y1=$PY; pos 1; adb shell input draganddrop $X1 $Y1 $X1 $PY 1200; sleep 2; echo "HOST su $(riga)"; shot dopo-${{ matrix.api }}
           pos 2; adb shell input tap $PX $PY; sleep 2; echo "HOST tocco $(riga)"
           adb logcat -d -s HOST | grep -E "console|ECC|errore|staccata=true" | head -8
