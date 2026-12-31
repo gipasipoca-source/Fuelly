@@ -7,11 +7,12 @@ public class HostActivity extends MainActivity {
             Field f = MainActivity.class.getDeclaredField("web"); f.setAccessible(true); WebView w = (WebView) f.get(this);
             Handler m = new Handler(Looper.getMainLooper());
             w.setWebChromeClient(new WebChromeClient() { @Override public boolean onConsoleMessage(ConsoleMessage c) { Log.i("HOST", "console " + c.message() + " riga " + c.lineNumber()); return true; } });
-            for (int i = 0; i < 6; i++) {
-                String t = "zz00" + i + "zz";
-                m.postDelayed(() -> w.evaluateJavascript("(function(){document.getElementById('stPlate').click();var a=openId,h=el('dlg').hidden;document.getElementById('fT').value='" + t + "';document.getElementById('dGo').click();return [a,h,openId,el('dlg').hidden,tabNow(),(parse(A.car())||{}).plate,S.busy,document.getElementById('stPlate').innerText].join('|')})()", x -> Log.i("HOST", x + " salvata " + new Settings(this).plate())), 12000 + i * 1500);
+            int first = getIntent().getIntExtra("primo", 3000);
+            w.evaluateJavascript("1", null);
+            for (int i = 0; i < 40; i++) {
+                String t = "zz" + (100 + i) + "zz";
+                m.postDelayed(() -> w.evaluateJavascript("(function(){try{if(!document.getElementById('stPlate'))return 'presto';window.onerror=function(m,u,l,c){console.log('ERRORE '+m+' '+l+':'+c)};document.getElementById('stPlate').click();document.getElementById('fT').value='" + t + "';document.getElementById('dGo').click();var ok=document.getElementById('stPlate').innerText.replace(/ /g,'').indexOf('" + t.toUpperCase() + "')>0;return ok?'ok':['NO',S.ready,S.busy,S.locating,el('dlg').hidden,document.getElementById('stPlate').innerText,(parse(A.car())||{}).plate].join('|')}catch(e){return 'ECC '+e.message+' '+e.stack}})()", x -> Log.i("HOST", first + " " + t + " " + x)), first + i * 500);
             }
-            m.postDelayed(() -> w.evaluateJavascript("document.getElementById('stPlate').innerText", x -> Log.i("HOST", "alla fine " + x)), 23000);
         } catch (Exception e) { Log.e("HOST", "errore", e); }
     }
 }

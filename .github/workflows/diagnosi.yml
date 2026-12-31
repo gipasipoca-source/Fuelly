@@ -1,4 +1,4 @@
-name: Diagnosi targa due
+name: Diagnosi targa tre
 on:
   push:
     branches: [diagnosi-180]
@@ -48,6 +48,6 @@ jobs:
           for f in car settings; do adb shell run-as $P cp /data/local/tmp/$f.xml shared_prefs/; done
           per() { echo "HOST $1"; adb shell dumpsys jobscheduler | grep -E "JOB #u0a[0-9]+/[0-9]+.*$P|PERIODIC: interval" | grep -A1 "$P" | grep -oE "#u0a[0-9]+/[0-9]+|interval=[^ ]*" | paste -sd' ' | sed 's/^/HOST /'; }
           per "vecchia, auto ogni 3 ore"; adb install -r new.apk; sleep 10; per "aggiornata, mai aperta"
-          adb shell am force-stop $P; adb shell am start -W -n $P/.HostActivity > /dev/null; sleep 27; per 'aggiornata, aperta'; shot targa-${{ matrix.api }}
-          adb logcat -d | grep -E "HOST|FATAL|AndroidRuntime.*(valori|Exception)" | grep -v HID | cut -c1-500
+          for v in 1500 1700 1900 2100; do adb shell am force-stop $P; for f in car settings; do adb shell run-as $P cp /data/local/tmp/$f.xml shared_prefs/; done; adb shell am start -W -n $P/.HostActivity --ei primo $v > /dev/null; sleep 26; done
+          adb logcat -d | grep "HOST" | grep -v HID | grep -oE "HOST *: .*" | grep -vE '"ok"' | cut -c1-600; echo "HOST ok: $(adb logcat -d | grep HOST | grep -c '"ok"')"
           exit 0
