@@ -38,7 +38,7 @@ def body(x, y, z):
     front = nose(z) + .035 + .41 * (a / .88) ** 3.2 - .020 * shelf(z) * np.clip(1 - (a / .66) ** 6, 0, 1) - x
     rear = x - (tail(z) + .014 * bump(z, .635, .035) - .20 * (a / .88) ** 4)
     low = smax(smax(side, top * .97, .09), smax(front * .95, rear * .97, .02), .07)
-    low = smax(low, (.19 + .0 * np.clip((.5 - x) / .5, 0, 1) + .07 * np.clip((x - 3.9) / .4, 0, 1)) - z, .05)
+    low = smax(low, (.19 + .0 * np.clip((.5 - x) / .5, 0, 1) + .122 * np.clip((x - 3.76) / .15, 0, 1)) - z, .05)
     gs, gt = cabin(x, a, z)
     gf = (1.10 + (z - 1.03) * 1.90 + .17 * (a / .7) ** 2 - x) / 2.15
     gr = (x - (4.20 - np.maximum(z - 1.08, -.01) * 1.12 - .09 * (a / .6) ** 2)) / 1.5
@@ -136,7 +136,7 @@ def hull(*b): return M.batch_hull(list(b))
 def ycyl(r, y0, y1, x, z, n=64, r2=None):
     return M.cylinder(y1 - y0, r, r if r2 is None else r2, n).rotate([-90, 0, 0]).translate([x, y0, z])
 
-PAINT, GLASS, GLOSS, TRIM, CHROME, TYRE, LAMP, RED, CABIN, MESH, RIM, DARKRIM, LED, SEAL, REDLIT, DARKRED = range(16)
+PAINT, GLASS, GLOSS, TRIM, CHROME, TYRE, LAMP, RED, CABIN, MESH, RIM, DARKRIM, LED, SEAL, REDLIT, DARKRED, BLUE, WHITE = range(18)
 parts = []           # (nodo, materiale, solido, liscio?)
 def add(node, mat, m, skin=False):
     if not m.is_empty(): parts.append((node, mat, m, skin))
@@ -206,7 +206,9 @@ LG = patch(half([(.04, .0001, .468), (.066, .442, .464), (.098, .518, .464), (.1
 LGi = patch(half([(.04, .0001, .462), (.066, .436, .457), (.067, .396, .392), (.088, .322, .300), (.08, .0001, .290)]), .004, d=FR)
 SI = patch(smooth([(.317, .783, .480), (.290, .760, .486), (.262, .728, .462), (.209, .660, .405), (.165, .556, .300), (.20, .61, .292), (.25, .676, .292), (.292, .728, .309), (.332, .777, .351), (.336, .784, .40)], 4), .004)
 LIP = fromfront(poly([(-.47, .1), (.47, .1), (.44, .236), (-.44, .236)], .01), -.2, .55)
-DIF = fromfront(poly(half2([(0, .400), (.336, .404), (.46, .428), (.53, .462), (.652, .532), (.72, .546), (.95, .548), (.95, .1)]), .006), 3.95, 4.6) ^ fromside(poly([(3.99, .1), (4.062, .313), (4.125, .441), (4.18, .525), (4.24, .60), (4.7, .60), (4.7, .1)], .004), -1.1, 1.1)
+DIF = fromfront(poly(half2([(0, .452), (.345, .453), (.44, .463), (.53, .491), (.635, .532), (.70, .544), (.95, .546), (.95, .1)]), .006), 3.95, 4.6) ^ fromside(poly([(4.035, .1), (4.075, .285), (4.125, .420), (4.175, .515), (4.24, .60), (4.7, .60), (4.7, .1)], .004), -1.1, 1.1)
+# Diffusore: attorno allo scarico (e al suo gemello dall'altra parte) un incavo lucido, in mezzo il pannello opaco con due nervature
+POD = lambda d: fromfront(poly([(.385, .2), (.405, .368), (.450, .420), (.520, .450), (.640, .458), (.695, .418), (.730, .320), (.735, .2)], .012).offset(d), 3.95, 4.6)
 DEEP = shell(.055, .05) - shell(.085, .05)     # fondo scuro dietro le griglie
 
 rest = SH
@@ -258,7 +260,14 @@ for m, mt in ((both(MID), DARKRED), (both(patch(POST['mid'], .006)), RED), (both
 add('body', RED, RSKIN ^ both(patch([(4.189, .825, .532), (4.226, .787, .546), (4.285, .68, .532), (4.285, .68, .508), (4.202, .814, .516)], .003)), True)
 pl = half2([(.0, .630), (.30, .624), (.357, .530), (.348, .464), (.277, .424), (0, .421)])
 PLT = fromfront(poly(pl, .008), 4.2, 4.6); 
-for m, mt in ((both(HL), LAMP), (both(HLb), GLOSS), (LG - LGi, TRIM), (LIP, GLOSS), (DIF, TRIM)): add('body', mt, take(m), True)
+HOLE = ycyl(.053, 0, 1, 0, 0).rotate([0, 0, -90]).translate([3.9, -.55, .362])
+for m, mt in ((both(HL), LAMP), (both(HLb), GLOSS), (LG - LGi, TRIM), (LIP, GLOSS)): add('body', mt, take(m), True)
+take(HOLE)
+add('body', GLOSS, take(both(POD(0)) ^ DIF, both(POD(.002)) ^ DIF), True)
+ribs = both(fromfront(poly([(.120, .2), (.124, .2), (.112, .438), (.108, .438)]), 3.95, 4.6) + fromfront(poly([(0, .386), (.394, .386), (.400, .3895), (0, .3895)]), 3.95, 4.6))
+take(ribs ^ DIF); add('body', TRIM, take(DIF), True)
+add('body', TRIM, take(box(3.40, 4.25, -.76, .76, .1, .325)), True)                       # fondo scuro sotto il paraurti
+add('body', TYRE, (shell(.03, .03) - shell(.05, .03)) ^ (ribs + both(POD(.004) - POD(-.002))) ^ DIF)
 add('body', GLOSS, both((shell(-.0015) - shell(.006)) ^ patch([(.088, .475, .458), (.078, .425, .445), (.125, .425, .268), (.128, .462, .275)], .003)), True)
 SKIN = shell(-.0025) - shell(.006)
 SKIN2 = shell(-.0015) - shell(.006)
@@ -291,30 +300,45 @@ for y in np.linspace(.085, .372, 8):
 slats = (shell(.008, .025) - shell(.024, .025)) ^ both(bars ^ KDi)
 add('body', TRIM, slats, True)
 add('body', PAINT, rest, True)
+def mirror(x, y, z, inset=0, back=1.690):
+    """Calotta dello specchio: bombata davanti, alta verso la portiera e più bassa e raccolta verso l'esterno."""
+    t = np.clip((y - .90) / .215, 0, 1.2); top = 1.208 - .012 * t - .046 * t ** 2.2; h = (top - 1.070) / 2; zc = 1.070 + h
+    Y = np.abs((y - 1.006) / (.110 - inset)); Z = np.abs((z - zc) / (h - inset)); X = np.clip((1.690 - x) / (.112 - inset), 0, 3)
+    f = ((Y ** 3.6 + Z ** 3.0 + X ** 2.5 + 1e-9) ** (1 / 2.9) - 1) * .066
+    return smax(smax(f, 1.088 + inset + .006 * t - z, .014), x - back, .010 if inset == 0 else .003)
 # ---- Spoiler, specchi, maniglie, scarichi, pinna
+BSK = shell(-.0016) - shell(.006)
 def badge(p, rr):
-    d = unit(grad(np.array([p], float)))[0]; u = unit(np.cross([0, 1., 0] if abs(d[1]) < .9 else [1., 0, 0], d)); v = np.cross(d, u)
-    k = lambda m: m.transform([[u[i], v[i], d[i], p[i]] for i in range(3)])
-    return k(M.cylinder(.010, rr, rr * .96, 40).translate([0, 0, -.004])), k(M.cylinder(.012, rr * .86, rr * .84, 40).translate([0, 0, -.004]))
+    """Stemma a filo: dischi ritagliati da una pelle che segue la carrozzeria. Anello scuro senza scritta, quarti blu e bianchi."""
+    d = unit(grad(np.array([p], float)))[0]; u = unit(np.cross([0, 0, 1.], d)); v = np.cross(d, u)     # u a destra e v in alto per chi guarda
+    k = lambda m: BSK ^ m.transform([[u[i], v[i], d[i], p[i]] for i in range(3)])
+    ring = lambda a, b: k((M.cylinder(.06, rr * a, rr * a, 72) - (M.cylinder(.08, rr * b, rr * b, 72).translate([0, 0, -.01]) if b else M())).translate([0, 0, -.03]))
+    q = M.cylinder(.06, rr * .57, rr * .57, 72).translate([0, 0, -.03]); h = M.cube([1, 1, 1])
+    a = h.translate([-1, 0, -.5]) + h.translate([0, -1, -.5])
+    return (CHROME, ring(1, .95)), (GLOSS, ring(.95, .62)), (CHROME, ring(.62, .57)), (BLUE, k(q ^ a)), (WHITE, k(q - a))
 add('boot', PAINT, SP ^ SPU(.004), spoiler); add('boot', GLOSS, SP - SPU(.004))
 for node, p, rr in (('body', (.087, 0, .828), .040), ('boot', (4.297, 0, 0.92), .038), ('body', (3.709, .634, 1.245), .036), ('body', (3.709, -.634, 1.245), .036)):
-    a, b = badge(p, rr); add(node, CHROME, a - b); add(node, GLOSS, b)
+    for mt, m in badge(p, rr): add(node, mt, m, True)
 fin = hull(M.sphere(.008, 10).translate([3.42, 0, 1.462]), M.sphere(.008, 10).translate([3.62, 0, 1.43]), M.sphere(.008, 10).translate([3.60, 0, 1.485]), M.sphere(.02, 10).translate([3.55, 0, 1.43]))
 add('body', PAINT, fin)
 for side in (1, -1):
     s = (lambda m: m) if side > 0 else mir
     R_ = 'r' if side > 0 else 'l'
     dot = lambda x, y, z, q=.030: M.sphere(q, 20).translate([x, y, z])
-    cap = hull(dot(1.575, .965, 1.105), dot(1.575, .965, 1.150), dot(1.600, 1.060, 1.108), dot(1.600, 1.060, 1.145), dot(1.69, .935, 1.095), dot(1.69, .935, 1.185), dot(1.69, 1.085, 1.105), dot(1.69, 1.078, 1.178))
-    back = box(1.690, 1.9, .5, 1.3, .9, 1.3); low_ = box(1, 2, .5, 1.3, .9, 1.120)
-    add('door_f' + R_, PAINT, s(cap - back - low_)); add('door_f' + R_, GLOSS, s((cap - back) ^ low_))
-    add('door_f' + R_, CHROME, s(box(1.689, 1.694, .93, 1.088, 1.090, 1.192) ^ cap))
-    add('door_f' + R_, GLOSS, s(hull(dot(1.56, .775, 1.045, .014), dot(1.61, .965, 1.088, .018), dot(1.67, .965, 1.088, .012), dot(1.68, .775, 1.045, .012))))
+    if side > 0: CAP, CAPG = [nets(f, (1.54, .88, 1.05), (1.74, 1.15, 1.26), .007) for f in (mirror, lambda x, y, z: mirror(x, y, z, .008, 1.715))]; CAPG = CAPG ^ box(1.684, 1.6912, .5, 1.3, 1, 1.3)
+    low_ = hull(box(1.5, 1.8, .86, .861, .9, 1.121), box(1.5, 1.8, 1.16, 1.161, .9, 1.121)); seam_ = low_.translate([0, 0, .0022]) - low_
+    sk = (lambda x, y, z: mirror(x, np.abs(y), z))
+    add('door_f' + R_, PAINT, s(CAP - low_ - seam_ - CAPG), sk); add('door_f' + R_, GLOSS, s((CAP ^ low_) - CAPG), sk)
+    add('door_f' + R_, GLOSS, s(nets(lambda x, y, z: mirror(x, y, z, .003, 1.684), (1.54, .88, 1.05), (1.72, 1.15, 1.26), .007)))
+    add('door_f' + R_, CHROME, s(CAPG))
+    add('door_f' + R_, GLOSS, s(hull(dot(1.585, .785, 1.052, .019), dot(1.675, .785, 1.050, .017), dot(1.610, .90, 1.092, .019), dot(1.672, .90, 1.092, .017), dot(1.620, .96, 1.108, .016), dot(1.670, .96, 1.108, .015))))
     for n in 'fr':
         x, z, y = HND[n]; yy = lambda dx: float(plan(x + dx) * prof(z))
         add('door_' + n + R_, PAINT, s(hull(M.sphere(.007, 14).translate([x - .122, yy(-.122) + .006, z - .002]), M.sphere(.007, 14).translate([x + .122, yy(.122) + .006, z + .002]),
             M.sphere(1, 24).scale([.055, .010, .016]).translate([x, y + .020, z]), M.sphere(1, 24).scale([.09, .007, .012]).translate([x, y + .014, z]))))
-    if side < 0: add('body', CHROME, s((M.cylinder(.16, .047, .047, 40) - M.cylinder(.3, .040, .040, 40).translate([0, 0, -.05])).rotate([0, 90, 0]).translate([4.14, .55, .300])))
+    if side < 0:
+        tube = M.revolve(poly([(.0405, 0), (.0405, .150), (.0425, .156), (.0455, .158), (.0475, .154), (.0475, 0)]), 64) ; pipe = lambda m: s(m.rotate([0, 90, 0]).translate([4.155, .55, .362]))
+        add('body', CHROME, pipe(tube)); add('body', TYRE, pipe(M.cylinder(.01, .041, .041, 40).translate([0, 0, .06])))
 
 # ---- Pianale, abitacolo, vano motore, bagagliaio
 inside = shell(.05, .05)
