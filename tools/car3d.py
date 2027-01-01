@@ -22,6 +22,7 @@ tail = curve((.18, 4.22), (.3, 4.31), (.45, 4.35), (.6, 4.355), (.72, 4.335), (.
 deck = curve((0, .80), (.1, .850), (.3, .930), (.6, .993), (.9, 1.032), (1.2, 1.06), (1.7, 1.06), (2.4, 1.07), (3.2, 1.10), (3.8, 1.125), (4.1, 1.12), (4.36, 1.07))
 roof = curve((1.5, 1.455), (1.9, 1.455), (2.3, 1.480), (2.7, 1.486), (3.1, 1.474), (3.5, 1.438), (3.8, 1.392), (4.05, 1.34))
 
+shelf = curve((.30, 0), (.42, .8), (.50, 1), (.552, 1), (.60, 0), (.7, 0))
 def body(x, y, z):
     a = np.abs(y)
     w = plan(x) * prof(z)
@@ -29,7 +30,7 @@ def body(x, y, z):
     w = w - .010 * bump(z, .50 + .03 * (x - 2.2), .07) * np.clip((x - 1.1) * 4, 0, 1) * np.clip((3.2 - x) * 4, 0, 1)
     side = a - w
     top = z - (deck(x) - .085 * (a / .87) ** 3.2 + .014 * bump(a, .50 - .14 * (1.2 - x), .07) * np.clip((1.3 - x) * 3, 0, 1))
-    front = nose(z) + .035 + .41 * (a / .88) ** 3.2 - .016 * bump(z, .545, .05) * np.clip(1 - (a / .55) ** 8, 0, 1) - x
+    front = nose(z) + .035 + .41 * (a / .88) ** 3.2 - .020 * shelf(z) * np.clip(1 - (a / .66) ** 6, 0, 1) - x
     rear = x - (tail(z) + .014 * bump(z, .635, .035) - .20 * (a / .88) ** 4)
     low = smax(smax(side, top * .97, .09), smax(front * .95, rear * .97, .02), .07)
     low = smax(low, (.19 + .05 * np.clip((.5 - x) / .5, 0, 1) + .07 * np.clip((x - 3.9) / .4, 0, 1)) - z, .05)
@@ -124,7 +125,7 @@ def hull(*b): return M.batch_hull(list(b))
 def ycyl(r, y0, y1, x, z, n=64, r2=None):
     return M.cylinder(y1 - y0, r, r if r2 is None else r2, n).rotate([-90, 0, 0]).translate([x, y0, z])
 
-PAINT, GLASS, GLOSS, TRIM, CHROME, TYRE, LAMP, RED, CABIN, MESH, RIM, DARKRIM, LED, SEAL, REDLIT, PLATE = range(16)
+PAINT, GLASS, GLOSS, TRIM, CHROME, TYRE, LAMP, RED, CABIN, MESH, RIM, DARKRIM, LED, SEAL, REDLIT, DARKRED = range(16)
 parts = []           # (nodo, materiale, solido, liscio?)
 def add(node, mat, m, skin=False):
     if not m.is_empty(): parts.append((node, mat, m, skin))
@@ -165,12 +166,12 @@ SKIRT = fromside(poly([(1.375, .10), (3.03, .10), (3.01, .216), (2.93, .276), (2
 bonnet = [(.150, 0), (.166, .25), (.185, .40), (.292, .651), (.395, .721), (.674, .748), (.924, .773), (1.187, .728), (1.290, .672), (1.255, .60), (1.17, .40), (1.118, 0)]
 bonnet = [(x, y) for x, y in bonnet] + [(x, -y) for x, y in bonnet[-2:0:-1]]
 BN = fromtop(poly(bonnet, .01), .72, 1.14) ; BNg = fromtop(poly(bonnet, .01).offset(GAP), .72, 1.14)
-gate = [(.0, .70), (.46, .70), (.58, .76), (.655, .88), (.655, 1.05), (.60, 1.20), (.53, 1.345), (.46, 1.50), (0, 1.52)]
+gate = [(0, .710), (.30, .711), (.475, .724), (.532, .762), (.588, .831), (.632, .92), (.630, 1.045), (.600, 1.12), (.625, 1.165), (.600, 1.34), (.50, 1.50), (0, 1.52)]
 gate = gate + [(-y, z) for y, z in gate[-2:0:-1]]
-cutg = lambda d: fromfront(poly(gate, .05).offset(d), 3.70, 4.6)
+cutg = lambda d: fromfront(poly(gate, .012).offset(d), 3.66, 4.6)
 TG, TGg = cutg(0), cutg(GAP)
-rscreen = [(0, 1.095), (.50, 1.095), (.555, 1.13), (.50, 1.315), (.44, 1.345), (0, 1.352)]; rscreen = rscreen + [(-y, z) for y, z in rscreen[-2:0:-1]]
-RS = fromfront(poly(rscreen, .02), 3.75, 4.6)
+rscreen = [(0, 1.122), (.25, 1.124), (.50, 1.136), (.570, 1.146), (.606, 1.170), (.580, 1.322), (.52, 1.345), (.437, 1.364), (.227, 1.380), (0, 1.386)]; rscreen = rscreen + [(-y, z) for y, z in rscreen[-2:0:-1]]
+RS = fromfront(poly(rscreen, .01).offset(-.040), 3.66, 4.6)
 wscreen = [(.0, 1.052), (.45, 1.055), (.722, 1.072), (.736, 1.118), (.626, 1.372), (.55, 1.392), (.43, 1.400), (0, 1.408)]; wscreen = wscreen + [(-y, z) for y, z in wscreen[-2:0:-1]]
 WS = fromfront(poly(wscreen, .02), .95, 2.02)
 
@@ -180,20 +181,20 @@ HL = patch(head, .004); HLb = patch(head, .004, grow=.007, hole=0)
 led1 = [(.331, .758, .840), (.345, .790, .796), (.317, .775, .748), (.269, .730, .745), (.260, .711, .786)]
 led2 = [(.230, .665, .816), (.235, .684, .786), (.211, .666, .739), (.178, .623, .736), (.172, .604, .777)]
 turn = [(.140, .547, .780), (.145, .571, .732), (.122, .528, .727), (.111, .488, .774)]
-def rslant(cs, ang, at, depth):
-    return slant(cs, ang, (4.36 - at[0], at[1]), depth).mirror([1, 0, 0]).translate([4.36, 0, 0])
-taill = smooth([(-.36, .945), (-.10, .915), (.10, .902), (.26, .945), (.335, 1.0), (.24, 1.040), (0, 1.045), (-.30, 1.032)])
-TL = rslant(poly(taill), 42, (4.14, .70), .9) ^ box(3.85, 4.6, .36, 1.1, .8, 1.2)
+tailp = [(4.283, .306, 1.0), (4.26, .405, 1.039), (4.181, .621, 1.062), (3.89, .724, 1.075), (3.84, .786, 1.060), (3.869, .839, 1.03), (4.017, .88, .968), (4.10, .862, .925), (4.184, .762, .909), (4.282, .459, .909), (4.288, .391, .937)]
+taild = [(4.281, .317, 1.003), (4.263, .421, 1.03), (4.199, .629, 1.052), (4.049, .769, 1.060), (4.144, .792, 1.008), (4.23, .644, .995), (4.264, .534, .976), (4.282, .416, .976)]
+TL = patch(tailp, .008)
 # ---- Muso: doppio rene, presa bassa, prese laterali
+half2 = lambda l: l + [(-y, z) for y, z in l[::-1] if y]
 kid = [(.081, .351, .803), (.070, .175, .808), (.059, .052, .794), (.047, .024, .763), (.033, .034, .615), (.028, .088, .589), (.043, .310, .593), (.061, .374, .630), (.074, .402, .701), (.077, .378, .776)]
 FR = (-1, 0, 0)
-KD = patch(kid, .012, d=FR); KDi = patch(kid, .012, grow=-.015, d=FR)
+KD = patch(kid, .012, d=FR); KDi = patch(kid, .012, grow=-.019, d=FR)
 half = lambda l: l + [(x, -y, z) for x, y, z in l[::-1]]
 LG = patch(half([(.04, .2, .447), (.068, .392, .449), (.095, .490, .474), (.13, .480, .262), (.134, .430, .245), (.14, .2, .235)]), .004, d=FR)
 LGi = patch(half([(.04, .2, .437), (.07, .392, .437), (.084, .262, .284), (.075, .15, .284)]), .004, d=FR)
 SI = patch([(.283, .752, .521), (.253, .723, .512), (.157, .537, .294), (.259, .689, .298), (.305, .755, .362), (.304, .768, .446)], .006)
 LIP = fromfront(poly([(-.66, .1), (.66, .1), (.46, .236), (-.46, .236)], .01), -.2, .55)
-DIF = fromfront(poly([(-.60, .1), (.60, .1), (.66, .30), (.56, .43), (-.56, .43), (-.66, .30)], .02), 4.0, 4.6)
+DIF = fromfront(poly([(0, .1), (.83, .1), (.828, .267), (.823, .352), (.800, .505), (.616, .505), (.534, .448), (.456, .434), (0, .419), (-.456, .434), (-.534, .448), (-.616, .505), (-.800, .505), (-.823, .352), (-.828, .267), (-.83, .1)], .004), 3.95, 4.6)
 DEEP = shell(.055, .05) - shell(.085, .05)     # fondo scuro dietro le griglie
 
 rest = SH
@@ -223,24 +224,31 @@ for m in (WS, ): take(m); add('body', GLASS, GL ^ m, True)
 b = take(BN ^ box(-1, 1.3, -1, 1, .70, 1.2), BNg)
 kn = both(KD)
 add('bonnet', PAINT, b, True)
-pr = poly([(-.285, .755), (.285, .755), (.310, .885), (-.310, .885)], .015)
-
-g = take(TG, TGg) - RS - ((OUT - shell(.010, .03)) ^ fromfront(pr, 4.0, 4.6)); tl = both(TL)
+g = take(TG, TGg) - RS; tl = both(TL)
 add('boot', GLASS, GL ^ RS, True)
-frame = fromfront(poly(rscreen, .02).offset(.03), 3.75, 4.6)
+frame = fromfront(poly(rscreen, .01), 3.66, 4.6)
 add('boot', GLOSS, g ^ frame, True); g -= frame
 add('boot', RED, g ^ tl, True); add('boot', PAINT, g - tl, True)
 add('body', RED, take(tl), True)
-tc = poly(taill); bar = tc.offset(-.022) - tc.offset(-.036); glow = rslant(bar - poly([(-.5, .99), (.262, .99), (.262, 1.2), (-.5, 1.2)]), 42, (4.14, .70), .9) ^ box(3.85, 4.6, .36, 1.1, .8, 1.2)
 RSKIN = shell(-.0025) - shell(.006)
-add('boot', REDLIT, (RSKIN ^ both(glow)) ^ TG, True); add('body', REDLIT, (RSKIN ^ both(glow)) - TGg, True)
-add('body', RED, RSKIN ^ both(rslant(poly([(-.10, .47), (.13, .47), (.13, .492), (-.10, .492)], .004), 42, (4.14, .70), .9) ^ box(3.85, 4.6, .36, 1.1, .3, .6)), True)
+glow = patch(tailp, .008, grow=-.010) - patch(tailp, .008, grow=-.020) - patch(taild, .004, grow=.030)
+for m, mt in ((both(patch(taild, .004)), DARKRED), (both(glow), REDLIT)):
+    add('boot', mt, (RSKIN ^ m) ^ TG, True); add('body', mt, (RSKIN ^ m) - TGg, True)
+add('body', RED, RSKIN ^ both(patch([(4.216, .790, .498), (4.301, .629, .498), (4.298, .634, .474), (4.223, .785, .474)], .003)), True)
+pl = half2([(.0, .630), (.30, .624), (.357, .530), (.348, .464), (.277, .424), (0, .421)])
+PLT = fromfront(poly(pl, .008), 4.2, 4.6); take(PLT); add('body', GLOSS, (shell(.020, .03) - shell(.05, .05)) ^ PLT, True)
 for m, mt in ((both(HL), LAMP), (both(HLb), GLOSS), (LG - LGi, TRIM), (LIP, GLOSS), (DIF, TRIM)): add('body', mt, take(m), True)
+add('body', GLOSS, both((shell(-.0015) - shell(.006)) ^ patch([(.088, .475, .458), (.078, .425, .445), (.125, .425, .268), (.128, .462, .275)], .003)), True)
 SKIN = shell(-.0025) - shell(.006)
+SKIN2 = shell(-.0015) - shell(.006)
+strip = [(.500, .846, .880), (.416, .765, .890), (.332, .690, .883), (.236, .633, .847), (.155, .540, .820), (.235, .645, .829), (.325, .722, .850), (.415, .795, .864)]
+add('body', RIM, both(SKIN2 ^ patch(strip, .002)), True)
+low = patch(head, .004, grow=-.007, hole=-.0125) - patch([(x, y, z + .035) for x, y, z in head], .004)
+add('body', CHROME, both(SKIN2 ^ low), True)
 for l in (led1, led2):
-    u = patch(l, .003, hole=-.009) - patch([(x + .012, y, z + .045) for x, y, z in l], .003, grow=-.010)
-    add('body', LED, both(SKIN ^ u), True); add('body', CHROME, both((shell(-.0015) - shell(.006)) ^ patch(l, .003, grow=-.016)), True)
-add('body', CHROME, both((shell(-.0015) - shell(.006)) ^ patch(turn, .003, grow=-.004)), True)
+    u = patch(l, .003, hole=-.0065) - patch([(x + .012, y, z + .045) for x, y, z in l], .003, grow=-.010)
+    add('body', LED, both(SKIN ^ u), True)
+add('body', CHROME, both(SKIN2 ^ patch(turn, .003, grow=-.008)), True)
 # Linee di giunzione: passaruota e sportello del carburante
 def line(m):
     global rest
@@ -254,14 +262,15 @@ ring = take(kn - both(KDi)); thin = shell(.012, .025)
 add('body', CHROME, ring - thin, True); add('body', GLOSS, ring ^ thin)
 # Listelli dei reni
 bars = M()
-for y in np.linspace(.078, .378, 8): bars += hull(box(-.1, .3, y - .005, y + .005, .58, .581), box(-.1, .3, y - .027, y - .017, .82, .821))
-slats = (shell(.006, .03) - shell(.020, .03)) ^ both(bars ^ KDi)
+for y in np.linspace(.085, .372, 8):
+    k = lambda dy, z: box(-.1, .3, y + dy - .0075, y + dy + .0075, z, z + .001)
+    bars += hull(k(-.004, .58), k(.006, .71)) + hull(k(.006, .71), k(-.006, .745)) + hull(k(-.006, .745), k(-.014, .82))
+slats = (shell(.008, .025) - shell(.024, .025)) ^ both(bars ^ KDi)
 add('body', DARKRIM, slats, True)
 add('body', PAINT, rest, True)
 # ---- Spoiler, specchi, maniglie, scarichi, pinna
-sp = hull(*[M.sphere(.010, 12).translate(p) for p in ((3.74, .50, 1.392), (3.74, -.50, 1.392), (4.01, .475, 1.338), (4.01, -.475, 1.338), (4.045, .25, 1.352), (4.045, -.25, 1.352), (4.05, 0, 1.357), (3.74, 0, 1.418))])
+sp = hull(*[M.sphere(.010, 12).translate(p) for p in ((3.76, .47, 1.386), (3.76, -.47, 1.386), (4.00, .46, 1.340), (4.00, -.46, 1.340), (4.045, .25, 1.352), (4.045, -.25, 1.352), (4.05, 0, 1.357), (3.74, 0, 1.418))])
 add('boot', PAINT, sp - INN)
-add('boot', GLOSS, both(hull(*[M.sphere(.007, 10).translate(p) for p in ((3.85, .505, 1.345), (4.00, .478, 1.330), (4.02, .520, 1.235), (4.12, .545, 1.135), (4.10, .56, 1.12))])) - INN)
 fin = hull(M.sphere(.008, 10).translate([3.42, 0, 1.462]), M.sphere(.008, 10).translate([3.62, 0, 1.43]), M.sphere(.008, 10).translate([3.60, 0, 1.485]), M.sphere(.02, 10).translate([3.55, 0, 1.43]))
 add('body', PAINT, fin)
 for side in (1, -1):
@@ -276,7 +285,7 @@ for side in (1, -1):
         x, z, y = HND[n]; yy = lambda dx: float(plan(x + dx) * prof(z))
         add('door_' + n + R_, PAINT, s(hull(M.sphere(.007, 14).translate([x - .122, yy(-.122) + .006, z - .002]), M.sphere(.007, 14).translate([x + .122, yy(.122) + .006, z + .002]),
             M.sphere(1, 24).scale([.055, .010, .016]).translate([x, y + .020, z]), M.sphere(1, 24).scale([.09, .007, .012]).translate([x, y + .014, z]))))
-    add('body', CHROME, s((M.cylinder(.16, .047, .047, 40) - M.cylinder(.3, .040, .040, 40).translate([0, 0, -.05])).rotate([0, 90, 0]).translate([4.155, .50, .315])))
+    add('body', CHROME, s((M.cylinder(.16, .047, .047, 40) - M.cylinder(.3, .040, .040, 40).translate([0, 0, -.05])).rotate([0, 90, 0]).translate([4.14, .55, .300])))
 
 # ---- Pianale, abitacolo, vano motore, bagagliaio
 inside = shell(.05, .05)
@@ -325,7 +334,7 @@ def wheel():
         for sgn in (-1, 1):
             def bar(w0, w1, z0, z1, t):
                 return hull(M.cube([.012, w0, t], True).translate([.046, sgn * .027, z0]), M.cube([.012, w1, t], True).translate([.235, sgn * .054, z1])).rotate([0, 0, a])
-            sp += bar(.019, .0135, .060, .092, .008); dk += bar(.034, .030, .044, .072, .030)
+            sp += bar(.026, .011, .060, .092, .008); dk += bar(.038, .030, .044, .074, .030)
     hub = M.cylinder(.05, .052, .044, 32).translate([0, 0, .015]); cap = M.cylinder(.008, .030, .028, 32).translate([0, 0, .063])
     o += [(RIM, sp), (DARKRIM, hub), (DARKRIM, dk), (GLOSS, cap)]
     return o

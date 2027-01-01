@@ -14,15 +14,15 @@ var AUTO3D = (function(){
     'if(t<.5){c=C*(.56+.10*n.z+d*.43)+s*(.085+.75*f)*mix(1.,1.6,1.-max(C.r,max(C.g,C.b)))+h*.35;c*=mix(.80,1.,smoothstep(.12,.45,w.z));}' +
     'else if(t<1.5){c=vec3(.05,.065,.07)+s*(.10+.8*f);A=clamp(.50+f*.5+h,0.,1.);}' +
     'else if(t<2.5){c=vec3(.018)+s*(.05+.6*f);}' +
-    'else if(t<3.5){c=vec3(.085,.088,.095)*(a+d)*ao+s*.018;}' +
+    'else if(t<3.5){c=vec3(.11,.116,.128)*(a+d)*ao+s*.03;}' +
     'else if(t<4.5){c=vec3(.25)*(a+d)+s*.62;}' +
     'else if(t<5.5){c=vec3(.045)*(a+d)*1.3+s*.012;}' +
-    'else if(t<6.5){c=vec3(.03,.033,.038)+s*(.16+.6*f)+h*.6+vec3(.22,.23,.25)*smoothstep(.83,.87,o.z);}' +
+    'else if(t<6.5){c=vec3(.03,.033,.038)+s*(.16+.6*f)+h*.6;}' +
     'else if(t<7.5){c=vec3(.50,.02,.03)*(a+d*.8)+vec3(.20,.0,.0)+s*(.09+.6*f);}' +
     'else if(t<8.5){c=vec3(.17,.175,.19)*(a+d*.8)*mix(.55,1.,smoothstep(.3,1.1,w.z));}' +
     'else if(t<9.5){vec2 g=vec2(o.y/.030,o.z/.017);g.x+=.5*mod(floor(g.y),2.);vec2 h2=abs(fract(g)-.5);float m=smoothstep(.36,.44,max(h2.x*.9+h2.y*.45,h2.y));c=mix(vec3(.008),vec3(.075)+s*.05,m);}' +
     'else if(t<10.5){c=vec3(.66,.67,.69)*(a+d)+s*.36;}' +
-    'else if(t>13.5){c=vec3(1.1,.16,.12);}else if(t>12.5){c=vec3(.03)+C*.10;}else if(t>11.5){c=vec3(1.5,1.55,1.6);}else {c=vec3(.07)*(a+d)+s*.07;}' +
+    'else if(t>14.5){c=vec3(.13,.012,.015)+s*(.10+.6*f);}else if(t>13.5){c=vec3(1.1,.16,.12);}else if(t>12.5){c=vec3(.03)+C*.10;}else if(t>11.5){c=vec3(1.5,1.55,1.6);}else {c=vec3(.10,.105,.115)*(a+d)+s*.09;}' +
     'c=c/(1.+.12*c);gl_FragColor=vec4(pow(max(c,0.),vec3(.88))*A,A);}';
   // Il pavimento: solo l'ombra morbida sotto l'auto, sopra lo sfondo della pagina.
   var FV = 'attribute vec2 p;uniform mat4 V;varying vec2 u;void main(){u=p;gl_Position=V*vec4(p,0.,1.);}';
