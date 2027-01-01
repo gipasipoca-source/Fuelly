@@ -166,12 +166,13 @@ SKIRT = fromside(poly([(1.375, .10), (3.03, .10), (3.01, .216), (2.93, .276), (2
 bonnet = [(.150, 0), (.166, .25), (.185, .40), (.292, .651), (.395, .721), (.674, .748), (.924, .773), (1.187, .728), (1.290, .672), (1.255, .60), (1.17, .40), (1.118, 0)]
 bonnet = [(x, y) for x, y in bonnet] + [(x, -y) for x, y in bonnet[-2:0:-1]]
 BN = fromtop(poly(bonnet, .01), .72, 1.14) ; BNg = fromtop(poly(bonnet, .01).offset(GAP), .72, 1.14)
+half2 = lambda l: l + [(-y, z) for y, z in l[::-1] if y]
 gate = [(0, .710), (.30, .711), (.475, .724), (.532, .762), (.588, .831), (.632, .92), (.630, 1.045), (.600, 1.12), (.625, 1.165), (.600, 1.34), (.50, 1.50), (0, 1.52)]
 gate = gate + [(-y, z) for y, z in gate[-2:0:-1]]
 cutg = lambda d: fromfront(poly(gate, .012).offset(d), 3.66, 4.6)
 TG, TGg = cutg(0), cutg(GAP)
 rscreen = [(0, 1.122), (.25, 1.124), (.50, 1.136), (.570, 1.146), (.606, 1.170), (.580, 1.322), (.52, 1.345), (.437, 1.364), (.227, 1.380), (0, 1.386)]; rscreen = rscreen + [(-y, z) for y, z in rscreen[-2:0:-1]]
-RS = fromfront(poly(rscreen, .01).offset(-.040), 3.66, 4.6)
+RS = fromfront(poly(half2([(0, 1.152), (.40, 1.157), (.515, 1.178), (.475, 1.315), (.41, 1.338), (0, 1.352)]), .02), 3.66, 4.6)
 wscreen = [(.0, 1.052), (.45, 1.055), (.722, 1.072), (.736, 1.118), (.626, 1.372), (.55, 1.392), (.43, 1.400), (0, 1.408)]; wscreen = wscreen + [(-y, z) for y, z in wscreen[-2:0:-1]]
 WS = fromfront(poly(wscreen, .02), .95, 2.02)
 
@@ -185,7 +186,6 @@ tailp = [(4.283, .306, 1.0), (4.26, .405, 1.039), (4.181, .621, 1.062), (3.89, .
 taild = [(4.281, .317, 1.003), (4.263, .421, 1.03), (4.199, .629, 1.052), (4.049, .769, 1.060), (4.144, .792, 1.008), (4.23, .644, .995), (4.264, .534, .976), (4.282, .416, .976)]
 TL = patch(tailp, .008)
 # ---- Muso: doppio rene, presa bassa, prese laterali
-half2 = lambda l: l + [(-y, z) for y, z in l[::-1] if y]
 kid = [(.081, .351, .803), (.070, .175, .808), (.059, .052, .794), (.047, .024, .763), (.033, .034, .615), (.028, .088, .589), (.043, .310, .593), (.061, .374, .630), (.074, .402, .701), (.077, .378, .776)]
 FR = (-1, 0, 0)
 KD = patch(kid, .012, d=FR); KDi = patch(kid, .012, grow=-.019, d=FR)
@@ -230,10 +230,11 @@ frame = fromfront(poly(rscreen, .01), 3.66, 4.6)
 add('boot', GLOSS, g ^ frame, True); g -= frame
 add('boot', RED, g ^ tl, True); add('boot', PAINT, g - tl, True)
 add('body', RED, take(tl), True)
-RSKIN = shell(-.0025) - shell(.006)
-glow = patch(tailp, .008, grow=-.010) - patch(tailp, .008, grow=-.020) - patch(taild, .004, grow=.030)
-for m, mt in ((both(patch(taild, .004)), DARKRED), (both(glow), REDLIT)):
-    add('boot', mt, (RSKIN ^ m) ^ TG, True); add('body', mt, (RSKIN ^ m) - TGg, True)
+RSKIN = shell(-.0025) - shell(.006); R2 = shell(-.0035) - shell(.006)
+glow = patch(tailp, .008, grow=-.014) - patch(tailp, .008, grow=-.030) - patch(taild, .004, grow=.030)
+rev = [(4.27, .37, 1.008), (4.235, .50, 1.018), (4.245, .50, .996), (4.275, .37, .990)]
+for m, mt in ((both(patch(taild, .004)), DARKRED), (both(glow), REDLIT), (both(patch(tailp, .008, hole=-.008)), GLOSS), (both(patch(rev, .003)), RIM)):
+    k = R2 if mt in (RIM, GLOSS) else RSKIN; add('boot', mt, (k ^ m) ^ TG, True); add('body', mt, (k ^ m) - TGg, True)
 add('body', RED, RSKIN ^ both(patch([(4.216, .790, .498), (4.301, .629, .498), (4.298, .634, .474), (4.223, .785, .474)], .003)), True)
 pl = half2([(.0, .630), (.30, .624), (.357, .530), (.348, .464), (.277, .424), (0, .421)])
 PLT = fromfront(poly(pl, .008), 4.2, 4.6); take(PLT); add('body', GLOSS, (shell(.020, .03) - shell(.05, .05)) ^ PLT, True)
@@ -269,7 +270,7 @@ slats = (shell(.008, .025) - shell(.024, .025)) ^ both(bars ^ KDi)
 add('body', DARKRIM, slats, True)
 add('body', PAINT, rest, True)
 # ---- Spoiler, specchi, maniglie, scarichi, pinna
-sp = hull(*[M.sphere(.010, 12).translate(p) for p in ((3.76, .47, 1.386), (3.76, -.47, 1.386), (4.00, .46, 1.340), (4.00, -.46, 1.340), (4.045, .25, 1.352), (4.045, -.25, 1.352), (4.05, 0, 1.357), (3.74, 0, 1.418))])
+sp = hull(*[M.sphere(.010, 12).translate([x, y * k, z]) for k in (1, -1) for x, y, z in ((3.70, .50, 1.398), (3.70, .548, 1.362), (3.90, .525, 1.345), (4.03, .480, 1.332), (4.03, .475, 1.314), (4.055, .22, 1.346), (4.055, .22, 1.330), (3.70, .01, 1.414), (4.06, .01, 1.349))])
 add('boot', PAINT, sp - INN)
 fin = hull(M.sphere(.008, 10).translate([3.42, 0, 1.462]), M.sphere(.008, 10).translate([3.62, 0, 1.43]), M.sphere(.008, 10).translate([3.60, 0, 1.485]), M.sphere(.02, 10).translate([3.55, 0, 1.43]))
 add('body', PAINT, fin)
@@ -285,7 +286,7 @@ for side in (1, -1):
         x, z, y = HND[n]; yy = lambda dx: float(plan(x + dx) * prof(z))
         add('door_' + n + R_, PAINT, s(hull(M.sphere(.007, 14).translate([x - .122, yy(-.122) + .006, z - .002]), M.sphere(.007, 14).translate([x + .122, yy(.122) + .006, z + .002]),
             M.sphere(1, 24).scale([.055, .010, .016]).translate([x, y + .020, z]), M.sphere(1, 24).scale([.09, .007, .012]).translate([x, y + .014, z]))))
-    add('body', CHROME, s((M.cylinder(.16, .047, .047, 40) - M.cylinder(.3, .040, .040, 40).translate([0, 0, -.05])).rotate([0, 90, 0]).translate([4.14, .55, .300])))
+    if side < 0: add('body', CHROME, s((M.cylinder(.16, .047, .047, 40) - M.cylinder(.3, .040, .040, 40).translate([0, 0, -.05])).rotate([0, 90, 0]).translate([4.14, .55, .300])))
 
 # ---- Pianale, abitacolo, vano motore, bagagliaio
 inside = shell(.05, .05)
@@ -334,9 +335,12 @@ def wheel():
         for sgn in (-1, 1):
             def bar(w0, w1, z0, z1, t):
                 return hull(M.cube([.012, w0, t], True).translate([.046, sgn * .027, z0]), M.cube([.012, w1, t], True).translate([.235, sgn * .054, z1])).rotate([0, 0, a])
-            sp += bar(.026, .011, .060, .092, .008); dk += bar(.038, .030, .044, .074, .030)
+            def kite(w, z, t, rr, oo): return M.cube([.006, w, t], True).translate([rr, sgn * oo, z])
+            a0, a1, a2 = (.050, .023), (.150, .0385), (.240, .0515)
+            sp += (hull(kite(.008, .062, .008, *a0), kite(.023, .078, .008, *a1)) + hull(kite(.023, .078, .008, *a1), kite(.009, .093, .008, *a2))).rotate([0, 0, a])
+            dk += (hull(kite(.020, .046, .024, *a0), kite(.033, .060, .028, *a1)) + hull(kite(.033, .060, .028, *a1), kite(.026, .076, .028, *a2))).rotate([0, 0, a])
     hub = M.cylinder(.05, .052, .044, 32).translate([0, 0, .015]); cap = M.cylinder(.008, .030, .028, 32).translate([0, 0, .063])
-    o += [(RIM, sp), (DARKRIM, hub), (DARKRIM, dk), (GLOSS, cap)]
+    o += [(RIM, sp), (GLOSS, hub), (GLOSS, dk), (GLOSS, cap)]
     return o
 W = wheel()
 for c, n in ((AX, 'f'), (RX, 'r')):
