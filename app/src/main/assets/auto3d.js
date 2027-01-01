@@ -17,12 +17,12 @@ var AUTO3D = (function(){
     'else if(t<3.5){c=vec3(.11,.116,.128)*(a+d)*ao+s*.05;}' +
     'else if(t<4.5){c=vec3(.10)*(a+d)+s*.80;}' +
     'else if(t<5.5){c=vec3(.045)*(a+d)*1.3+s*.012;}' +
-    'else if(t<6.5){c=vec3(.02,.022,.026)+s*(.10+.6*f)+h*.6+vec3(.50,.52,.56)*L*(1.-smoothstep(0.,.16,min(length(o-vec3(.19,sign(o.y)*.645,.775)),length(o-vec3(.29,sign(o.y)*.745,.787)))));}' +
+    'else if(t<6.5){c=vec3(.02,.022,.026)+s*(.10+.6*f)+h*.6+vec3(.50,.52,.56)*L*(1.-smoothstep(0.,.16,min(length(o-vec3(.199,sign(o.y)*.587,.79)),length(o-vec3(.302,sign(o.y)*.718,.798)))));}' +
     'else if(t<7.5){c=vec3(.24,.012,.02)*(a+d*.8)+vec3(.04,.0,.0)+s*(.08+.6*f);}' +
     'else if(t<8.5){c=vec3(.17,.175,.19)*(a+d*.8)*mix(.55,1.,smoothstep(.3,1.1,w.z));}' +
     'else if(t<9.5){vec2 g=vec2(o.y/.030,o.z/.017);g.x+=.5*mod(floor(g.y),2.);vec2 h2=abs(fract(g)-.5);float m=smoothstep(.36,.44,max(h2.x*.9+h2.y*.45,h2.y));c=mix(vec3(.008),vec3(.075)+s*.05,m);}' +
     'else if(t<10.5){c=vec3(.66,.67,.69)*(.52+.45*a+.6*d)+s*.34+h*.3;}' +
-    'else if(t>16.5){c=vec3(.80,.81,.82)*(.6+.4*a+.35*d)+s*.10;}else if(t>15.5){c=vec3(.012,.19,.52)*(.6+.5*a+.5*d)+s*.10;}else if(t>14.5){c=vec3(.045,.010,.014)+s*(.09+.6*f);}else if(t>13.5){c=vec3(.50,.02,.028)*(a+d)+vec3(.09+.95*L,.07*L,.05*L)+s*(.08+.5*f);}else if(t>12.5){c=vec3(.02)+C*.34;}else if(t>11.5){c=vec3(.86,.89,.94)*(1.+.5*L);}else {c=vec3(.10,.105,.115)*(a+d)+s*.09;}' +
+    'else if(t>17.5){if(G>.5&&!gl_FrontFacing)discard;c=s*(.05+.75*f)+h*.5;A=clamp(max(c.r,max(c.g,c.b)),.02,1.);c/=A;}else if(t>16.5){c=vec3(.80,.81,.82)*(.6+.4*a+.35*d)+s*.10;}else if(t>15.5){c=vec3(.012,.19,.52)*(.6+.5*a+.5*d)+s*.10;}else if(t>14.5){c=vec3(.045,.010,.014)+s*(.09+.6*f);}else if(t>13.5){c=vec3(.50,.02,.028)*(a+d)+vec3(.09+.95*L,.07*L,.05*L)+s*(.08+.5*f);}else if(t>12.5){c=vec3(.02)+C*.34;}else if(t>11.5){c=mix(vec3(.50,.52,.55)*(.55+.5*a+.4*d)+s*.12,vec3(1.3,1.34,1.4),L);}else {c=vec3(.10,.105,.115)*(a+d)+s*.09;}' +
     'c=c/(1.+.12*c);gl_FragColor=vec4(pow(max(c,0.),vec3(.88))*A,A);}';
   // Il pavimento: solo l'ombra morbida sotto l'auto, sopra lo sfondo della pagina.
   var FV = 'attribute vec2 p;uniform mat4 V;varying vec2 u;void main(){u=p;gl_Position=V*vec4(p,0.,1.);}';
@@ -64,7 +64,7 @@ var AUTO3D = (function(){
       function buf(kind, d){ var b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, d, gl.STATIC_DRAW); return b; }
       vp = buf(gl.ARRAY_BUFFER, new Uint8Array(raw.buffer, 0, data.n * 6)); vn = buf(gl.ARRAY_BUFFER, new Uint8Array(raw.buffer, data.n * 6, data.n * 4));
       ix = buf(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(raw.buffer, data.n * 10, data.t * 12)); fl = buf(gl.ARRAY_BUFFER, new Float32Array([-3, -3, 6, -3, -3, 3, 6, 3]));
-      var at = []; [1, -1].forEach(function(s){ at.push(.19, s * .645, .775, .62, .29, s * .745, .787, .62, 4.16, s * .745, 1.01, -.55); }); gp = buf(gl.ARRAY_BUFFER, new Float32Array(at));
+      var at = []; [1, -1].forEach(function(s){ at.push(.199, s * .587, .79, .62, .302, s * .718, .798, .62, 4.16, s * .745, 1.01, -.55); }); gp = buf(gl.ARRAY_BUFFER, new Float32Array(at));
     }
     setup();
     function camera(){

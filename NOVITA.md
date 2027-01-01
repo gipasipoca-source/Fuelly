@@ -1,3 +1,4 @@
+- Auto in 3D: fari davanti rifatti come quelli veri, con il vetro trasparente, gli occhi con la cornice esagonale e la palpebra argento. Si illuminano quando le luci sono accese.
 - Auto in 3D: stemma a colori anche al centro dei cerchioni.
 - Auto in 3D: stemma a colori e a filo della carrozzeria, specchietti con la forma giusta, parte nera del paraurti dietro più piccola.
 - Girando l'auto in 3D lo sfondo resta fermo, senza più andare avanti e indietro.

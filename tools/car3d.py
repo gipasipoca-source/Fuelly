@@ -136,7 +136,7 @@ def hull(*b): return M.batch_hull(list(b))
 def ycyl(r, y0, y1, x, z, n=64, r2=None):
     return M.cylinder(y1 - y0, r, r if r2 is None else r2, n).rotate([-90, 0, 0]).translate([x, y0, z])
 
-PAINT, GLASS, GLOSS, TRIM, CHROME, TYRE, LAMP, RED, CABIN, MESH, RIM, DARKRIM, LED, SEAL, REDLIT, DARKRED, BLUE, WHITE = range(18)
+PAINT, GLASS, GLOSS, TRIM, CHROME, TYRE, LAMP, RED, CABIN, MESH, RIM, DARKRIM, LED, SEAL, REDLIT, DARKRED, BLUE, WHITE, LENS = range(19)
 parts = []           # (nodo, materiale, solido, liscio?)
 def add(node, mat, m, skin=False):
     if not m.is_empty(): parts.append((node, mat, m, skin))
@@ -189,11 +189,35 @@ WTOP = lambda d: fromtop(poly([(.9, -.9)] + [(1.845 + d + .10 * (y / .6) ** 2, y
 WS = fromfront(poly(wscreen, .02), .95, 2.1) ^ WTOP(0)
 
 # ---- Luci
-head = [(.530, .880, .850), (.473, .820, .888), (.384, .748, .886), (.297, .673, .874), (.19, .57, .836), (.100, .436, .794), (.100, .45, .775), (.106, .492, .735), (.122, .531, .720), (.212, .672, .722), (.312, .772, .731), (.371, .819, .757), (.446, .858, .797)]
-HL = patch(head, .004); HLb = patch(head, .004, grow=.007, hole=0)
-led1 = [(.331, .758, .840), (.345, .790, .796), (.317, .775, .748), (.269, .730, .745), (.260, .711, .786)]
-led2 = [(.230, .665, .816), (.235, .684, .786), (.211, .666, .739), (.178, .623, .736), (.172, .604, .777)]
-turn = [(.140, .547, .780), (.145, .571, .732), (.122, .528, .727), (.111, .488, .774)]
+# Faro anteriore. Contorni presi da una foto del faro destro (pixel su 2000) e portati sulla carrozzeria: omografia dal piano della foto a quello del faro.
+HD, HO = np.array([-.70300825, .5903345, .39659119]), np.array([.28023077, .67084615, .79730769])
+HT = unit(np.cross([0, 0, 1.], HD)); HB = np.cross(HD, HT)
+HM = np.array([[.3365996976, -.0492561436, -.0308596427], [.0052937882, -.2852984824, .0002516253], [-.0162979032, .2703126770, 1.]])
+def huv(pts):
+    q = np.c_[(np.array(pts, float) - [1000, 700]) / 1000, np.ones(len(pts))] @ HM.T; return q[:, :2] / q[:, 2:]
+def lamp(pts, r=0, grow=0, hole=None, soft=0):
+    """Blocco che ritaglia il contorno dato in pixel della foto, attraverso tutta la profondità del faro."""
+    c = poly(huv(smooth(pts, soft) if soft else pts).tolist(), r); c2 = c.offset(grow) if grow else c
+    if hole is not None: c2 = c2 - c.offset(hole)
+    o = HO - HD * .25
+    return c2.extrude(.5).transform([[HT[i], HB[i], HD[i], o[i]] for i in range(3)])
+def band(pts, w):
+    """Striscia larga w pixel (o una larghezza per punto) lungo una linea."""
+    p = np.array(pts, float); t = unit(np.gradient(p, axis=0)); n = np.stack([-t[:, 1], t[:, 0]], 1) * (np.broadcast_to(w, len(p)) / 2)[:, None]
+    return [tuple(q) for q in np.concatenate([p + n, (p - n)[::-1]])]
+def bend(pts, n=6):
+    """Linea aperta morbida che passa dai punti."""
+    p = np.array(pts, float); t = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; return np.stack([P(t, p[:, k])(np.linspace(0, t[-1], n * len(p))) for k in (0, 1)], 1)
+def onlamp(px, deep=0):
+    """Punto della carrozzeria (o sotto, di deep) che nella foto sta in px."""
+    u, v = huv([px])[0]; q = HO + HT * u + HB * v; k = np.linspace(-.12, .12, 2401); f = body(*(q + k[:, None] * HD).T); return q + HD * (k[np.argmin(np.abs(f + deep))])
+HBOX = np.array([(0, .37, .64), (.62, .96, .94)])
+def hs(off, h=.011):
+    """Carrozzeria rientrata di off, solo attorno al faro destro."""
+    c, e = HBOX.mean(0), (HBOX[1] - HBOX[0]) / 2
+    return nets(lambda x, y, z: np.maximum(body(x, y, z) + off, np.maximum(np.maximum(np.abs(x - c[0]) - e[0], np.abs(y - c[1]) - e[1]), np.abs(z - c[2]) - e[2])), HBOX[0] - .04, HBOX[1] + .04, h)
+head = [(165, 452), (240, 398), (320, 345), (395, 321), (480, 330), (700, 383), (1050, 487), (1400, 612), (1700, 683), (2000, 738), (1985, 768), (1920, 850), (1860, 930), (1812, 982), (1770, 1000), (1300, 1000), (980, 995), (830, 982), (700, 950), (590, 893), (480, 800), (370, 690), (270, 580)]
+HL = lamp(head, .010); HLb = lamp(head, .010, grow=.006, hole=0)
 tailp = smooth([(3.852, .800, 1.055), (3.875, .74, 1.077), (3.94, .70, 1.086), (4.02, .68, 1.089), (4.186, .602, 1.065), (4.270, .36, 1.004), (4.284, .33, .988), (4.287, .367, .966), (4.279, .477, .926), (4.226, .675, .934), (4.166, .79, .941), (4.093, .859, .962), (3.984, .863, .999), (3.89, .834, 1.034)], 5)
 taild = [(4.281, .317, 1.003), (4.263, .421, 1.03), (4.199, .629, 1.052), (4.049, .769, 1.060), (4.144, .792, 1.008), (4.23, .644, .995), (4.264, .534, .976), (4.282, .416, .976)]
 TL = patch(tailp, .008)
@@ -237,8 +261,8 @@ for side in (1, -1):
 WSi = fromfront(poly(wscreen, .02).offset(-.028), .95, 2.1) ^ WTOP(-.035)
 add('body', GLOSS, take(WS - WSi), True); take(WSi); add('body', GLASS, GL ^ WSi, True)
 # Il cofano finisce lungo il bordo alto dei fari, senza entrarci
-NB = box(-1, 1.3, -1, 1, .70, 1.2) - both(patch(head, .004, grow=.0095))
-b = take(BN ^ NB, BNg - both(patch(head, .004, grow=.006)))
+NB = box(-1, 1.3, -1, 1, .70, 1.2) - both(lamp(head, .004, grow=.0095))
+b = take(BN ^ NB, BNg - both(lamp(head, .004, grow=.006)))
 kn = both(KD)
 add('bonnet', PAINT, b, True)
 LO3, HI3 = (3.55, -.74, 1.16), (4.26, .74, 1.50)
@@ -261,7 +285,8 @@ add('body', RED, RSKIN ^ both(patch([(4.189, .825, .532), (4.226, .787, .546), (
 pl = half2([(.0, .630), (.30, .624), (.357, .530), (.348, .464), (.277, .424), (0, .421)])
 PLT = fromfront(poly(pl, .008), 4.2, 4.6); 
 HOLE = ycyl(.053, 0, 1, 0, 0).rotate([0, 0, -90]).translate([3.9, -.55, .362])
-for m, mt in ((both(HL), LAMP), (both(HLb), GLOSS), (LG - LGi, TRIM), (LIP, GLOSS)): add('body', mt, take(m), True)
+take(both(HL))
+for m, mt in ((both(HLb), GLOSS), (LG - LGi, TRIM), (LIP, GLOSS)): add('body', mt, take(m), True)
 take(HOLE)
 add('body', GLOSS, take(both(POD(0)) ^ DIF, both(POD(.002)) ^ DIF), True)
 ribs = both(fromfront(poly([(.120, .2), (.124, .2), (.112, .438), (.108, .438)]), 3.95, 4.6) + fromfront(poly([(0, .386), (.394, .386), (.400, .3895), (0, .3895)]), 3.95, 4.6))
@@ -271,14 +296,43 @@ add('body', TYRE, (shell(.03, .03) - shell(.05, .03)) ^ (ribs + both(POD(.004) -
 add('body', GLOSS, both((shell(-.0015) - shell(.006)) ^ patch([(.088, .475, .458), (.078, .425, .445), (.125, .425, .268), (.128, .462, .275)], .003)), True)
 SKIN = shell(-.0025) - shell(.006)
 SKIN2 = shell(-.0015) - shell(.006)
-strip = [(.470, .826, .880), (.400, .760, .880), (.310, .685, .868), (.200, .585, .830), (.125, .480, .798), (.200, .595, .816), (.310, .705, .848), (.400, .782, .860)]
-add('body', RIM, both(SKIN2 ^ patch(strip, .002)), True)
-low = patch(head, .004, grow=-.007, hole=-.0125) - patch([(x, y, z + .035) for x, y, z in head], .004)
-add('body', CHROME, both(SKIN2 ^ low), True)
-for l in (led1, led2):
-    u = patch(l, .003, hole=-.0075) - patch([(x + .012, y, z + .045) for x, y, z in l], .003, grow=-.010)
-    add('body', LED, both(SKIN ^ u), True)
-add('body', CHROME, both(SKIN2 ^ patch(turn, .003, grow=-.008)), True)
+# ---- Dentro il faro: vetro trasparente, palpebra e lama argento, due occhi con la guida di luce esagonale, freccia, filo cromato in basso
+def layer(a, b):
+    A, B = (HSS.setdefault(k, None) or HSS.__setitem__(k, hs(k)) or HSS[k] for k in (a, b)); return A - B
+HSS = {}
+def lampart(mt, m, skin=False):
+    m = m ^ HL; add('body', mt, m, skin); add('body', mt, mir(m), skin)
+lampart(LENS, layer(.0005, .003), True)
+lampart(GLOSS, layer(.003, .070) ^ lamp(head, .004, hole=-.0025))                                 # pareti
+lampart(TYRE, layer(.070, .076))                                                                  # fondo
+hex1 = [(738, 625), (746, 700), (782, 790), (832, 838), (1078, 798), (1158, 700), (1108, 688)]
+hex2 = [(1292, 700), (1306, 765), (1338, 826), (1368, 838), (1548, 804), (1602, 734), (1534, 690)]
+eyes = [hex1[:-1] + [(1100, 640), (900, 590)], hex2[:-1] + [(1540, 690), (1400, 672)]]
+holes = M.batch_boolean([lamp(e, .004, grow=-.004) for e in eyes], OpType.Add)
+lampart(GLOSS, layer(.032, .036) - holes)                                                         # mascherina
+lampart(GLOSS, layer(.036, .070) ^ M.batch_boolean([lamp(e, .004, hole=-.006) for e in eyes], OpType.Add))
+for l in (hex1, hex2): lampart(LED, layer(.022, .031) ^ lamp(band(l, 27), .0005))
+lampart(RIM, layer(.007, .012) ^ lamp([tuple(q) for q in bend([(470, 310), (700, 360), (1050, 465), (1400, 590), (1760, 690)])] + [tuple(q) for q in bend([(1760, 696), (1400, 655), (1100, 622), (870, 590), (720, 545), (610, 470), (540, 410), (440, 372)])], .0005))
+lampart(RIM, layer(.008, .014) ^ lamp([(170, 455), (290, 380), (300, 470), (335, 525), (430, 600), (560, 655), (648, 686), (640, 706), (530, 692), (400, 655), (290, 612)], .001))
+lampart(GLOSS, layer(.0065, .008) ^ lamp([(470, 640), (560, 668), (625, 692), (540, 682), (470, 664)]))
+lampart(RIM, layer(.008, .013) ^ lamp(band(bend([(300, 612), (385, 715), (480, 805), (590, 882), (710, 932), (860, 955), (1200, 962), (1680, 962), (1780, 938), (1850, 880), (1924, 796)]), 17)))
+# Riflettori sfaccettati
+def gems(pts, r, deep):
+    a = lamp(pts, .001); q = np.array(pts, float); u = huv(pts); o = M()
+    for i, gx in enumerate(np.arange(u[:, 0].min(), u[:, 0].max() + r, r * 1.5)):
+        for gy in np.arange(u[:, 1].min() + (i % 2) * r * .8, u[:, 1].max() + r, r * 1.6):
+            p = HO + HT * gx + HB * gy; k = np.linspace(-.12, .12, 601); p = p + HD * k[np.argmin(np.abs(body(*(p + k[:, None] * HD).T) + deep))]
+            o += M.sphere(r * 1.25, 6).rotate([30 * i, 20 * i, 15]).translate(list(p))
+    return o ^ a
+lampart(CHROME, gems([(338, 478), (400, 425), (460, 480), (470, 560), (485, 608), (430, 585), (360, 530)], .0065, .030))
+lampart(CHROME, gems([(440, 690), (515, 705), (535, 790), (490, 770)], .0065, .030))
+lampart(CHROME, gems([(1682, 708), (1745, 728), (1812, 768), (1780, 800), (1682, 785)], .0055, .030)); lampart(RIM, layer(.024, .030) ^ lamp([(1680, 782), (1778, 798), (1742, 842), (1690, 815)], .001))
+for k in range(5): lampart(RIM, layer(.029, .032) ^ lamp([(1800 + 17 * k, 792 + 3 * k), (1808 + 17 * k, 793 + 3 * k), (1782 + 17 * k, 850 - 2 * k), (1774 + 17 * k, 849 - 2 * k)]))
+# Gli occhi: lente scura in una cornice satinata, rivolta in avanti
+for px, rr in (((945, 716), .029), ((1445, 745), .029)):
+    c = onlamp(px, .050); f = lambda m: m.rotate([0, -90, 0]).rotate([0, 0, -14]).translate(list(c))
+    lampart(LAMP, f((M.sphere(rr * 1.5, 48).translate([0, 0, -rr * 1.12]) ^ M.cylinder(.06, rr, rr, 48).translate([0, 0, -.02]))))
+    lampart(DARKRIM, f(M.revolve(poly([(rr, -.02), (rr + .004, -.02), (rr + .003, .006), (rr, .004)]), 48)))
 # Linee di giunzione: passaruota e sportello del carburante
 def line(m):
     global rest
@@ -431,7 +485,7 @@ base = 0
 for node, l in order.items():
     first = sum(len(t) for t in tris)
     glass = 0
-    for mat, m, skin in sorted(l, key=lambda q: (q[0] != GLASS, q[0])):
+    for mat, m, skin in sorted(l, key=lambda q: (q[0] not in (GLASS, LENS), q[0])):
         m = m.as_original().simplify(.0002 if callable(skin) else .0008 if skin else .0006).calculate_normals(38)
         q = m.to_mesh(); vp = np.array(q.vert_properties, float); t = np.array(q.tri_verts, int)
         p, n = vp[:, :3], unit(vp[:, 3:6]); mt = np.full(len(p), mat)
@@ -442,7 +496,7 @@ for node, l in order.items():
             p2, n2, mm = c, nn.reshape(-1, 3), np.repeat(np.full(len(t), mat), 3)
         elif skin:
             c = p[t].reshape(-1, 3); f0 = np.abs(body(*c.T)).reshape(-1, 3)
-            lim = .0035 if mat != GLASS else .02
+            lim = .0035 if mat not in (GLASS, LENS) else .02
             outer = (f0 < lim).all(1) if mat != MESH else np.ones(len(t), bool)
             g = unit(grad(c)).reshape(-1, 3, 3); al = (g[:, 0] * fl).sum(1)
             outer &= np.abs(al) > .6
@@ -462,7 +516,7 @@ for node, l in order.items():
         u, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1, 3)
         inv = inv[(inv[:, 0] != inv[:, 1]) & (inv[:, 1] != inv[:, 2]) & (inv[:, 0] != inv[:, 2])]
         verts.append(u[:, :3]); norms.append(u[:, 3:6]); mats.append(u[:, 6]); tris.append(inv + base); base += len(u)
-        if mat == GLASS: glass += len(inv)
+        if mat in (GLASS, LENS): glass += len(inv)
     nodes.append([node, first, sum(len(t) for t in tris) - first, glass])
 V = np.concatenate(verts); N = np.concatenate(norms); MT = np.concatenate(mats); T = np.concatenate(tris)
 print('vertici', len(V), 'triangoli', len(T), {k: n for k, _, n, _ in nodes})
