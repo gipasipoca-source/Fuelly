@@ -1,3 +1,5 @@
+- Tutti i cursori danno un colpetto leggero a ogni scatto, un po' più deciso ai due estremi.
+- Home: via il pulsante "Vedi l'auto in 3D", basta toccare l'auto. Resta solo finché manca la foto.
 - L'auto parla di sé al maschile anche nelle frasi scritte, come la sua voce.
 - Voce e clacson possono suonare anche in "Non disturbare", con il volume delle sveglie: si accende in Dettagli, sotto la voce.
 - L'auto parla: toccala e ti dice cosa è rimasto aperto, l'autonomia o se conviene fare il pieno. La voce si carica in Dettagli, da un file tuo, e resta solo sul telefono. Volume e interruttore sono lì.

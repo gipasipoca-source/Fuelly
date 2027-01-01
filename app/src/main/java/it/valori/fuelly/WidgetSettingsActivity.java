@@ -169,7 +169,7 @@ public class WidgetSettingsActivity extends Activity {
                     if (v != value) {
                         value = v;
                         invalidate();
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        performHapticFeedback(v == 0 || v == 100 ? HapticFeedbackConstants.CONTEXT_CLICK : HapticFeedbackConstants.CLOCK_TICK);
                         if (listener != null) listener.onValue(v);
                     }
                     return true;
