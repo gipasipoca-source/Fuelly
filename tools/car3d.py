@@ -224,8 +224,8 @@ b = take(BN ^ box(-1, 1.3, -1, 1, .70, 1.2), BNg)
 kn = both(KD)
 add('bonnet', PAINT, b, True)
 pr = poly([(-.285, .755), (.285, .755), (.310, .885), (-.310, .885)], .015)
-plate = fromfront(pr - pr.offset(-.004), 4.0, 4.6)
-g = take(TG, TGg) - RS - plate - ((OUT - shell(.010, .03)) ^ fromfront(pr, 4.0, 4.6)); tl = both(TL)
+
+g = take(TG, TGg) - RS - ((OUT - shell(.010, .03)) ^ fromfront(pr, 4.0, 4.6)); tl = both(TL)
 add('boot', GLASS, GL ^ RS, True)
 frame = fromfront(poly(rscreen, .02).offset(.03), 3.75, 4.6)
 add('boot', GLOSS, g ^ frame, True); g -= frame
@@ -360,7 +360,7 @@ for node, l in order.items():
             depth = (f0 > .006).all(1)
             inner = (f0 > .03).all(1) & (mat == PAINT)
             # Vertici separati per faccia, poi riuniti quando posizione e normale coincidono
-            wall = (mat == PAINT) & ~outer & (np.abs(al) < .5)
+            wall = (mat == PAINT) & ~outer & (np.abs(al) < .8)
             mm = np.where(inner, CABIN, np.where(wall, SEAL, mat)); mm = np.repeat(mm, 3)
             p2, n2 = c, nn.reshape(-1, 3)
         else:
