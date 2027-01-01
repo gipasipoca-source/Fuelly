@@ -494,6 +494,11 @@ final class Car {
         if (open(context).spare(System.currentTimeMillis()) > 0) refresh(context, STALE, null);
     }
 
+    /** Aprendo l'auto in 3D: un dato più vecchio di cinque minuti si rilegge, se restano richieste. */
+    static void look(Context context) {
+        if (open(context).spare(System.currentTimeMillis()) > 0) refresh(context, 5 * 60_000L, null);
+    }
+
     /** Il pulsante in Dettagli: subito, se restano richieste oltre a quelle di ogni ora; altrimenti lo dice. */
     static void refreshNow(Context context) {
         Context c = context.getApplicationContext();

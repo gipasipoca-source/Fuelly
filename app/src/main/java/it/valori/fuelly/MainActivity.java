@@ -557,6 +557,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void carLook() {
+            Car.look(MainActivity.this);
+        }
+
+        @JavascriptInterface
         public void carFuel(String fuel) {
             Car.setFuel(MainActivity.this, fuel);
         }
