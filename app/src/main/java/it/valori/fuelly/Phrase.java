@@ -12,11 +12,11 @@ final class Phrase {
             {"Ho sete!", "Qui si va a spinta…", "Benzinaio, arrivo!",
                     "Sono a secco, aiuto!", "Un goccetto, per favore", "Scarpe comode? Meglio di sì", "Vedo solo distributori ovunque", "Riserva di coraggio finita", "Prossima fermata: la pompa", "La spia non è un addobbo"},
             {"Pieno di energia!", "Pancia piena, si parte!", "Il benzinaio? Mai sentito",
-                    "Sazia e contenta", "Km a volontà", "Dove mi porti di bello?", "Oggi niente file alla pompa", "Autonomia da vendere", "Ho benzina e voglia di curve", "Per ora sono a posto, grazie"},
+                    "Sazio e contento", "Km a volontà", "Dove mi porti di bello?", "Oggi niente file alla pompa", "Autonomia da vendere", "Ho benzina e voglia di curve", "Per ora sono a posto, grazie"},
             {"Mi sta venendo sete…", "Una sosta è nell'aria",
                     "Un occhio ai prezzi, dai", "Tra poco si beve", "Comincio a guardare le pompe", "Non è urgente, ma pensaci", "Languorino in arrivo", "Il benzinaio ci aspetta", "Con calma, ma non troppa", "Un sorso non guasterebbe"},
             {"Pieno come un uovo!", "Si va fino al mare?", "Pieno fatto, che soddisfazione", "Prossima fermata: ovunque",
-                    "Non ci sta più una goccia", "Lancetta tutta su, che vista!", "Scegli tu la strada", "Serbatoio pieno, testa leggera", "Weekend? Io sono pronta", "Fino all'orlo e ritorno"}},
+                    "Non ci sta più una goccia", "Lancetta tutta su, che vista!", "Scegli tu la strada", "Serbatoio pieno, testa leggera", "Weekend? Io sono pronto", "Fino all'orlo e ritorno"}},
             EN = {
             {"Easy, we're cruising!", "The pump can wait", "Happy tank", "Your wallet rests today",
                     "No rush, enjoy the road", "Plenty left, carry on", "The pump? Some other time", "Everything under control", "I'm fine, you drive", "Not thirsty yet, thanks"},
