@@ -359,6 +359,106 @@ public class CarTest {
         assertEquals(0, d.s.getJSONArray("open").length());
     }
 
+    private static String news(String vin, String key, String value, String at) {
+        return "{\"vin\":\"" + vin + "\",\"topic\":\"G1\",\"timestamp\":\"" + at + "\",\"data\":{\"" + key + "\":{\"timestamp\":\"" + at + "\",\"value\":" + value + "}}}";
+    }
+
+    @Test
+    public void followsTheCarLive() throws Exception {
+        CarData d = linked();
+        assertFalse("prima della prima lettura", d.live(news(VIN, "vehicle.body.trunk.isOpen", "true", "2026-12-29T19:00:00Z"), NOW, 50));
+        reply(200, withOpenings("2026-12-29T18:30:00Z", "false", "CLOSED"));
+        d.read(NOW, 50);
+        assertEquals(0, d.s.getJSONArray("open").length());
+        assertFalse("altra auto", d.live(news("WBA00000000000009", "vehicle.body.trunk.isOpen", "true", "2026-12-29T19:00:00Z"), NOW, 50));
+        assertFalse("dato vecchio", d.live(news(VIN, "vehicle.body.trunk.isOpen", "true", "2026-12-29T17:00:00Z"), NOW, 50));
+        assertFalse("dato che non serve", d.live(news(VIN, "vehicle.cabin.altro", "true", "2026-12-29T19:00:00Z"), NOW, 50));
+        assertTrue(d.live(news(VIN, "vehicle.body.trunk.isOpen", "true", "2026-12-29T19:00:00Z"), NOW + 1, 50));
+        assertEquals("trunk", d.s.getJSONArray("open").getJSONObject(0).getString("k"));
+        assertEquals("2026-12-29T19:00:00Z", d.s.getString("heard"));
+        assertEquals("non conta come lettura", NOW, d.s.getLong("read"));
+        reply(200, withOpenings("2026-12-29T18:30:00Z", "false", "CLOSED"));
+        d.read(NOW + 2, 50);
+        assertEquals("la lettura più vecchia non lo cancella", 1, d.s.getJSONArray("open").length());
+        reply(200, withOpenings("2026-12-29T19:30:00Z", "false", "CLOSED"));
+        d.read(NOW + 3, 50);
+        assertEquals(0, d.s.getJSONArray("open").length());
+        assertTrue(d.live(news(VIN, "vehicle.drivetrain.fuelSystem.remainingFuel", "44", "2026-12-29T20:00:00Z"), NOW + 4, 50));
+        assertEquals(44, d.s.getDouble("litres"), 0);
+    }
+
+    @Test
+    public void asksForLive() throws Exception {
+        CarData d = linked();
+        assertNull(d.liveKeys(NOW, false));
+        reply(403, "{}");
+        assertEquals("live", why(() -> d.start(CLIENT, NOW, true)));
+        assertTrue("resta collegata", d.linked());
+        reply(200, "{\"user_code\":\"AB\",\"device_code\":\"D1\",\"interval\":5,\"expires_in\":300,\"verification_uri_complete\":\"https://customer.bmwgroup.com/oneid/link\"}");
+        d.start(CLIENT, NOW, true);
+        assertTrue(seen.get(1).contains("cardata%3Aapi%3Aread+cardata%3Astreaming%3Aread"));
+        reply(200, "{\"access_token\":\"A2\",\"refresh_token\":\"R2\",\"id_token\":\"I2\",\"gcid\":\"G1\",\"expires_in\":3600}");
+        assertTrue(d.poll(NOW + 5000));
+        assertArrayEquals(new String[]{"G1", "I2", VIN}, d.liveKeys(NOW + 6000, false));
+        reply(200, "{\"access_token\":\"A3\",\"refresh_token\":\"R3\",\"id_token\":\"I3\",\"gcid\":\"G1\",\"expires_in\":3600}");
+        assertEquals("dopo un'ora si rinnova", "I3", d.liveKeys(NOW + 3_600_000, false)[1]);
+        d.silence();
+        assertNull(d.liveKeys(NOW + 3_600_000, false));
+        assertTrue(d.linked());
+    }
+
+    /** Un server MQTT finto: risponde ai pacchetti attesi e manda un messaggio. */
+    @Test
+    public void speaksMqtt() throws Exception {
+        List<byte[]> got = new ArrayList<>();
+        try (ServerSocket broker = new ServerSocket(0, 2, InetAddress.getLoopbackAddress())) {
+            byte[] body = new byte[300];
+            java.util.Arrays.fill(body, (byte) 'x');
+            Thread t = new Thread(() -> {
+                try (Socket c = broker.accept()) {
+                    java.io.DataInputStream in = new java.io.DataInputStream(c.getInputStream());
+                    java.io.OutputStream out = c.getOutputStream();
+                    got.add(packet(in));
+                    out.write(new byte[]{0x20, 6, 0, 0, 3, 0x21, 0, 10});
+                    got.add(packet(in));
+                    out.write(new byte[]{(byte) 0x90, 4, 0, 1, 0, 1});
+                    out.write(new byte[]{0x32, (byte) (308 & 127 | 128), 2, 0, 3, 'G', '/', 'V', 0, 7, 0});
+                    out.write(body);
+                    got.add(packet(in));
+                    got.add(packet(in));
+                    out.write(new byte[]{(byte) 0xD0, 0});
+                    out.write(new byte[]{(byte) 0xE0, 2, (byte) 0x87, 0});
+                    out.flush();
+                    Thread.sleep(200);
+                } catch (IOException | InterruptedException e) {
+                    got.add(new byte[0]);
+                }
+            });
+            t.start();
+            List<String> heard = new ArrayList<>();
+            try (Mqtt m = new Mqtt(new Socket(InetAddress.getLoopbackAddress(), broker.getLocalPort()), 300)) {
+                m.connect("G", "G", "chiave");
+                m.subscribe("G/V");
+                assertTrue(assertThrows(Mqtt.Refused.class, () -> m.listen(heard::add)).credentials());
+            }
+            t.join(3000);
+            assertEquals(1, heard.size());
+            assertEquals(300, heard.get(0).length());
+        }
+        assertEquals("nome, chiave, versione 5", "\0\4MQTT\5\u00c2\0\74\0\0\1G\0\1G\0\6chiave", new String(got.get(0), 1, got.get(0).length - 1, StandardCharsets.ISO_8859_1));
+        assertEquals("\0\1\0\0\3G/V\1", new String(got.get(1), 1, got.get(1).length - 1, StandardCharsets.ISO_8859_1));
+        assertArrayEquals("ricevuta", new byte[]{0x40, 0, 7}, got.get(2));
+        assertArrayEquals("nel silenzio chiede se c'è ancora", new byte[]{(byte) 0xC0}, got.get(3));
+    }
+
+    private static byte[] packet(java.io.DataInputStream in) throws IOException {
+        int type = in.readUnsignedByte(), n = in.readUnsignedByte();
+        byte[] b = new byte[n + 1];
+        b[0] = (byte) type;
+        in.readFully(b, 1, n);
+        return b;
+    }
+
     @Test
     public void fallsBackWithoutOpenings() throws Exception {
         CarData d = linked();

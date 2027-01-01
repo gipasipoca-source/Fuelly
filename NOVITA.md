@@ -1,2 +1,1 @@
-- Nello stato dell'auto, nella pagina principale, ci sono anche i chilometri fatti e la targa. La targa la scrivi tu e resta solo sul telefono.
-- L'auto si legge circa ogni ora, anche con l'app chiusa, invece che ogni 3. L'app resta sotto il limite di BMW: tiene da parte le richieste per le letture di ogni ora fino a mezzanotte.
+- Il prezzo più basso in zona ora si trova in Storico, sotto "Prezzi". In Vicino restano la tua auto e i preferiti.

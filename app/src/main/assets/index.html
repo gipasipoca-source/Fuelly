@@ -203,6 +203,7 @@ select.field{padding-right:14px;text-overflow:ellipsis}
 #guide ol,#guide ul{margin:0;padding-left:22px;color:var(--label);font-size:14px;line-height:1.45}
 #guide li{margin-bottom:8px;overflow-wrap:break-word}
 #guide li b{color:var(--text)}
+#guide a,#liveNote a{color:var(--accent)}#liveNote p{margin-bottom:12px}#liveNote ol{margin:0 0 14px;padding-left:22px;color:var(--label);font-size:14px;line-height:1.45}#liveNote li{margin-bottom:8px}
 /* Trascina per aggiornare, solo in Vicino */
 html.pulls{overscroll-behavior-y:none}
 #pull{position:fixed;left:50%;top:calc(var(--hx) - 62px);z-index:4;width:44px;height:44px;margin-left:-22px;border-radius:22px;background:var(--card);color:var(--accent);box-shadow:inset 0 0 0 1px var(--edge),0 2px 12px rgba(0,0,0,.2);opacity:0;pointer-events:none}
@@ -455,6 +456,7 @@ button.orderNote{color:var(--accent);font-weight:600}
     <div id="carOn" hidden>
       <div id="carRows"></div>
       <button class="btn" id="carRead"></button>
+      <div id="liveBox"><div class="lbl gap"><span data-i18n="live">Tempo reale</span></div><div id="liveNote"></div><button class="btn sec" id="liveGo"></button></div>
       <div class="lbl gap"><span data-i18n="car_fuel">Carburante dell'auto</span></div>
       <div class="seg full" id="carFuel"><button data-v="benzina" data-i18n="benzina">Benzina</button><button data-v="gasolio" data-i18n="gasolio">Gasolio</button></div>
       <div class="lbl"><span data-i18n="car_show">Distributori nella scheda dell'auto</span></div>
@@ -1261,6 +1263,14 @@ function drawCarCard(){
   el('carRows').innerHTML = row('fuel_left', c.litres === undefined ? t('n_a') : num(c.litres, 0) + ' L' + (c.level === undefined ? '' : ' · ' + num(c.level, 0) + '%')) +
     row('range', c.range ? num(c.range, 0) + ' km' : t('n_a')) + row('from_car', c.when ? esc(ago(c.when)) : t('n_a'));
   el('carRead').textContent = t(c.busy ? 'updating' : 'car_read'); el('carRead').disabled = !!c.busy;
+  el('liveBox').hidden = c.live === undefined;
+  var lk = LOC + (c.live || '');
+  if (el('liveNote').dataset.k !== lk){
+    el('liveNote').dataset.k = lk;
+    el('liveNote').innerHTML = c.live ? '<p>' + esc(t('live_' + c.live)) + '</p>' : '<p>' + esc(t('live_text')) + '</p><ol>' + t('live_steps').split('\n').map(function(x){ return '<li>' + esc(x).replace('www.bmw.it', '<a href="https://www.bmw.it/">www.bmw.it</a>') + '</li>'; }).join('') + '</ol>';
+  }
+  el('liveGo').textContent = t(c.live ? 'live_stop' : 'live_start'); el('liveGo').disabled = !!c.busy;
+  el('liveGo').onclick = function(){ el('liveGo').disabled = true; A.carLive(!c.live); };
   seg(el('carFuel'), c.fuel, function(v){ A.carFuel(v); drawDetails(); });
   seg(el('carShow'), c.show || 'favorites', function(v){ A.set('carShow', v); drawDetails(); });
   el('carShowNote').hidden = c.show !== 'favorites' || !!S.favorites.length;
@@ -1584,7 +1594,7 @@ function draw3d(now){
   if (el('c3').hidden) return;
   var c = parse(A.car()) || {};
   el('c3Rows').innerHTML = openRows(c);
-  el('c3At').textContent = c.busy ? t('car_reading') : c.openAt ? t('open_at', ago(c.openAt)) : '';
+  el('c3At').textContent = c.busy ? t('car_reading') : (c.live === 'on' ? t('live_now') + ' · ' : '') + (c.openAt ? t('open_at', ago(c.openAt)) : '');
   if (!car3) return;
   car3.paint(c.paint || 'f2f2f0', getComputedStyle(document.documentElement).colorScheme === 'dark');
   var o = now ? {} : opened(c), fresh = {}, k;
