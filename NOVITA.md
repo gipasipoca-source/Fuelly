@@ -1,3 +1,4 @@
+- Voce e clacson possono suonare anche in "Non disturbare", con il volume delle sveglie: si accende in Dettagli, sotto la voce.
 - L'auto parla: toccala e ti dice cosa è rimasto aperto, l'autonomia o se conviene fare il pieno. La voce si carica in Dettagli, da un file tuo, e resta solo sul telefono. Volume e interruttore sono lì.
 - Auto in 3D: fari davanti rifatti come quelli veri, con il vetro trasparente, gli occhi con la cornice esagonale e la palpebra argento. Si illuminano quando le luci sono accese.
 - Auto in 3D: stemma a colori anche al centro dei cerchioni.

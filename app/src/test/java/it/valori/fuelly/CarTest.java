@@ -301,6 +301,23 @@ public class CarTest {
         assertEquals("solo le frasi caricate", "[km300]", Voice.pick(new JSONObject().put("range", 320), false, new java.util.HashSet<>(java.util.Arrays.asList("km300")), 7).toString());
     }
 
+    @Test
+    public void disturbsOnlyIfAllowed() {
+        // Filtri: 1 tutto, 2 con priorità, 3 silenzio totale, 4 solo sveglie. Suoneria: 0 silenziosa, 1 vibrazione, 2 normale. Uscite: 5 notifiche, 4 sveglie.
+        assertEquals(5, Sound.usage(1, 2, 2, false));
+        assertEquals("fuori da Non disturbare non cambia niente", 5, Sound.usage(1, 2, 2, true));
+        assertEquals(0, Sound.usage(1, 0, 0, true));
+        assertEquals(0, Sound.usage(1, 1, 1, true));
+        assertEquals("senza permesso", 0, Sound.usage(2, 2, 2, false));
+        assertEquals(4, Sound.usage(2, 2, 2, true));
+        assertEquals("il silenzioso è solo di Non disturbare", 4, Sound.usage(2, 0, 2, true));
+        assertEquals("silenzioso scelto sul telefono", 0, Sound.usage(2, 0, 0, true));
+        assertEquals(0, Sound.usage(2, 1, 1, true));
+        assertEquals(4, Sound.usage(4, 0, 2, true));
+        assertEquals("solo sveglie, suoneria ignota", 4, Sound.usage(4, 0, -1, true));
+        assertEquals(0, Sound.usage(3, 0, 2, true));
+    }
+
     private static byte[] zip(String name, byte[] data) throws Exception {
         java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
         try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(b)) {

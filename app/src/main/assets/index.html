@@ -505,6 +505,11 @@ button.orderNote{color:var(--accent);font-weight:600}
         <p id="voiceMsg" style="margin-bottom:14px" role="status" hidden></p>
         <p style="margin-bottom:14px" data-i18n="voice_text"></p>
       </div>
+      <div id="dndBox" hidden>
+        <div class="lbl"><span data-i18n="dnd">Voce e clacson anche in "Non disturbare"</span></div>
+        <div class="seg full" id="dnd"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
+        <p style="margin-bottom:14px" data-i18n="dnd_text"></p>
+      </div>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carTest" hidden style="margin:0 0 14px" data-i18n="test_notification">Invia una notifica di prova</button>
@@ -1317,6 +1322,8 @@ function drawCarCard(){
   el('voiceOn').hidden = !c.voice;
   el('voiceLoad').textContent = t(c.voice ? 'voice_replace' : 'voice_load');
   if (c.voice){ seg(el('talk'), c.talk ? 1 : 0, function(v){ A.set('talk', v); if (v === '0') A.voiceStop(); drawDetails(); }); el('talkVol').value = c.talkVolume; el('talkVol').oninput(); }
+  el('dndBox').hidden = !c.image || !(c.voice || c.horn);
+  seg(el('dnd'), c.dnd ? 1 : 0, function(v){ A.set('dnd', v); voiceSay(''); drawDetails(); });
   var heard = A.voiceResult ? A.voiceResult() : '';
   if (heard) voiceSay('voice_' + heard);
   seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });

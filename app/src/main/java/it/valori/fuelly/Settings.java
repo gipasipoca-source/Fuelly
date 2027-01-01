@@ -75,6 +75,11 @@ final class Settings {
         return p.getBoolean("talk", true);
     }
 
+    /** Voce e clacson anche in "Non disturbare": spento finché non lo si accende. */
+    boolean dnd() {
+        return p.getBoolean("dnd", false);
+    }
+
     /** Volume della voce, 10–100. */
     int talkVolume() {
         return p.getInt("talkVolume", 100);
@@ -161,6 +166,7 @@ final class Settings {
                 case "openNotify":
                 case "horn":
                 case "talk":
+                case "dnd":
                 case "scene3d":
                     e.putBoolean(key, "1".equals(value));
                     break;

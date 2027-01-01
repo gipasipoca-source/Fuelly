@@ -3,7 +3,6 @@ package it.valori.fuelly;
 import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
-import android.media.AudioManager;
 import android.media.AudioTrack;
 
 /** Due colpetti di clacson quando l'auto arriva, insieme ai due lampeggi. Il suono è calcolato qui: nessun file e nessuna registrazione altrui. */
@@ -15,22 +14,28 @@ final class Horn {
     private static final double[] NOTES = {415, 503}, PARTIALS = {.55, 1, .8, .6, .38, .22, .12};
 
     private static AudioTrack track;
+    /** Il volume su cui è stato preparato track. */
+    private static int ready;
 
     private Horn() {
     }
 
     /**
      * Suona con il volume delle notifiche, non con quello di musica e video, abbassato di quanto scelto nell'app (volume, 0–100).
-     * Non chiede l'audio per sé: la musica in riproduzione continua. Niente se il telefono è in silenzioso o in vibrazione.
+     * Non chiede l'audio per sé: la musica in riproduzione continua. Niente se il telefono è in silenzioso o in vibrazione; in "Non disturbare" solo se permesso (Sound).
      */
     static synchronized void play(Context c, int volume) {
-        AudioManager m = c.getSystemService(AudioManager.class);
-        if (m == null || m.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return;
+        int usage = Sound.usage(c);
+        if (usage == Sound.QUIET) return;
         try {
+            if (track != null && ready != usage) {
+                track.release();
+                track = null;
+            }
             if (track == null) {
                 short[] s = samples();
                 AudioTrack t = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                        .setAudioAttributes(new AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                         .setAudioFormat(new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                         .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(s.length * 2).build();
                 if (t.write(s, 0, s.length) != s.length) {
@@ -38,6 +43,7 @@ final class Horn {
                     return;
                 }
                 track = t;
+                ready = usage;
             }
             track.stop();
             track.reloadStaticData();
