@@ -11,9 +11,10 @@ public class HostActivity extends MainActivity {
             String look = "'vista '+(car3?JSON.stringify(car3.at()):'niente')+' y='+Math.round(scrollY)+' chiusa='+el('c3').hidden+' msg='+el('c3Msg').textContent";
             m.postDelayed(() -> w.evaluateJavascript(open, null), 4000);
             m.postDelayed(() -> w.evaluateJavascript(look, x -> Log.i("HOST", "prova prima " + x)), 15000);
-            m.postDelayed(() -> { long d = SystemClock.uptimeMillis(); for (int q = 0; q <= 20; q++) { int k = q; m.postDelayed(() -> { MotionEvent e = MotionEvent.obtain(d, SystemClock.uptimeMillis(), k == 0 ? 0 : k == 20 ? 1 : 2, 800 - k * 25, 700 + k * 8, 0); e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN); w.dispatchTouchEvent(e); e.recycle(); }, k * 30); } }, 24000);
+            m.postDelayed(() -> { long d = SystemClock.uptimeMillis(); for (int q = 0; q <= 20; q++) { int k = q; m.postDelayed(() -> { MotionEvent e = MotionEvent.obtain(d, SystemClock.uptimeMillis(), k == 0 ? 0 : k == 20 ? 1 : 2, w.getWidth() * (.8f - k * .025f), w.getHeight() * (.22f + k * .003f), 0); e.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN); w.dispatchTouchEvent(e); e.recycle(); }, k * 30); } }, 24000);
             m.postDelayed(() -> w.evaluateJavascript(look, x -> Log.i("HOST", "prova girata " + x)), 27000);
-            m.postDelayed(() -> w.evaluateJavascript("(function(){var n=0,T=performance.now();(function s(){car3.draw();if(++n<20)requestAnimationFrame(s);else console.log('prova 20 quadri in '+Math.round(performance.now()-T)+' ms')})()})()", null), 28000);
+            for (int q = 0; q < 4; q++) { int k = q; m.postDelayed(() -> w.evaluateJavascript(look, x -> Log.i("HOST", "prova ferma " + k + x)), 28000 + q * 3000); }
+            m.postDelayed(() -> w.evaluateJavascript("(function(){var n=0,T=performance.now();(function s(){car3.draw();if(++n<20)requestAnimationFrame(s);else console.log('prova 20 quadri in '+Math.round(performance.now()-T)+' ms')})()})()", null), 42000);
             m.postDelayed(() -> w.evaluateJavascript(look, x -> Log.i("HOST", "prova dopo indietro " + x)), 50000);
         } catch (Exception e) { Log.e("HOST", "errore", e); }
     }

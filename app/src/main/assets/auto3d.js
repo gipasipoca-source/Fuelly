@@ -140,7 +140,7 @@ var AUTO3D = (function(){
     cv.addEventListener('webglcontextrestored', function(){ setup(); ask(); });
     return {
       /** Cosa è aperto, da 0 a 1: door_fl, window_rr, bonnet, boot… Con now salta l'animazione. */
-      at: function(){ return [view.yaw.toFixed(2), view.pitch.toFixed(2), JSON.stringify(goal), gl.getParameter(gl.VERSION), gl.getError()]; },
+      at: function(){ draw(); var q = [], b = new Uint8Array(4), i; for (i = 2; i < 9; i++){ gl.readPixels(Math.round(cv.width * i / 10), Math.round(cv.height * .42), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); q.push([].join.call(b, '.')); } return [view.yaw.toFixed(2), view.pitch.toFixed(2), gl.getError(), q.join(' '), gl.getParameter(gl.SAMPLES)]; },
       show: function(open, now){ data.nodes.forEach(function(n){ goal[n[0]] = open[n[0]] || 0; if (now) state[n[0]] = goal[n[0]]; }); ask(); },
       paint: function(hex, dark){ paint = [0, 2, 4].map(function(i){ return Math.pow(parseInt(hex.substr(i, 2), 16) / 255, 1.6); }); shade = dark ? .75 : .42; ask(); },
       /** Da dove si parte e dove riporta il doppio tocco. */
