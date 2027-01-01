@@ -372,6 +372,13 @@ add('body', CHROME, rbox(.56, .94, -.06, .06, .86, .874, .005))
 add('body', TRIM, both(inside ^ box(.25, 1.2, .60, .66, .5, .86)) - both_arch)
 
 # ---- Ruote
+def cap():
+    """Stemma sul coperchio del mozzo, come badge() ma in piano."""
+    d = lambda r, z: M.cylinder(z - .0675, r, r, 64).translate([0, 0, .0675]); h = M.cube([1, 1, 1])
+    a = h.translate([-1, 0, -.5]) + h.translate([0, -1, -.5]); q = d(.0172, .0690)
+    return (CHROME, M.revolve(poly([(.0285, .066), (.0300, .0695), (.0315, .066)]), 64)), (CHROME, d(.0188, .0686) - d(.0172, .08)), (BLUE, q - a), (WHITE, q ^ a)          # wheel() gira poi tutto di 90 gradi
+
+
 def wheel():
     """Cerchio a cinque doppie razze bicolore: cinque V lucide, tracciate sulla ruota vista di fronte, e razze scure incassate fra una V e l'altra."""
     o = []; Q = .2535
@@ -406,13 +413,13 @@ def wheel():
         d = hp(fl(w0, .050), fl(w1, .060)) + hp(fl(w1, .060), fl(w2, .066))
         sp += v.rotate([0, 0, 72 * k]); dk.append(b.rotate([0, 0, 72 * k + .01 * k])); fd.append(d.rotate([0, 0, 72 * k]))
     hub = M.cylinder(.060, .050, .043, 48)
-    o += [(RIM, sp), *[(DARKRIM, m) for m in dk + fd], (DARKRIM, hub), (GLOSS, M.cylinder(.010, .033, .031, 48).translate([0, 0, .058])), (CHROME, M.revolve(poly([(.0270, .066), (.0300, .0695), (.0315, .066)]), 64))]
+    o += [(RIM, sp), *[(DARKRIM, m) for m in dk + fd], (DARKRIM, hub), (GLOSS, M.cylinder(.010, .033, .031, 48).translate([0, 0, .058])), *cap()]
     return [(a, m.rotate([0, 0, 90])) for a, m in o]
 W = wheel()
 for c, n in ((AX, 'f'), (RX, 'r')):
     for side in (1, -1):
         for mt, m in W:
-            m = m.rotate([-90, 0, 0]).translate([c, .785, R]); add('wheel_' + n + ('r' if side > 0 else 'l'), mt, m if side > 0 else mir(m))
+            m = m.rotate([-90, 0, 0]).translate([c, .785, R]); add('wheel_' + n + ('r' if side > 0 else 'l'), mt if side > 0 else {BLUE: WHITE, WHITE: BLUE}.get(mt, mt), m if side > 0 else mir(m))      # a sinistra i quarti si scambiano, sennò lo stemma è allo specchio
         cal = (M.revolve(poly([(.10, -.045), (.178, -.045), (.178, .03), (.10, .03)]), 48) ^ box(-1, 1, -1, 1, -1, 1).trim_by_plane([1, .0, 0], .07)).rotate([-90, 0, 0]).translate([c, .785, R])
         add('body', DARKRIM, cal if side > 0 else mir(cal))
 

@@ -1,3 +1,4 @@
+- Auto in 3D: stemma a colori anche al centro dei cerchioni.
 - Auto in 3D: stemma a colori e a filo della carrozzeria, specchietti con la forma giusta, parte nera del paraurti dietro più piccola.
 - Girando l'auto in 3D lo sfondo resta fermo, senza più andare avanti e indietro.
 - Auto in 3D: ora poggia sulla strada con tutti gli sfondi, da qualsiasi lato la guardi, e non ha più la targa.
