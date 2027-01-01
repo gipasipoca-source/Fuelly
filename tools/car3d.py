@@ -271,7 +271,7 @@ add('body', DARKRIM, slats, True)
 add('body', PAINT, rest, True)
 # ---- Spoiler, specchi, maniglie, scarichi, pinna
 sp = hull(*[M.sphere(.010, 12).translate([x, y * k, z]) for k in (1, -1) for x, y, z in ((3.70, .50, 1.398), (3.70, .548, 1.362), (3.90, .525, 1.345), (4.03, .480, 1.332), (4.03, .475, 1.314), (4.055, .22, 1.346), (4.055, .22, 1.330), (3.70, .01, 1.414), (4.06, .01, 1.349))])
-add('boot', PAINT, sp - INN)
+add('boot', PAINT, sp - shell(-.010))
 fin = hull(M.sphere(.008, 10).translate([3.42, 0, 1.462]), M.sphere(.008, 10).translate([3.62, 0, 1.43]), M.sphere(.008, 10).translate([3.60, 0, 1.485]), M.sphere(.02, 10).translate([3.55, 0, 1.43]))
 add('body', PAINT, fin)
 for side in (1, -1):
