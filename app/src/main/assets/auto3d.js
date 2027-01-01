@@ -80,7 +80,9 @@ var AUTO3D = (function(){
       linked(car); linked(floor); linked(glow);
       var c = camera();
       if (moved) moved(view.yaw, view.pitch, c.d);
-      gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0);
+      // depthMask prima di clear: spento dal disegno precedente, le profondità vecchie resterebbero e la carrozzeria non si vedrebbe.
+      gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       gl.useProgram(car.p); gl.uniformMatrix4fv(car.V, false, c.m); gl.uniform3fv(car.E, c.e); gl.uniform3fv(car.C, paint); gl.uniform1f(car.L, state.lights || 0);
       var a = ['p', 'n', 'm'].map(function(x){ var k = gl.getAttribLocation(car.p, x); gl.enableVertexAttribArray(k); return k; });
       gl.bindBuffer(gl.ARRAY_BUFFER, vp); gl.vertexAttribPointer(a[0], 3, gl.SHORT, false, 6, 0);
@@ -114,8 +116,10 @@ var AUTO3D = (function(){
     }
     function size(){
       var k = Math.min(window.devicePixelRatio || 1, sharp), w = Math.round(cv.clientWidth * k), h = Math.round(cv.clientHeight * k);
-      if (w && h && (cv.width !== w || cv.height !== h)){ cv.width = w; cv.height = h; again = 3; }
+      if (w && h && (cv.width !== w || cv.height !== h)){ cv.width = w; cv.height = h; again = 1; }
     }
+    // Vero se al centro, dove c'è la carrozzeria, l'immagine è piena.
+    function full(){ var x = new Uint8Array(4); gl.readPixels(cv.width >> 1, cv.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, x); return x[3] > 250; }
     // Si ridisegna solo quando qualcosa si muove.
     function step(now){
       frame = 0;
@@ -130,13 +134,12 @@ var AUTO3D = (function(){
       if (to !== null && !held){ var w = to - view.yaw; if (Math.abs(w) < .004){ view.yaw = to; to = null; } else { view.yaw += w * (1 - Math.exp(-dt * 3.5)); more = true; } }
       if (Math.abs(spin) > .002 && !held){ view.yaw += spin * dt; spin *= Math.exp(-dt * 3.2); more = true; }
       size(); if (!gl.isContextLost() && cv.width) draw();
-      // Su alcuni telefoni il primo disegno dopo un cambio di misura esce incompleto (si vedono solo i vetri): se ne fanno subito altri.
-      if (again > 0){ again--; more = true; } else if (shown){ var f = shown; shown = null; f(); }
+      if (again > 0){ again--; more = true; } else if (shown && (full() || now > limitAt)){ var f = shown; shown = null; f(); }
       if (more || shown) ask(); else last = 0;
     }
     function ask(){ if (!frame && !dead) frame = requestAnimationFrame(step); }
     // ---- Dita
-    var shown = null, held = 0, was = null, tap = 0;
+    var shown = null, limitAt = 0, held = 0, was = null, tap = 0;
     function read(e){ var t = e.touches; return t.length > 1 ? {n: 2, x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)} : t.length ? {n: 1, x: t[0].clientX, y: t[0].clientY} : null; }
     function limit(){ view.pitch = Math.max(-.02, Math.min(1.45, view.pitch)); view.dist = Math.max(.45, Math.min(1.5, view.dist)); }
     cv.addEventListener('touchstart', function(e){
@@ -170,7 +173,7 @@ var AUTO3D = (function(){
       look: function(y, p, d){ view.yaw = y; view.pitch = p; view.dist = d || 1; spin = 0; ask(); },
       draw: function(){ size(); draw(); }, ask: ask,
       /** Disegna e chiama f quando l'immagine è completa. */
-      start: function(f){ size(); draw(); again = 3; shown = f; ask(); },
+      start: function(f){ size(); draw(); again = 1; shown = f; limitAt = performance.now() + 1500; ask(); },
       /** Vero quando si può disegnare senza far aspettare. */
       ready: function(){ var x = gl.getExtension('KHR_parallel_shader_compile'); return !x || [car, floor, glow].every(function(o){ return !o.names || gl.getProgramParameter(o.p, x.COMPLETION_STATUS_KHR); }); },
       lost: function(){ return gl.isContextLost(); },

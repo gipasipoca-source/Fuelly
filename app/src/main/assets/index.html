@@ -250,12 +250,12 @@ body.mapon{overflow:hidden}
 #c3[hidden]{display:none}
 #c3 header{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 0 24px;height:60px;flex:none;font-size:19px;font-weight:700}
 #c3X{width:48px;height:48px;border:0;border-radius:24px;background:none;color:var(--text)}
-#c3Bg{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent)}
-#c3Bg .land{position:absolute;top:0;left:0;height:150%;will-change:transform;-webkit-transform-origin:0 0;transform-origin:0 0}#c3Cv,#c3Hint,#c3Msg{z-index:1}#c3Fall{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none}#c3.scenic #c3Hint{color:#fff;text-shadow:0 1px 4px #000}
+#c3Bg{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;}
+#c3Bg:before,#c3Bg:after{content:'';position:absolute;left:0;right:0;z-index:1;height:7%}#c3Bg:before{top:0;background:linear-gradient(var(--bg),transparent)}#c3Bg:after{bottom:0;height:5%;background:linear-gradient(transparent,var(--bg))}#c3Bg .land{visibility:hidden;position:absolute;top:0;left:0;height:150%;will-change:transform;-webkit-transform-origin:0 0;transform-origin:0 0}#c3Cv,#c3Hint,#c3Msg{z-index:1}#c3Fall{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none}#c3.scenic #c3Hint{color:#fff;text-shadow:0 1px 4px #000}
 #c3X svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
 #c3Box{position:relative;flex:1;min-height:0}
-#c3Cv{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity .35s}
-#c3Cv.on{opacity:1}
+#c3Cv{position:absolute;top:0;left:0;width:100%;height:100%;visibility:hidden}
+#c3Cv.on{visibility:visible}
 #c3Msg{position:absolute;left:24px;right:24px;top:45%;text-align:center;color:var(--muted);font-size:15px}
 #c3Hint{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
 #c3 .card{flex:none;margin:8px 14px 18px;max-height:46vh;overflow-y:auto;touch-action:pan-y}
@@ -1595,15 +1595,21 @@ function opened(c){
 }
 // Da dove si vede meglio quello che è aperto: lato guida o passeggero, davanti o dietro.
 function side3d(o){ return ((o.door_fl || o.door_rl || o.window_fl || o.window_rl) && !(o.door_fr || o.door_rr || o.window_fr || o.window_rr) ? 1 : -1) * (o.boot && !o.bonnet ? 2.35 : .72); }
-// Lo sfondo della Home dietro l'auto in 3D: il bordo della strada sta tre metri dietro l'auto, visto dalla stessa camera, così le ruote poggiano sempre sulla strada.
+// Lo sfondo della Home dietro l'auto in 3D. Di lato resta fermo ed è l'auto a girare: facendolo scorrere, a ogni mezzo giro tornava indietro. il bordo della strada sta tre metri dietro l'auto, visto dalla stessa camera, così le ruote poggiano sempre sulla strada.
 function backdrop(c){
   var n = sceneOf(c), on = !!n && c.scene3d !== false, k = on ? n : '', b = el('c3Bg');
   if (b.dataset.k === k) return;
   var fall = on ? SCENES.falling(n) : ['', ''];
   b.dataset.k = k; b.hidden = el('c3Fall').hidden = !on; el('c3').classList.toggle('scenic', on);
-  b.innerHTML = on ? '<img class="land" alt="" width="356" height="206" style="width:auto">' + fall[0] : '';
-  if (on) b.firstChild.src = SCENES.url(n).replace(/^url\(["']?|["']?\)$/g, '');
+  b.innerHTML = '<canvas class="land" width="2136" height="1236"></canvas>' + fall[0];
+  if (on) landscape(b.firstChild, n);
   if (car3) car3.ask(); el('c3Fall').innerHTML = fall[1];
+}
+// Il paesaggio diventa un'immagine una volta sola: ridisegnarlo dalle forme a ogni apertura teneva ferma tutta la schermata.
+function landscape(cv, n){
+  var im = new Image();
+  im.onload = function(){ if (cv.isConnected) cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); };
+  im.src = SCENES.url(n).replace(/^url\(["']?|["']?\)$/g, '');
 }
 function pan(yaw, pitch, dist){
   var b = el('c3Bg'), d = b.firstChild, w = b.clientWidth, h = b.clientHeight, EDGE = .60, FAR = 3;
@@ -1611,7 +1617,8 @@ function pan(yaw, pitch, dist){
   var far = dist + FAR * Math.cos(pitch) + .62 * Math.sin(pitch), y = .5 - (FAR * Math.sin(pitch) - .62 * Math.cos(pitch)) / far / (2 * Math.tan(.30));
   // Quanto basta perché il disegno copra tutto il riquadro, sopra, sotto e di lato.
   var size = Math.max(1.5, y / EDGE, (1 - y) / (1 - EDGE), w / h * 206 / 356 * 1.25), k = size / 1.5, wide = size * h * 356 / 206;
-  d.style.transform = 'translate3d(' + ((w - wide) * (.5 + .45 * Math.sin(yaw))).toFixed(1) + 'px,' + ((y - size * EDGE) * h).toFixed(1) + 'px,0) scale(' + k.toFixed(4) + ')';
+  d.style.visibility = 'visible';
+  d.style.transform = 'translate3d(' + ((w - wide) * .5).toFixed(1) + 'px,' + ((y - size * EDGE) * h).toFixed(1) + 'px,0) scale(' + k.toFixed(4) + ')';
 }
 function draw3d(now){
   if (el('c3').hidden) return;
@@ -1634,9 +1641,9 @@ function open3d(){
   el('c3').hidden = false; document.body.style.overflow = 'hidden'; A.dialogOpen(true); el('c3X').focus({preventScroll: true});
   el('c3Msg').textContent = t('loading_3d'); el('c3Hint').hidden = true;
   draw3d();
-  if (A.carLook) A.carLook();
   // Prima si vede la schermata, poi si lavora all'auto.
   requestAnimationFrame(function(){ setTimeout(function(){
+    if (A.carLook) setTimeout(A.carLook, 600);
     prepare3d().then(function(){
       if (el('c3').hidden) return;
       // Si parte dal lato dove c'è qualcosa di aperto, e lo si vede aprirsi.
@@ -1664,6 +1671,7 @@ function soon3d(tries){
   if (car3 || !el('c3').hidden) return;
   if (document.hidden || !document.querySelector('.carStage')){ if (tries) setTimeout(function(){ soon3d(tries - 1); }, 3000); return; }
   (window.requestIdleCallback || function(f){ setTimeout(f, 1); })(function(){
+    backdrop(parse(A.car()) || {});
     prepare3d().then(function warm(){
       if (!car3 || !el('c3').hidden) return;
       if (car3.ready()) car3.draw(); else setTimeout(warm, 150);
@@ -1675,6 +1683,7 @@ function close3d(){
   if (car3){ el('c3Cv').classList.remove('on'); car3.rest(); }
   el('c3').hidden = true; document.body.style.overflow = ''; A.dialogOpen(false);
   if (back3 && back3.focus) back3.focus({preventScroll: true});
+  if (stale){ stale = false; setTimeout(window.changed, 0); }
 }
 el('c3X').onclick = close3d;
 el('c3Box').addEventListener('touchstart', function(){ el('c3Hint').hidden = true; }, {passive: true});
@@ -1682,8 +1691,12 @@ window.addEventListener('resize', function(){ if (car3) car3.ask(); });
 
 // Java lo chiama quando cambiano dati, posizione o stato dell'aggiornamento.
 var lastDate = null;
+var stale = false;
 window.changed = function(){
+  // Con l'auto in 3D aperta la pagina sotto non si vede: si aggiorna alla chiusura, senza rallentare.
+  if (!el('c3').hidden){ stale = true; draw3d(); return; }
   draw(); pullCheck(); draw3d();
+  if (car3) (window.requestIdleCallback || setTimeout)(function(){ if (el('c3').hidden) backdrop(parse(A.car()) || {}); });
   if (S.date !== lastDate || !S.busy) { lastDate = S.date; H = {}; if (tabNow() === 'storico') drawHistory(); }
 };
 if (/dettagli/.test(location.hash)) openTab(tabs[4], 0); else { document.documentElement.classList.add('pulls'); draw(); }
