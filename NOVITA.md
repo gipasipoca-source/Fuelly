@@ -1,1 +1,2 @@
-- Il prezzo più basso in zona ora si trova in Storico, sotto "Prezzi". In Vicino restano la tua auto e i preferiti.
+- Tocca l'auto per vederla in 3D: la giri con un dito e la ingrandisci con due. Portiere, finestrini, cofano e portellone sono aperti o chiusi come sull'auto vera.
+- Tempo reale, se lo vuoi: con l'app aperta vedi i cambiamenti appena l'auto li manda. Si attiva in Dettagli, sotto "Tempo reale", dove trovi i passaggi da fare sul sito BMW.

@@ -9,7 +9,7 @@ final class Live {
     private static final String HOST = "customer.streaming-cardata.bmwgroup.com";
     private static final int PORT = 9000;
 
-    /** "off": spento o non attivato; "wait": si collega o riprova; "on": in ascolto; "denied": BMW rifiuta. */
+    /** "off": spento o non attivato; "wait": si collega o riprova; "on": in ascolto; "denied": BMW rifiuta; "cert": collegamento sicuro non riuscito. */
     static volatile String state = "off";
     private static boolean visible;
     private static Thread thread;
@@ -80,15 +80,14 @@ final class Live {
         boolean renew = false;
         try {
             while (mine()) {
-                long began = System.currentTimeMillis();
-                boolean refused = false;
+                boolean refused = false, unknown = false;
                 try {
                     String[] k = Car.liveKeys(c, renew);
                     if (k == null) {
                         finish();
                         return;
                     }
-                    if (!"denied".equals(state)) state("wait");
+                    if (!"denied".equals(state) && !"cert".equals(state)) state("wait");
                     try (Mqtt m = Mqtt.tls(HOST, PORT)) {
                         if (!hold(m)) return;
                         m.connect(k[0], k[0], k[1]);
@@ -103,17 +102,19 @@ final class Live {
                     refused = e.credentials();
                 } catch (CarData.Failure e) {
                     refused = !"network".equals(e.why);
+                } catch (javax.net.ssl.SSLHandshakeException e) {
+                    unknown = true; // un Android vecchio può non conoscere chi firma il certificato di BMW: senza, non ci si collega
                 } catch (IOException | RuntimeException e) {
                     // rete caduta: si riprova
                 }
                 if (!mine()) return;
-                if (refused && !renew && System.currentTimeMillis() - began > 0) {
+                if (refused && !renew) {
                     renew = true;
                     state("wait");
                     Thread.sleep(2000);
                     continue;
                 }
-                state(refused ? "denied" : "wait");
+                state(refused ? "denied" : unknown ? "cert" : "wait");
                 Thread.sleep((refused ? 300 : pause) * 1000);
                 pause = Math.min(300, pause * 2);
             }
