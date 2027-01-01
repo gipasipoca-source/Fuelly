@@ -56,6 +56,11 @@ final class Settings {
     }
 
     /** Due colpetti di clacson quando l'auto arriva: spento finché non lo si accende. */
+    /** Lo sfondo scelto per la Home anche dietro l'auto in 3D. */
+    boolean scene3d() {
+        return p.getBoolean("scene3d", true);
+    }
+
     boolean horn() {
         return p.getBoolean("horn", false);
     }
@@ -145,6 +150,7 @@ final class Settings {
                     break;
                 case "openNotify":
                 case "horn":
+                case "scene3d":
                     e.putBoolean(key, "1".equals(value));
                     break;
                 case "radius":

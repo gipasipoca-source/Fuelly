@@ -46,8 +46,10 @@ final class CarData {
             {"window_fl", "vehicle.cabin.window.row1.driver.status"}, {"window_fr", "vehicle.cabin.window.row1.passenger.status"},
             {"window_rl", "vehicle.cabin.window.row2.driver.status"}, {"window_rr", "vehicle.cabin.window.row2.passenger.status"},
             {"sunroof", "vehicle.cabin.sunroof.overallStatus"}};
+    /** Luci accese: in un elenco a parte, perché se BMW rifiutasse questo dato porte e finestrini devono continuare ad arrivare. */
+    static final String LIGHTS = "vehicle.body.lights.isRunningOn";
     // Il nome del contenitore resta quello vecchio: con un altro andrebbe creato di nuovo.
-    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2", WITH_OPENINGS = "Fuel level, position and openings v1";
+    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2", WITH_OPENINGS = "Fuel level, position and openings v1", WITH_LIGHTS = "Fuel level, position, openings and lights v1";
     /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
     static final int DAILY = 45;
     /** Oltre alle letture di ogni ora: scadenze, foto, le due con i prezzi e un po' di margine. */
@@ -213,6 +215,17 @@ final class CarData {
         // Una sola richiesta per tutto. Se BMW respinge l'elenco con porte e finestrini si torna a quello di prima, e si riprova dopo tre giorni.
         boolean openings = now >= s.optLong("openingsFrom");
         String key = openings ? "containerOpen" : "container";
+        if (openings && now >= s.optLong("lightsFrom")) {
+            try {
+                read(now, tank, "containerLights", true);
+                return;
+            } catch (Failure f) {
+                if (f.http != 400) throw f;
+                s.remove("containerLights");
+                s.remove("lights");
+                s.put("lightsFrom", now + 3 * 86_400_000L);
+            }
+        }
         try {
             read(now, tank, key, openings);
         } catch (Failure f) {
@@ -221,13 +234,14 @@ final class CarData {
             s.put("openingsFrom", now + 3 * 86_400_000L);
             s.remove("open");
             s.remove("openSeen");
+            s.remove("lights");
             read(now, tank, "container", false);
         }
     }
 
     private void read(long now, double tank, String key, boolean openings) throws Failure, JSONException {
         if (!s.has("vin") || !s.has(key)) {
-            if (!s.has(key)) s.put(key, openings ? container(now, WITH_OPENINGS, withOpenings()) : container(now, PURPOSE, MAIN));
+            if (!s.has(key)) s.put(key, key.equals("containerLights") ? container(now, WITH_LIGHTS, watched()) : openings ? container(now, WITH_OPENINGS, withOpenings()) : container(now, PURPOSE, MAIN));
             if (s.has("vin")) {
                 fetch(now, s.getString("vin"), tank, key, openings);
                 return;
@@ -315,6 +329,12 @@ final class CarData {
         return all.toArray(new String[0]);
     }
 
+    private static String[] watched() {
+        String[] all = java.util.Arrays.copyOf(withOpenings(), withOpenings().length + 1);
+        all[all.length - 1] = LIGHTS;
+        return all;
+    }
+
     private String container(long now, String purpose, String[] keys) throws Failure, JSONException {
         JSONArray list = call(now, "GET", "/customers/containers", null).object().optJSONArray("containers");
         for (int i = 0; list != null && i < list.length(); i++) {
@@ -345,7 +365,7 @@ final class CarData {
         JSONObject m = new JSONObject(message), news = m.optJSONObject("data"), raw = s.optJSONObject("raw");
         if (!linked() || news == null || raw == null || !s.optString("vin").equals(m.optString("vin"))) return false;
         boolean fresh = false, openings = s.has("open");
-        for (String k : withOpenings()) {
+        for (String k : watched()) {
             JSONObject o = news.optJSONObject(k);
             if (o == null || o.isNull("value") || Diary.time(time(news, k), 0) < Diary.time(time(raw, k), 0)) continue;
             raw.put(k, o);
@@ -363,7 +383,7 @@ final class CarData {
 
     /** I dati appena letti, tranne quelli che il tempo reale ha già portato più nuovi. */
     private static JSONObject newest(JSONObject read, JSONObject before) throws JSONException {
-        for (String k : withOpenings()) {
+        for (String k : watched()) {
             if (before == null || !before.has(k) || Diary.time(time(before, k), 0) <= Diary.time(time(read, k), 0) || Diary.time(time(before, k), 0) == 0) continue;
             read.put(k, before.get(k));
         }
@@ -417,6 +437,11 @@ final class CarData {
             if (on) open.put(new JSONObject().put("k", k[0]).put("half", half).put("t", time(d, k[1])));
         }
         s.put("open", open).put("openSeen", seen);
+        JSONObject l = d.optJSONObject(LIGHTS);
+        String v = l == null || l.isNull("value") ? "" : l.get("value").toString().trim().toUpperCase(java.util.Locale.ROOT);
+        if (v.equals("TRUE") || v.equals("ON")) s.put("lights", true);
+        else if (v.equals("FALSE") || v.equals("OFF")) s.put("lights", false);
+        else s.remove("lights");
     }
 
     /**

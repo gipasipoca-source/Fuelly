@@ -1,2 +1,4 @@
-- Tocca l'auto per vederla in 3D: la giri con un dito e la ingrandisci con due. Portiere, finestrini, cofano e portellone sono aperti o chiusi come sull'auto vera.
-- Tempo reale, se lo vuoi: con l'app aperta vedi i cambiamenti appena l'auto li manda. Si attiva in Dettagli, sotto "Tempo reale", dove trovi i passaggi da fare sul sito BMW.
+- L'auto in 3D è più definita: cerchioni come quelli veri, spoiler liscio, fari e vernice più realistici.
+- Anche in 3D c'è lo sfondo che hai scelto per la Home. Il pulsante in alto lo spegne e lo riaccende.
+- Luci: se l'auto comunica che sono accese, si accendono anche in 3D.
+- La schermata Vicino ora si chiama Home, con il frontale dell'auto come icona.

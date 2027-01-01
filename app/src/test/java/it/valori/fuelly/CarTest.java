@@ -84,7 +84,7 @@ public class CarTest {
 
     private CarData linked() throws Exception {
         return new CarData(url, url, new JSONObject().put("client", CLIENT).put("access", "A1").put("refresh", "R1").put("accessUntil", NOW + 3_000_000)
-                .put("vin", VIN).put("container", "C1").put("containerOpen", "C1"));
+                .put("vin", VIN).put("container", "C1").put("containerOpen", "C1").put("containerLights", "C1"));
     }
 
     private static String why(org.junit.function.ThrowingRunnable r) {
@@ -383,6 +383,11 @@ public class CarTest {
         reply(200, withOpenings("2026-12-29T19:30:00Z", "false", "CLOSED"));
         d.read(NOW + 3, 50);
         assertEquals(0, d.s.getJSONArray("open").length());
+        assertFalse(d.s.has("lights"));
+        assertTrue(d.live(news(VIN, "vehicle.body.lights.isRunningOn", "true", "2026-12-29T19:30:00Z"), NOW + 3, 50));
+        assertTrue(d.s.getBoolean("lights"));
+        assertTrue(d.live(news(VIN, "vehicle.body.lights.isRunningOn", "false", "2026-12-29T19:31:00Z"), NOW + 3, 50));
+        assertFalse(d.s.getBoolean("lights"));
         assertTrue(d.live(news(VIN, "vehicle.drivetrain.fuelSystem.remainingFuel", "44", "2026-12-29T20:00:00Z"), NOW + 4, 50));
         assertEquals(44, d.s.getDouble("litres"), 0);
     }
@@ -462,18 +467,22 @@ public class CarTest {
     @Test
     public void fallsBackWithoutOpenings() throws Exception {
         CarData d = linked();
+        d.s.remove("containerLights");
+        reply(200, "{\"containers\":[]}");
+        reply(400, "{}");
         d.s.remove("containerOpen");
         reply(200, "{\"containers\":[]}");
         reply(400, "{}");
         reply(200, car("16", "31"));
         d.read(NOW, 50);
-        assertTrue(seen.get(1).contains("vehicle.body.trunk.isOpen"));
+        assertTrue(seen.get(1).contains("vehicle.body.lights.isRunningOn"));
+        assertTrue(seen.get(3).contains("vehicle.body.trunk.isOpen") && !seen.get(3).contains("vehicle.body.lights"));
         assertEquals("C1", d.s.getString("container"));
         assertEquals(16, d.s.getDouble("litres"), 0);
         assertFalse(d.s.has("open"));
         reply(200, car("15", "30"));
         d.read(NOW + 1000, 50);
-        assertEquals("per tre giorni non si riprova", 4, seen.size());
+        assertEquals("per tre giorni non si riprova", 6, seen.size());
     }
 
     @Test

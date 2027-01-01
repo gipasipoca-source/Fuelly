@@ -249,15 +249,17 @@ body.mapon{overflow:hidden}
 #c3{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);touch-action:none}
 #c3[hidden]{display:none}
 #c3 header{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 0 24px;height:60px;flex:none;font-size:19px;font-weight:700}
-#c3X{width:48px;height:48px;border:0;border-radius:24px;background:none;color:var(--text)}
-#c3X svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
+#c3X,#c3S{width:48px;height:48px;border:0;border-radius:24px;background:none;color:var(--text)}#c3S{margin-left:auto;color:var(--muted)}#c3S[aria-pressed=true]{color:var(--accent)}
+#c3Bg{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;background-repeat:no-repeat;background-size:auto 160%;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent)}
+#c3Cv,#c3Hint,#c3Msg{z-index:1}#c3Fall{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none}#c3.scenic #c3Hint{color:#fff;text-shadow:0 1px 4px #000}
+#c3X svg,#c3S svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
 #c3Box{position:relative;flex:1;min-height:0}
 #c3Cv{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity .35s}
 #c3Cv.on{opacity:1}
 #c3Msg{position:absolute;left:24px;right:24px;top:45%;text-align:center;color:var(--muted);font-size:15px}
 #c3Hint{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
 #c3 .card{flex:none;margin:8px 14px 18px;max-height:46vh;overflow-y:auto;touch-action:pan-y}
-@media (orientation:landscape) and (max-height:520px){#c3{display:block}#c3 header{position:absolute;top:0;left:0;right:0;z-index:1}#c3Box{position:absolute;top:0;left:0;bottom:0;right:332px}#c3 .card{position:absolute;right:14px;bottom:0;top:60px;width:304px;max-height:none;margin:0 0 14px}}
+@media (orientation:landscape) and (max-height:520px){#c3{display:block}#c3 header{position:absolute;top:0;left:0;right:0;z-index:2}#c3.scenic #c3T{color:#fff;text-shadow:0 1px 5px #000}#c3Box{position:absolute;top:0;left:0;bottom:0;right:332px}#c3 .card{position:absolute;right:14px;bottom:0;top:60px;width:304px;max-height:none;margin:0 0 14px}}
 #c3 .card small{display:block;padding:4px 0 10px;color:var(--muted);font-size:13px}
 /* Sfondo: in basso sfuma nella scheda, così il testo resta leggibile in ogni tema */
 .scene{position:absolute;top:0;right:0;bottom:0;left:0;transform:translateZ(0);background-size:cover;background-position:50% 50%;-webkit-mask-image:linear-gradient(#000 76%,transparent 99%);mask-image:linear-gradient(#000 76%,transparent 99%)}
@@ -553,15 +555,15 @@ button.orderNote{color:var(--accent);font-weight:600}
 </section>
 
 <nav>
-  <button class="on" data-tab="vicino" data-title="Fuel for my BMW" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><span data-i18n="near">Vicino</span></button>
+  <button class="on" data-tab="vicino" data-title="Fuel for my BMW" data-i18n-data-title="app_name"><svg viewBox="0 0 24 24"><path d="M5.600 10.300l1.700-4.300A1.800 1.800 0 0 1 9 4.800h6a1.800 1.800 0 0 1 1.700 1.200l1.700 4.300"/><path d="M3.500 17.500v-4.300a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v4.300z"/><path d="M5 17.500v1.700h2.500v-1.700M16.500 17.500v1.700H19v-1.700"/><path d="M6.800 13.700h1.700M15.500 13.700h1.700"/><path stroke-width="1.500" d="M11 13v1.500M13 13v1.500"/></svg><span data-i18n="near">Vicino</span></button>
   <button data-tab="mappa" data-title="Mappa" data-i18n-data-title="map"><svg viewBox="0 0 24 24"><path d="M9 4L3.500 6.500v13L9 17l6 3 5.500-2.500v-13L15 7z"/><path d="M9 4v13M15 7v13"/></svg><span data-i18n="map">Mappa</span></button>
   <button data-tab="cerca" data-title="Cerca" data-i18n-data-title="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg><span data-i18n="search">Cerca</span></button>
   <button data-tab="storico" data-title="Storico" data-i18n-data-title="history"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span data-i18n="history">Storico</span></button>
   <button data-tab="dettagli" data-title="Dettagli" data-i18n-data-title="details"><svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg><span data-i18n="details">Dettagli</span></button>
 </nav>
 <div id="c3" role="dialog" aria-modal="true" aria-labelledby="c3T" hidden>
-  <header><span id="c3T" data-i18n="your_bmw">La tua BMW</span><button id="c3X" aria-label="Chiudi" data-i18n-aria-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-  <div id="c3Box"><p id="c3Msg"></p><p id="c3Hint" data-i18n="turn_hint"></p></div>
+  <header><span id="c3T" data-i18n="your_bmw">La tua BMW</span><button id="c3S" aria-label="Sfondo della Home" data-i18n-aria-label="scene_3d"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M4 16.500l4.500-4.500 3.500 3.500 3-3 5 4.500"/><circle cx="15.500" cy="9.200" r="1.300"/></svg></button><button id="c3X" aria-label="Chiudi" data-i18n-aria-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="c3Box"><div id="c3Bg" hidden></div><div id="c3Fall" hidden></div><p id="c3Msg"></p><p id="c3Hint" data-i18n="turn_hint"></p></div>
   <div class="card"><div id="c3Rows"></div><small id="c3At"></small></div>
 </div>
 <div class="ov" id="dlg" hidden>
@@ -1415,7 +1417,7 @@ function openRows(c){
     else if (!n && x.seen && x.seen < x.total) small = t('seen_of', x.seen, x.total);
     return '<div class="row"><span>' + t('st_' + x.k) + (small ? '<small>' + small + '</small>' : '') + '</span><b class="' + (n ? 'bad' : x.seen ? 'ok' : 'na') + '">' +
       (n ? t('st_' + x.k + (n > 1 ? '_opens' : '_open')) + (half ? ' ' + t('a_little') : '') : t(x.seen ? 'st_' + x.k + '_shut' : 'st_na')) + '</b></div>';
-  }).join('');
+  }).join('') + (typeof c.lights === 'boolean' ? '<div class="row"><span>' + t('st_lights') + '</span><b>' + t(c.lights ? 'st_lights_on' : 'st_lights_off') + '</b></div>' : '');
 }
 el('myBmw').onclick = function(){ A.myBmw(); };
 function drawDue(){
@@ -1590,16 +1592,30 @@ function opened(c){
 }
 // Da dove si vede meglio quello che è aperto: lato guida o passeggero, davanti o dietro.
 function side3d(o){ return ((o.door_fl || o.door_rl || o.window_fl || o.window_rl) && !(o.door_fr || o.door_rr || o.window_fr || o.window_rr) ? 1 : -1) * (o.boot && !o.bonnet ? 2.35 : .72); }
+// Lo sfondo della Home, più grande del riquadro: l'orizzonte segue l'altezza da cui si guarda e si sposta di lato girando.
+function backdrop(c){
+  var n = sceneOf(c), on = !!n && c.scene3d !== false, k = on ? n : '', b = el('c3Bg');
+  el('c3S').hidden = !n; el('c3S').setAttribute('aria-pressed', on);
+  if (b.dataset.k === k) return;
+  var fall = on ? SCENES.falling(n) : ['', ''];
+  b.dataset.k = k; b.hidden = el('c3Fall').hidden = !on; el('c3').classList.toggle('scenic', on);
+  b.style.backgroundImage = on ? SCENES.url(n) : ''; b.innerHTML = fall[0]; el('c3Fall').innerHTML = fall[1];
+}
+function pan(yaw, pitch){
+  var y = Math.max(.15, Math.min(.74, .5 - Math.tan(Math.min(pitch, 1.2)) * 1.616));
+  el('c3Bg').style.backgroundPosition = (50 + 45 * Math.sin(yaw)).toFixed(2) + '% ' + ((1.6 * 96 / 206 - y) / .6 * 100).toFixed(2) + '%';
+}
 function draw3d(now){
   if (el('c3').hidden) return;
   var c = parse(A.car()) || {};
   el('c3Rows').innerHTML = openRows(c);
+  backdrop(c);
   el('c3At').textContent = c.busy ? t('car_reading') : (c.live === 'on' ? t('live_now') + ' · ' : '') + (c.openAt ? t('open_at', ago(c.openAt)) : '');
   if (!car3) return;
   car3.paint(c.paint || 'f2f2f0', getComputedStyle(document.documentElement).colorScheme === 'dark');
   var o = now ? {} : opened(c), fresh = {}, k;
   for (k in o) if (!was3[k]) fresh[k] = o[k];
-  car3.show(o, now);
+  car3.show(o, now); car3.lights(!!c.lights && !now, now);
   // Si è aperto qualcosa mentre si guarda: l'auto si gira da quella parte.
   if (Object.keys(fresh).length) car3.face(side3d(fresh));
   was3 = o;
@@ -1616,7 +1632,7 @@ function open3d(){
     if (el('c3').hidden || car3) return;
     var cv = document.createElement('canvas'), o = opened(parse(A.car()) || {});
     cv.id = 'c3Cv'; el('c3Box').insertBefore(cv, el('c3Hint'));
-    car3 = AUTO3D.create(cv, CAR3D_DATA);
+    car3 = AUTO3D.create(cv, CAR3D_DATA, pan);
     if (!car3) throw 0;
     // Si parte dal lato dove c'è qualcosa di aperto, e lo si vede aprirsi.
     car3.home(side3d(o));
@@ -1631,6 +1647,7 @@ function close3d(){
   if (back3 && back3.focus) back3.focus({preventScroll: true});
 }
 el('c3X').onclick = close3d;
+el('c3S').onclick = function(){ A.set('scene3d', el('c3S').getAttribute('aria-pressed') === 'true' ? '0' : '1'); draw3d(); };
 el('c3Box').addEventListener('touchstart', function(){ el('c3Hint').hidden = true; }, {passive: true});
 window.addEventListener('resize', function(){ if (car3) car3.ask(); });
 

@@ -118,7 +118,7 @@ final class Update {
         return o;
     }
 
-    /** Il riquadro in Vicino non torna più per questa versione; in Dettagli l'aggiornamento resta. */
+    /** Il riquadro nella Home non torna più per questa versione; in Dettagli l'aggiornamento resta. */
     static void hide(Context c) {
         prefs(c).edit().putString("hidden", prefs(c).getString("version", "")).apply();
     }
