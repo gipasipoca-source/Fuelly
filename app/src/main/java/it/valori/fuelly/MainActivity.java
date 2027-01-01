@@ -151,8 +151,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        Live.show(this);
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
+        Live.hide();
         Widget.draw(this, null); // impostazioni, preferiti o dati possono essere cambiati
     }
 
@@ -554,6 +561,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void carRefresh() {
             Car.refreshNow(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void carLive(boolean on) {
+            if (on) Car.askLive(MainActivity.this);
+            else Car.stopLive(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void carLook() {
+            Car.look(MainActivity.this);
         }
 
         @JavascriptInterface

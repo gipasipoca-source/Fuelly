@@ -46,8 +46,10 @@ final class CarData {
             {"window_fl", "vehicle.cabin.window.row1.driver.status"}, {"window_fr", "vehicle.cabin.window.row1.passenger.status"},
             {"window_rl", "vehicle.cabin.window.row2.driver.status"}, {"window_rr", "vehicle.cabin.window.row2.passenger.status"},
             {"sunroof", "vehicle.cabin.sunroof.overallStatus"}};
+    /** Luci accese: in un elenco a parte, perché se BMW rifiutasse questo dato porte e finestrini devono continuare ad arrivare. */
+    static final String LIGHTS = "vehicle.body.lights.isRunningOn";
     // Il nome del contenitore resta quello vecchio: con un altro andrebbe creato di nuovo.
-    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2", WITH_OPENINGS = "Fuel level, position and openings v1";
+    private static final String CONTAINER = "Fuelly", PURPOSE = "Fuel level and position v2", WITH_OPENINGS = "Fuel level, position and openings v1", WITH_LIGHTS = "Fuel level, position, openings and lights v1";
     /** BMW ammette 50 richieste al giorno per account: ci si ferma prima. */
     static final int DAILY = 45;
     /** Oltre alle letture di ogni ora: scadenze, foto, le due con i prezzi e un po' di margine. */
@@ -92,6 +94,11 @@ final class CarData {
 
     /** Chiede a BMW il codice da confermare: poi in "code" e "url" c'è quello da mostrare. */
     void start(String client, long now) throws Failure, JSONException {
+        start(client, now, false);
+    }
+
+    /** Con live chiede anche il permesso di ascoltare l'auto in tempo reale: BMW lo dà solo se sul suo sito lo Streaming è acceso. */
+    void start(String client, long now, boolean live) throws Failure, JSONException {
         if (!validClient(client)) throw new Failure("client", 0);
         byte[] r = new byte[48];
         new SecureRandom().nextBytes(r);
@@ -102,13 +109,13 @@ final class CarData {
             throw new IllegalStateException(e);
         }
         Reply a = send("POST", auth + "/gcdm/oauth/device/code", null, form("client_id", client, "response_type", "device_code",
-                "scope", "authenticate_user openid cardata:api:read", "code_challenge", challenge, "code_challenge_method", "S256"), false);
-        if (a.code != 200) throw new Failure(a.code == 400 || a.code == 401 || a.code == 403 ? "client" : "bmw", a.code);
+                "scope", "authenticate_user openid cardata:api:read" + (live ? " cardata:streaming:read" : ""), "code_challenge", challenge, "code_challenge_method", "S256"), false);
+        if (a.code != 200) throw new Failure(a.code == 400 || a.code == 401 || a.code == 403 ? live ? "live" : "client" : "bmw", a.code);
         JSONObject o = a.object();
         String page = o.optString("verification_uri_complete", o.optString("verification_uri"));
         if (!trusted(page) || o.optString("device_code").isEmpty()) throw new Failure("bmw", a.code);
         s.put("client", client).put("verifier", verifier).put("device", o.getString("device_code")).put("code", o.optString("user_code"))
-                .put("url", page).put("interval", Math.max(5, o.optInt("interval", 5))).put("until", now + o.optLong("expires_in", 300) * 1000);
+                .put("url", page).put("interval", Math.max(5, o.optInt("interval", 5))).put("until", now + o.optLong("expires_in", 300) * 1000).put("wantLive", live);
     }
 
     /** Nel browser si apre solo una pagina sicura di BMW. */
@@ -132,8 +139,11 @@ final class CarData {
         Reply a = send("POST", auth + "/gcdm/oauth/token", null, form("client_id", s.getString("client"), "device_code", s.getString("device"),
                 "grant_type", "urn:ietf:params:oauth:grant-type:device_code", "code_verifier", s.getString("verifier")), false);
         if (a.code == 200) {
+            boolean live = s.optBoolean("wantLive");
             cancel();
             tokens(a.object(), now);
+            if (live && s.has("gcid") && s.has("id")) s.put("live", true);
+            else silence();
             return true;
         }
         switch (a.error()) {
@@ -157,13 +167,28 @@ final class CarData {
 
     /** Dimentica il codice in attesa. */
     void cancel() {
-        for (String k : new String[]{"device", "verifier", "code", "url", "interval", "until"}) s.remove(k);
+        for (String k : new String[]{"device", "verifier", "code", "url", "interval", "until", "wantLive"}) s.remove(k);
+    }
+
+    /** Spegne il tempo reale: le letture normali continuano. */
+    void silence() {
+        for (String k : new String[]{"live", "gcid", "id", "idUntil"}) s.remove(k);
+    }
+
+    /** Per ascoltare l'auto: nome, chiave (dura circa un'ora) e telaio. Null se il tempo reale non è attivo. */
+    String[] liveKeys(long now, boolean renew) throws Failure, JSONException {
+        if (!linked() || !s.optBoolean("live") || !s.has("vin")) return null;
+        if (renew || now > s.optLong("idUntil") - 300_000) access(now, true);
+        if (now > s.optLong("idUntil") - 60_000) throw new Failure("live", 0);
+        return new String[]{s.getString("gcid"), s.getString("id"), s.getString("vin")};
     }
 
     private void tokens(JSONObject o, long now) throws Failure, JSONException {
         String access = o.optString("access_token"), refresh = o.optString("refresh_token", s.optString("refresh"));
         if (access.isEmpty() || refresh.isEmpty()) throw new Failure("bmw", 200);
         s.put("access", access).put("refresh", refresh).put("accessUntil", now + o.optLong("expires_in", 3600) * 1000);
+        if (!o.optString("id_token").isEmpty()) s.put("id", o.getString("id_token")).put("idUntil", now + o.optLong("expires_in", 3600) * 1000);
+        if (!o.optString("gcid").isEmpty()) s.put("gcid", o.getString("gcid"));
     }
 
     private String access(long now, boolean renew) throws Failure, JSONException {
@@ -190,6 +215,17 @@ final class CarData {
         // Una sola richiesta per tutto. Se BMW respinge l'elenco con porte e finestrini si torna a quello di prima, e si riprova dopo tre giorni.
         boolean openings = now >= s.optLong("openingsFrom");
         String key = openings ? "containerOpen" : "container";
+        if (openings && now >= s.optLong("lightsFrom")) {
+            try {
+                read(now, tank, "containerLights", true);
+                return;
+            } catch (Failure f) {
+                if (f.http != 400) throw f;
+                s.remove("containerLights");
+                s.remove("lights");
+                s.put("lightsFrom", now + 3 * 86_400_000L);
+            }
+        }
         try {
             read(now, tank, key, openings);
         } catch (Failure f) {
@@ -198,13 +234,14 @@ final class CarData {
             s.put("openingsFrom", now + 3 * 86_400_000L);
             s.remove("open");
             s.remove("openSeen");
+            s.remove("lights");
             read(now, tank, "container", false);
         }
     }
 
     private void read(long now, double tank, String key, boolean openings) throws Failure, JSONException {
         if (!s.has("vin") || !s.has(key)) {
-            if (!s.has(key)) s.put(key, openings ? container(now, WITH_OPENINGS, withOpenings()) : container(now, PURPOSE, MAIN));
+            if (!s.has(key)) s.put(key, key.equals("containerLights") ? container(now, WITH_LIGHTS, watched()) : openings ? container(now, WITH_OPENINGS, withOpenings()) : container(now, PURPOSE, MAIN));
             if (s.has("vin")) {
                 fetch(now, s.getString("vin"), tank, key, openings);
                 return;
@@ -292,6 +329,12 @@ final class CarData {
         return all.toArray(new String[0]);
     }
 
+    private static String[] watched() {
+        String[] all = java.util.Arrays.copyOf(withOpenings(), withOpenings().length + 1);
+        all[all.length - 1] = LIGHTS;
+        return all;
+    }
+
     private String container(long now, String purpose, String[] keys) throws Failure, JSONException {
         JSONArray list = call(now, "GET", "/customers/containers", null).object().optJSONArray("containers");
         for (int i = 0; list != null && i < list.length(); i++) {
@@ -312,6 +355,42 @@ final class CarData {
     private void fetch(long now, String vin, double tank, String container, boolean openings) throws Failure, JSONException {
         JSONObject d = call(now, "GET", "/customers/vehicles/" + vin + "/telematicData?containerId=" + s.getString(container), null)
                 .object().optJSONObject("telematicData");
+        if (d != null) s.put("raw", d = newest(d, s.optJSONObject("raw")));
+        s.put("read", now);
+        apply(d, now, tank, openings);
+    }
+
+    /** Un messaggio in tempo reale: porta solo quello che è cambiato. Vero se c'era qualcosa di nuovo che interessa. */
+    boolean live(String message, long now, double tank) throws JSONException {
+        JSONObject m = new JSONObject(message), news = m.optJSONObject("data"), raw = s.optJSONObject("raw");
+        if (!linked() || news == null || raw == null || !s.optString("vin").equals(m.optString("vin"))) return false;
+        boolean fresh = false, openings = s.has("open");
+        for (String k : watched()) {
+            JSONObject o = news.optJSONObject(k);
+            if (o == null || o.isNull("value") || Diary.time(time(news, k), 0) < Diary.time(time(raw, k), 0)) continue;
+            raw.put(k, o);
+            fresh = true;
+            openings |= !java.util.Arrays.asList(MAIN).contains(k);
+        }
+        if (!fresh) return false;
+        try {
+            apply(raw, now, tank, openings);
+        } catch (Failure e) {
+            return false; // senza carburante: lo dirà la prossima lettura
+        }
+        return true;
+    }
+
+    /** I dati appena letti, tranne quelli che il tempo reale ha già portato più nuovi. */
+    private static JSONObject newest(JSONObject read, JSONObject before) throws JSONException {
+        for (String k : watched()) {
+            if (before == null || !before.has(k) || Diary.time(time(before, k), 0) <= Diary.time(time(read, k), 0) || Diary.time(time(before, k), 0) == 0) continue;
+            read.put(k, before.get(k));
+        }
+        return read;
+    }
+
+    private void apply(JSONObject d, long now, double tank, boolean openings) throws Failure, JSONException {
         double litres = value(d, FUEL), level = value(d, LEVEL), range = value(d, RANGE), odo = value(d, ODO);
         String unit = d == null || d.optJSONObject(RANGE) == null ? "" : d.optJSONObject(RANGE).optString("unit");
         if (unit.toLowerCase(java.util.Locale.ROOT).startsWith("mi")) range *= 1.609344;
@@ -322,7 +401,7 @@ final class CarData {
         put("litres", litres);
         put("level", level >= 0 && level <= 100 ? level : Double.NaN);
         put("range", range > 0 && range < 2000 ? range : Double.NaN);
-        s.put("when", when).put("read", now);
+        s.put("when", when);
         double lat = value(d, LAT), lon = value(d, LON);
         boolean here = Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat == 0 && lon == 0);
         put("lat", here ? lat : Double.NaN);
@@ -358,6 +437,12 @@ final class CarData {
             if (on) open.put(new JSONObject().put("k", k[0]).put("half", half).put("t", time(d, k[1])));
         }
         s.put("open", open).put("openSeen", seen);
+        JSONObject l = d.optJSONObject(LIGHTS);
+        String v = l == null || l.isNull("value") ? "" : l.get("value").toString().trim().toUpperCase(java.util.Locale.ROOT);
+        // Il catalogo di BMW scrive ASN_isTrue, ASN_isFalse e ASN_isUnknown.
+        if (v.endsWith("TRUE") || v.equals("ON")) s.put("lights", true);
+        else if (v.endsWith("FALSE") || v.equals("OFF")) s.put("lights", false);
+        else s.remove("lights");
     }
 
     /**

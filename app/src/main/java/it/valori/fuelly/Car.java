@@ -41,7 +41,7 @@ final class Car {
         listener = r;
     }
 
-    private static void changed() {
+    static void changed() {
         Runnable r = listener;
         if (r != null) r.run();
     }
@@ -440,10 +440,74 @@ final class Car {
                 error(p, "bmw", 0);
             }
             save(c, p);
-            if (done) read(c);
-            else if (!p.s.has("device")) changed();
+            if (done) {
+                read(c);
+                Live.restart(c);
+            } else if (!p.s.has("device")) changed();
             wait(c);
         }, d.s.optInt("interval", 5), TimeUnit.SECONDS);
+    }
+
+    // ---- Tempo reale
+
+    /** Ricollega l'auto chiedendo anche il permesso di ascoltarla; finché non è confermato resta valido il collegamento di prima. */
+    static void askLive(Context context) {
+        Context c = context.getApplicationContext();
+        WORK.execute(() -> {
+            step(c, d -> d.start(d.s.optString("client"), System.currentTimeMillis(), true));
+            if (!polling) wait(c);
+        });
+    }
+
+    static void stopLive(Context context) {
+        Context c = context.getApplicationContext();
+        WORK.execute(() -> {
+            CarData d = open(c);
+            d.silence();
+            save(c, d);
+            Live.restart(c);
+            changed();
+        });
+    }
+
+    /** Le chiavi per ascoltare, rinnovate sul thread dell'auto perché BMW le cambia tutte insieme. */
+    static String[] liveKeys(Context c, boolean renew) throws CarData.Failure, InterruptedException {
+        try {
+            return WORK.submit(() -> {
+                CarData d = open(c);
+                String before = d.s.toString();
+                try {
+                    return d.liveKeys(System.currentTimeMillis(), renew);
+                } finally {
+                    if (!before.equals(d.s.toString())) save(c, d);
+                }
+            }).get();
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof CarData.Failure) throw (CarData.Failure) e.getCause();
+            throw new CarData.Failure("bmw", 0);
+        }
+    }
+
+    private static final java.util.Queue<String> NEWS = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** In viaggio arrivano molti messaggi: si raccolgono per mezzo secondo e si scrivono insieme. */
+    static void received(Context c, String message) {
+        NEWS.add(message);
+        WORK.schedule(() -> {
+            if (NEWS.isEmpty()) return;
+            CarData d = open(c);
+            boolean fresh = false;
+            for (String m; (m = NEWS.poll()) != null; ) {
+                try {
+                    fresh |= d.live(m, System.currentTimeMillis(), new Settings(c).tank());
+                } catch (JSONException | RuntimeException e) {
+                    // messaggio che non si capisce: si salta
+                }
+            }
+            if (!fresh) return;
+            save(c, d);
+            changed();
+        }, 500, TimeUnit.MILLISECONDS);
     }
 
     static void cancel(Context context) {
@@ -469,6 +533,7 @@ final class Car {
             y.forgetCar();
             save(c, y);
             c.getSystemService(NotificationManager.class).cancel(1);
+            Live.restart(c);
             changed();
         });
     }
@@ -494,6 +559,11 @@ final class Car {
         if (open(context).spare(System.currentTimeMillis()) > 0) refresh(context, STALE, null);
     }
 
+    /** Aprendo l'auto in 3D: un dato più vecchio di cinque minuti si rilegge, se restano richieste. */
+    static void look(Context context) {
+        if (open(context).spare(System.currentTimeMillis()) > 0) refresh(context, 5 * 60_000L, null);
+    }
+
     /** Il pulsante in Dettagli: subito, se restano richieste oltre a quelle di ogni ora; altrimenti lo dice. */
     static void refreshNow(Context context) {
         Context c = context.getApplicationContext();
@@ -517,8 +587,9 @@ final class Car {
     static JSONObject state(Context c) throws JSONException {
         CarData d = open(c);
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
-                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("horn", new Settings(c).horn()).put("hornVolume", new Settings(c).hornVolume()).put("weather", Weather.now(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
+                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("scene3d", new Settings(c).scene3d()).put("horn", new Settings(c).horn()).put("hornVolume", new Settings(c).hornVolume()).put("weather", Weather.now(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
+        if (d.linked()) o.put("live", !d.s.optBoolean("live") ? "" : "off".equals(Live.state) ? "wait" : Live.state);
         if (Weather.info(c) != null) o.put("weatherInfo", Weather.info(c));
         if (d.pending(System.currentTimeMillis())) o.put("code", d.s.optString("code"));
         if (d.linked() && image(c).exists()) o.put("image", image(c).lastModified() + "-" + new Settings(c).paint()).put("paint", new Settings(c).paint()).put("paintable", prefs(c).getBoolean("paintable", true));
@@ -527,6 +598,7 @@ final class Car {
             JSONArray open = d.s.getJSONArray("open"), words = new JSONArray();
             for (int i = 0; i < open.length(); i++) words.put(opening(open.getJSONObject(i), "it".equals(Lang.get(c))));
             o.put("open", words).put("openAt", d.s.optString("heard")).put("openSeen", d.s.getJSONArray("openSeen").length()).put("groups", CarData.groups(d.s));
+            if (d.s.has("lights")) o.put("lights", d.s.getBoolean("lights"));
         }
         if (d.linked() && d.s.has("litres")) {
             JSONObject a = advice(c, d);
