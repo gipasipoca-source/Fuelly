@@ -439,8 +439,9 @@ final class CarData {
         s.put("open", open).put("openSeen", seen);
         JSONObject l = d.optJSONObject(LIGHTS);
         String v = l == null || l.isNull("value") ? "" : l.get("value").toString().trim().toUpperCase(java.util.Locale.ROOT);
-        if (v.equals("TRUE") || v.equals("ON")) s.put("lights", true);
-        else if (v.equals("FALSE") || v.equals("OFF")) s.put("lights", false);
+        // Il catalogo di BMW scrive ASN_isTrue, ASN_isFalse e ASN_isUnknown.
+        if (v.endsWith("TRUE") || v.equals("ON")) s.put("lights", true);
+        else if (v.endsWith("FALSE") || v.equals("OFF")) s.put("lights", false);
         else s.remove("lights");
     }
 

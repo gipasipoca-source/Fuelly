@@ -386,8 +386,12 @@ public class CarTest {
         assertFalse(d.s.has("lights"));
         assertTrue(d.live(news(VIN, "vehicle.body.lights.isRunningOn", "true", "2026-12-29T19:30:00Z"), NOW + 3, 50));
         assertTrue(d.s.getBoolean("lights"));
-        assertTrue(d.live(news(VIN, "vehicle.body.lights.isRunningOn", "false", "2026-12-29T19:31:00Z"), NOW + 3, 50));
+        assertTrue(d.live(news(VIN, "vehicle.body.lights.isRunningOn", "\"ASN_isFalse\"", "2026-12-29T19:31:00Z"), NOW + 3, 50));
         assertFalse(d.s.getBoolean("lights"));
+        assertTrue(d.live(news(VIN, "vehicle.body.lights.isRunningOn", "\"ASN_isTrue\"", "2026-12-29T19:32:00Z"), NOW + 3, 50));
+        assertTrue(d.s.getBoolean("lights"));
+        assertTrue(d.live(news(VIN, "vehicle.body.lights.isRunningOn", "\"ASN_isUnknown\"", "2026-12-29T19:33:00Z"), NOW + 3, 50));
+        assertFalse(d.s.has("lights"));
         assertTrue(d.live(news(VIN, "vehicle.drivetrain.fuelSystem.remainingFuel", "44", "2026-12-29T20:00:00Z"), NOW + 4, 50));
         assertEquals(44, d.s.getDouble("litres"), 0);
     }
