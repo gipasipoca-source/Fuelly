@@ -70,6 +70,16 @@ final class Settings {
         return p.getInt("hornVolume", 80);
     }
 
+    /** L'auto parla quando la si tocca, se è stata caricata una voce. */
+    boolean talk() {
+        return p.getBoolean("talk", true);
+    }
+
+    /** Volume della voce, 10–100. */
+    int talkVolume() {
+        return p.getInt("talkVolume", 100);
+    }
+
     /** Targa scritta a mano, solo da mostrare: resta sul telefono. */
     String plate() {
         return p.getString("plate", "");
@@ -150,6 +160,7 @@ final class Settings {
                     break;
                 case "openNotify":
                 case "horn":
+                case "talk":
                 case "scene3d":
                     e.putBoolean(key, "1".equals(value));
                     break;
@@ -157,6 +168,7 @@ final class Settings {
                     e.putInt(key, Math.max(1, Math.min(50, Integer.parseInt(value))));
                     break;
                 case "hornVolume":
+                case "talkVolume":
                     e.putInt(key, Math.max(10, Math.min(100, Integer.parseInt(value))));
                     break;
                 case "tank":
