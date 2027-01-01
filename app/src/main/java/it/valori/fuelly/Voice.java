@@ -172,14 +172,23 @@ final class Voice {
             List<String> say = pick(Car.state(c), Car.serviceSoon(c), loaded(c), turn);
             if (say.isEmpty()) return false;
             turn = (turn + 1) % 60;
-            new Handler(Looper.getMainLooper()).post(() -> {
-                stop();
-                play(c, say, 0, volume * volume / 10000f);
-            });
+            say(c, say, volume);
             return true;
         } catch (JSONException e) {
             return false;
         }
+    }
+
+    /** Le frasi una dopo l'altra; interrompe quello che stava dicendo. */
+    static void say(Context c, List<String> say, int volume) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            stop();
+            play(c, say, 0, volume * volume / 10000f);
+        });
+    }
+
+    static synchronized boolean talking() {
+        return player != null;
     }
 
     private static synchronized void play(Context c, List<String> say, int i, float volume) {
