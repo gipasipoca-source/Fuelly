@@ -6,7 +6,7 @@ var AUTO3D = (function(){
   var FS = 'precision highp float;varying vec3 w,q,o;varying float t;uniform vec3 E,C,B;uniform float G,K,L;' +
     'vec3 studio(vec3 r){float u=r.z;vec3 c=mix(vec3(.30,.32,.36),vec3(.74,.78,.84),smoothstep(-.05,.75,u));c=mix(vec3(.16,.165,.175),c,smoothstep(-.25,.05,u));' +
     'float s=smoothstep(.50,.58,u)*(1.-smoothstep(.80,.88,u));float e=smoothstep(.20,.34,abs(r.y));c+=vec3(1.15)*s*e*(1.-smoothstep(.75,.95,abs(r.x)));' +
-    'c+=vec3(.5)*smoothstep(.16,.2,u)*(1.-smoothstep(.26,.3,u))*smoothstep(.45,.9,abs(r.y));return c;}' +
+    'c+=vec3(.32)*smoothstep(.06,.22,u)*(1.-smoothstep(.24,.42,u))*smoothstep(.45,.9,abs(r.y));return c;}' +
     'void main(){vec3 n=normalize(q),v=normalize(E-w);if(dot(n,v)<0.&&G>.5)n=-n;vec3 r=reflect(-v,n);float f=pow(1.-max(dot(n,v),0.),5.);' +
     'if(K>0.&&o.z<1.03+.036*(o.x-1.5))discard;' +
     'vec3 l=normalize(vec3(-.35,.45,.9)),l2=normalize(vec3(.5,-.7,.5));float d=max(dot(n,l),0.)*.62+max(dot(n,l2),0.)*.28,a=.34+.22*n.z,h=pow(max(dot(r,l),0.),60.);' +
@@ -45,13 +45,19 @@ var AUTO3D = (function(){
     if (!gl || !gl.getExtension('OES_element_index_uint')) return null;
     function prog(v, f, names){
       var p = gl.createProgram();
-      [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(function(s){ var h = gl.createShader(s[0]); gl.shaderSource(h, s[1]); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); });
+      [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(function(s){ var h = gl.createShader(s[0]); gl.shaderSource(h, s[1]); gl.compileShader(h); gl.attachShader(p, h); });
       gl.linkProgram(p);
-      var o = {p: p}; names.forEach(function(n){ o[n] = gl.getUniformLocation(p, n); }); return o;
+      return {p: p, names: names};
+    }
+    // I programmi si compilano da soli sulla scheda grafica: chiedere com'è andata fa aspettare, quindi lo si fa solo al primo disegno.
+    function linked(o){
+      if (!o.names) return;
+      if (!gl.getProgramParameter(o.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(o.p));
+      o.names.forEach(function(n){ o[n] = gl.getUniformLocation(o.p, n); }); o.names = null;
     }
     var bin = atob(data.b), raw = new Uint8Array(bin.length), i;
     for (i = 0; i < raw.length; i++) raw[i] = bin.charCodeAt(i);
-    var car, floor, glow, gp, vp, vn, ix, fl, state = {}, goal = {}, view = {yaw: 0, pitch: 0, dist: 0}, home = {yaw: -.72, pitch: .20, dist: 1}, spin = 0, paint = [.9, .9, .9], back = [0, 0, 0], shade = .5, frame = 0, sharp = 4, slow = 0, dead = false, last = 0, to = null;
+    var car, floor, glow, gp, vp, vn, ix, fl, state = {}, goal = {}, view = {yaw: 0, pitch: 0, dist: 0}, home = {yaw: -.72, pitch: .20, dist: 1}, spin = 0, paint = [.9, .9, .9], back = [0, 0, 0], shade = .5, frame = 0, sharp = 4, slow = 0, again = 0, dead = false, last = 0, to = null;
     view.yaw = home.yaw; view.pitch = home.pitch; view.dist = home.dist;
     function setup(){
       car = prog(VS, FS, ['V', 'N', 'E', 'C', 'G', 'K', 'L']); floor = prog(FV, FF, ['V', 'S', 'L']); glow = prog(GV, GF, ['V', 'E', 'Z', 'L']);
@@ -67,12 +73,13 @@ var AUTO3D = (function(){
         s = [f[1], -f[0], 0], l = Math.sqrt(s[0] * s[0] + s[1] * s[1]) || 1; s = [s[0] / l, s[1] / l, 0];
       var u = [s[1] * f[2], -s[0] * f[2], s[0] * f[1] - s[1] * f[0]], t = 1 / Math.tan(.30), n = Math.max(.3, d - 4), z = d + 6;
       function dot(a){ return -(a[0] * e[0] + a[1] * e[1] + a[2] * e[2]); }
-      return {e: e, m: mul(new Float32Array([t / r, 0, 0, 0, 0, t, 0, 0, 0, 0, -(z + n) / (z - n), -1, 0, 0, -2 * z * n / (z - n), 0]),
+      return {e: e, d: d, m: mul(new Float32Array([t / r, 0, 0, 0, 0, t, 0, 0, 0, 0, -(z + n) / (z - n), -1, 0, 0, -2 * z * n / (z - n), 0]),
         new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, dot(s), dot(u), -dot(f), 1]))};
     }
     function draw(){
+      linked(car); linked(floor); linked(glow);
       var c = camera();
-      if (moved) moved(view.yaw, view.pitch);
+      if (moved) moved(view.yaw, view.pitch, c.d);
       gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
       gl.useProgram(car.p); gl.uniformMatrix4fv(car.V, false, c.m); gl.uniform3fv(car.E, c.e); gl.uniform3fv(car.C, paint); gl.uniform1f(car.L, state.lights || 0);
       var a = ['p', 'n', 'm'].map(function(x){ var k = gl.getAttribLocation(car.p, x); gl.enableVertexAttribArray(k); return k; });
@@ -107,7 +114,7 @@ var AUTO3D = (function(){
     }
     function size(){
       var k = Math.min(window.devicePixelRatio || 1, sharp), w = Math.round(cv.clientWidth * k), h = Math.round(cv.clientHeight * k);
-      if (w && h && (cv.width !== w || cv.height !== h)){ cv.width = w; cv.height = h; }
+      if (w && h && (cv.width !== w || cv.height !== h)){ cv.width = w; cv.height = h; again = 3; }
     }
     // Si ridisegna solo quando qualcosa si muove.
     function step(now){
@@ -123,11 +130,13 @@ var AUTO3D = (function(){
       if (to !== null && !held){ var w = to - view.yaw; if (Math.abs(w) < .004){ view.yaw = to; to = null; } else { view.yaw += w * (1 - Math.exp(-dt * 3.5)); more = true; } }
       if (Math.abs(spin) > .002 && !held){ view.yaw += spin * dt; spin *= Math.exp(-dt * 3.2); more = true; }
       size(); if (!gl.isContextLost() && cv.width) draw();
-      if (more) ask(); else last = 0;
+      // Su alcuni telefoni il primo disegno dopo un cambio di misura esce incompleto (si vedono solo i vetri): se ne fanno subito altri.
+      if (again > 0){ again--; more = true; } else if (shown){ var f = shown; shown = null; f(); }
+      if (more || shown) ask(); else last = 0;
     }
     function ask(){ if (!frame && !dead) frame = requestAnimationFrame(step); }
     // ---- Dita
-    var held = 0, was = null, tap = 0;
+    var shown = null, held = 0, was = null, tap = 0;
     function read(e){ var t = e.touches; return t.length > 1 ? {n: 2, x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)} : t.length ? {n: 1, x: t[0].clientX, y: t[0].clientY} : null; }
     function limit(){ view.pitch = Math.max(-.02, Math.min(1.45, view.pitch)); view.dist = Math.max(.45, Math.min(1.5, view.dist)); }
     cv.addEventListener('touchstart', function(e){
@@ -160,6 +169,13 @@ var AUTO3D = (function(){
       face: function(y){ home.yaw = y; if (!held){ spin = 0; to = y + Math.round((view.yaw - y) / (2 * Math.PI)) * 2 * Math.PI; ask(); } },
       look: function(y, p, d){ view.yaw = y; view.pitch = p; view.dist = d || 1; spin = 0; ask(); },
       draw: function(){ size(); draw(); }, ask: ask,
+      /** Disegna e chiama f quando l'immagine è completa. */
+      start: function(f){ size(); draw(); again = 3; shown = f; ask(); },
+      /** Vero quando si può disegnare senza far aspettare. */
+      ready: function(){ var x = gl.getExtension('KHR_parallel_shader_compile'); return !x || [car, floor, glow].every(function(o){ return !o.names || gl.getProgramParameter(o.p, x.COMPLETION_STATUS_KHR); }); },
+      lost: function(){ return gl.isContextLost(); },
+      /** Schermata chiusa: l'auto resta pronta, ma senza tenere occupata la memoria dell'immagine. */
+      rest: function(){ cancelAnimationFrame(frame); frame = 0; last = 0; spin = 0; to = null; held = 0; shown = null; cv.width = cv.height = 1; view.pitch = home.pitch; view.dist = home.dist; },
       close: function(){ dead = true; cancelAnimationFrame(frame); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
     };
   }

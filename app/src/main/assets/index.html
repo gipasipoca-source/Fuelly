@@ -249,10 +249,10 @@ body.mapon{overflow:hidden}
 #c3{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);touch-action:none}
 #c3[hidden]{display:none}
 #c3 header{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 0 24px;height:60px;flex:none;font-size:19px;font-weight:700}
-#c3X,#c3S{width:48px;height:48px;border:0;border-radius:24px;background:none;color:var(--text)}#c3S{margin-left:auto;color:var(--muted)}#c3S[aria-pressed=true]{color:var(--accent)}
-#c3Bg{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;background-repeat:no-repeat;background-size:auto 160%;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent)}
-#c3Cv,#c3Hint,#c3Msg{z-index:1}#c3Fall{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none}#c3.scenic #c3Hint{color:#fff;text-shadow:0 1px 4px #000}
-#c3X svg,#c3S svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
+#c3X{width:48px;height:48px;border:0;border-radius:24px;background:none;color:var(--text)}
+#c3Bg{position:absolute;top:0;right:0;bottom:0;left:0;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 95%,transparent)}
+#c3Bg .land{position:absolute;top:0;left:0;height:150%;will-change:transform;-webkit-transform-origin:0 0;transform-origin:0 0}#c3Cv,#c3Hint,#c3Msg{z-index:1}#c3Fall{position:absolute;top:0;right:0;bottom:0;left:0;z-index:1;pointer-events:none}#c3.scenic #c3Hint{color:#fff;text-shadow:0 1px 4px #000}
+#c3X svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
 #c3Box{position:relative;flex:1;min-height:0}
 #c3Cv{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity .35s}
 #c3Cv.on{opacity:1}
@@ -478,6 +478,8 @@ button.orderNote{color:var(--accent);font-weight:600}
         <div class="lbl"><span data-i18n="scene">Sfondo dietro l'auto</span></div>
         <div class="scenes" id="scenes" role="group" aria-label="Sfondo dietro l'auto" data-i18n-aria-label="scene"></div>
         <p style="margin-bottom:14px" data-i18n="scene_text">Automatico segue il sole: montagna di giorno, tramonto all'alba e al tramonto, città di notte.</p>
+        <div class="lbl"><span data-i18n="scene_3d">Sfondo anche nell'auto in 3D</span></div>
+        <div class="seg full" id="scene3d" style="margin-bottom:14px"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
         <p id="weatherInfo" style="margin:-6px 0 14px;color:var(--label)" hidden></p>
         <p style="margin:-8px 0 14px"><a href="https://open-meteo.com/" data-i18n="weather_by">Dati meteo di Open-Meteo.com</a> · <a href="https://aviationweather.gov/" data-i18n="stations_by">Osservazioni: aviationweather.gov</a></p>
       </div>
@@ -562,7 +564,7 @@ button.orderNote{color:var(--accent);font-weight:600}
   <button data-tab="dettagli" data-title="Dettagli" data-i18n-data-title="details"><svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg><span data-i18n="details">Dettagli</span></button>
 </nav>
 <div id="c3" role="dialog" aria-modal="true" aria-labelledby="c3T" hidden>
-  <header><span id="c3T" data-i18n="your_bmw">La tua BMW</span><button id="c3S" aria-label="Sfondo della Home" data-i18n-aria-label="scene_3d"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M4 16.500l4.500-4.500 3.500 3.500 3-3 5 4.500"/><circle cx="15.500" cy="9.200" r="1.300"/></svg></button><button id="c3X" aria-label="Chiudi" data-i18n-aria-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <header><span id="c3T" data-i18n="your_bmw">La tua BMW</span><button id="c3X" aria-label="Chiudi" data-i18n-aria-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
   <div id="c3Box"><div id="c3Bg" hidden></div><div id="c3Fall" hidden></div><p id="c3Msg"></p><p id="c3Hint" data-i18n="turn_hint"></p></div>
   <div class="card"><div id="c3Rows"></div><small id="c3At"></small></div>
 </div>
@@ -1277,6 +1279,7 @@ function drawCarCard(){
   seg(el('carShow'), c.show || 'favorites', function(v){ A.set('carShow', v); drawDetails(); });
   el('carShowNote').hidden = c.show !== 'favorites' || !!S.favorites.length;
   drawPaint(c);
+  seg(el('scene3d'), c.scene3d === false ? 0 : 1, function(v){ A.set('scene3d', v); drawDetails(); });
   seg(el('openNotify'), c.openNotify === false ? 0 : 1, function(v){ A.set('openNotify', v); drawDetails(); });
   el('openNote').textContent = t(c.openSeen === 0 ? 'open_never' : 'open_text');
   el('sceneBox').hidden = !c.image;
@@ -1592,18 +1595,23 @@ function opened(c){
 }
 // Da dove si vede meglio quello che è aperto: lato guida o passeggero, davanti o dietro.
 function side3d(o){ return ((o.door_fl || o.door_rl || o.window_fl || o.window_rl) && !(o.door_fr || o.door_rr || o.window_fr || o.window_rr) ? 1 : -1) * (o.boot && !o.bonnet ? 2.35 : .72); }
-// Lo sfondo della Home, più grande del riquadro: l'orizzonte segue l'altezza da cui si guarda e si sposta di lato girando.
+// Lo sfondo della Home dietro l'auto in 3D: il bordo della strada sta tre metri dietro l'auto, visto dalla stessa camera, così le ruote poggiano sempre sulla strada.
 function backdrop(c){
   var n = sceneOf(c), on = !!n && c.scene3d !== false, k = on ? n : '', b = el('c3Bg');
-  el('c3S').hidden = !n; el('c3S').setAttribute('aria-pressed', on);
   if (b.dataset.k === k) return;
   var fall = on ? SCENES.falling(n) : ['', ''];
   b.dataset.k = k; b.hidden = el('c3Fall').hidden = !on; el('c3').classList.toggle('scenic', on);
-  b.style.backgroundImage = on ? SCENES.url(n) : ''; b.innerHTML = fall[0]; el('c3Fall').innerHTML = fall[1];
+  b.innerHTML = on ? '<img class="land" alt="" width="356" height="206" style="width:auto">' + fall[0] : '';
+  if (on) b.firstChild.src = SCENES.url(n).replace(/^url\(["']?|["']?\)$/g, '');
+  if (car3) car3.ask(); el('c3Fall').innerHTML = fall[1];
 }
-function pan(yaw, pitch){
-  var y = Math.max(.15, Math.min(.74, .5 - Math.tan(Math.min(pitch, 1.2)) * 1.616));
-  el('c3Bg').style.backgroundPosition = (50 + 45 * Math.sin(yaw)).toFixed(2) + '% ' + ((1.6 * 96 / 206 - y) / .6 * 100).toFixed(2) + '%';
+function pan(yaw, pitch, dist){
+  var b = el('c3Bg'), d = b.firstChild, w = b.clientWidth, h = b.clientHeight, EDGE = .60, FAR = 3;
+  if (!d || !h) return;
+  var far = dist + FAR * Math.cos(pitch) + .62 * Math.sin(pitch), y = .5 - (FAR * Math.sin(pitch) - .62 * Math.cos(pitch)) / far / (2 * Math.tan(.30));
+  // Quanto basta perché il disegno copra tutto il riquadro, sopra, sotto e di lato.
+  var size = Math.max(1.5, y / EDGE, (1 - y) / (1 - EDGE), w / h * 206 / 356 * 1.25), k = size / 1.5, wide = size * h * 356 / 206;
+  d.style.transform = 'translate3d(' + ((w - wide) * (.5 + .45 * Math.sin(yaw))).toFixed(1) + 'px,' + ((y - size * EDGE) * h).toFixed(1) + 'px,0) scale(' + k.toFixed(4) + ')';
 }
 function draw3d(now){
   if (el('c3').hidden) return;
@@ -1627,27 +1635,48 @@ function open3d(){
   el('c3Msg').textContent = t('loading_3d'); el('c3Hint').hidden = true;
   draw3d();
   if (A.carLook) A.carLook();
+  // Prima si vede la schermata, poi si lavora all'auto.
+  requestAnimationFrame(function(){ setTimeout(function(){
+    prepare3d().then(function(){
+      if (el('c3').hidden) return;
+      // Si parte dal lato dove c'è qualcosa di aperto, e lo si vede aprirsi.
+      car3.home(side3d(opened(parse(A.car()) || {})));
+      draw3d(true);
+      car3.start(function(){ el('c3Cv').classList.add('on'); el('c3Msg').textContent = ''; el('c3Hint').hidden = false; setTimeout(function(){ draw3d(); }, 350); });
+    }).catch(function(){ drop3d(); el('c3Msg').textContent = t('no_3d'); });
+  }, 0); });
+}
+function drop3d(){ if (window.CAR3D_DATA === undefined) three = null; if (car3) car3.close(); if (el('c3Cv')) el('c3Cv').remove(); car3 = null; }
+/** Carica il modello e prepara il disegno una volta sola: poi la schermata si apre subito. */
+function prepare3d(){
   three = three || script('car3d.js').then(function(){ return script('auto3d.js'); });
-  three.then(function(){
-    if (el('c3').hidden || car3) return;
-    var cv = document.createElement('canvas'), o = opened(parse(A.car()) || {});
+  return three.then(function(){
+    if (car3 && car3.lost()) drop3d();
+    if (car3) return;
+    var cv = document.createElement('canvas');
     cv.id = 'c3Cv'; el('c3Box').insertBefore(cv, el('c3Hint'));
     car3 = AUTO3D.create(cv, CAR3D_DATA, pan);
     if (!car3) throw 0;
-    // Si parte dal lato dove c'è qualcosa di aperto, e lo si vede aprirsi.
-    car3.home(side3d(o));
-    draw3d(true); car3.draw(); cv.classList.add('on'); el('c3Msg').textContent = ''; el('c3Hint').hidden = false;
-    setTimeout(function(){ draw3d(); }, 500);
-  }).catch(function(){ if (window.CAR3D_DATA === undefined) three = null; if (el('c3Cv')) el('c3Cv').remove(); car3 = null; el('c3Msg').textContent = t('no_3d'); });
+  });
 }
+// Si prepara da sola quando l'app è ferma sulla Home, dopo l'arrivo dell'auto.
+function soon3d(tries){
+  if (car3 || !el('c3').hidden) return;
+  if (document.hidden || !document.querySelector('.carStage')){ if (tries) setTimeout(function(){ soon3d(tries - 1); }, 3000); return; }
+  (window.requestIdleCallback || function(f){ setTimeout(f, 1); })(function(){
+    prepare3d().then(function warm(){
+      if (!car3 || !el('c3').hidden) return;
+      if (car3.ready()) car3.draw(); else setTimeout(warm, 150);
+    }).catch(drop3d);
+  }, {timeout: 2000});
+}
+setTimeout(function(){ soon3d(20); }, 3200);
 function close3d(){
-  if (car3) car3.close();
-  car3 = null; if (el('c3Cv')) el('c3Cv').remove();
+  if (car3){ el('c3Cv').classList.remove('on'); car3.rest(); }
   el('c3').hidden = true; document.body.style.overflow = ''; A.dialogOpen(false);
   if (back3 && back3.focus) back3.focus({preventScroll: true});
 }
 el('c3X').onclick = close3d;
-el('c3S').onclick = function(){ A.set('scene3d', el('c3S').getAttribute('aria-pressed') === 'true' ? '0' : '1'); draw3d(); };
 el('c3Box').addEventListener('touchstart', function(){ el('c3Hint').hidden = true; }, {passive: true});
 window.addEventListener('resize', function(){ if (car3) car3.ask(); });
 

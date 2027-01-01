@@ -1,4 +1,5 @@
-- L'auto in 3D è più definita: cerchioni come quelli veri, spoiler liscio, fari e vernice più realistici.
-- Anche in 3D c'è lo sfondo che hai scelto per la Home. Il pulsante in alto lo spegne e lo riaccende.
+- Auto in 3D: ora poggia sulla strada con tutti gli sfondi, da qualsiasi lato la guardi, e non ha più la targa.
+- La schermata 3D si apre molto più in fretta.
+- L'auto in 3D è più definita: cerchioni come quelli veri, spoiler liscio, fari e vernice più realistici. Dietro c'è lo sfondo scelto per la Home; si spegne in Dettagli, sotto gli sfondi.
 - Luci: se l'auto comunica che sono accese, si accendono anche in 3D.
 - La schermata Vicino ora si chiama Home, con il frontale dell'auto come icona.

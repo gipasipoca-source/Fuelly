@@ -258,7 +258,6 @@ for m, mt in ((both(MID), DARKRED), (both(patch(POST['mid'], .006)), RED), (both
 add('body', RED, RSKIN ^ both(patch([(4.189, .825, .532), (4.226, .787, .546), (4.285, .68, .532), (4.285, .68, .508), (4.202, .814, .516)], .003)), True)
 pl = half2([(.0, .630), (.30, .624), (.357, .530), (.348, .464), (.277, .424), (0, .421)])
 PLT = fromfront(poly(pl, .008), 4.2, 4.6); 
-add('body', GLOSS, rbox(4.300, 4.358, -.268, .268, .440, .560, .004)); add('body', RIM, rbox(4.31, 4.362, -.257, .257, .451, .549, .003))
 for m, mt in ((both(HL), LAMP), (both(HLb), GLOSS), (LG - LGi, TRIM), (LIP, GLOSS), (DIF, TRIM)): add('body', mt, take(m), True)
 add('body', GLOSS, both((shell(-.0015) - shell(.006)) ^ patch([(.088, .475, .458), (.078, .425, .445), (.125, .425, .268), (.128, .462, .275)], .003)), True)
 SKIN = shell(-.0025) - shell(.006)
