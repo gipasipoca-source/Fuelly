@@ -255,6 +255,19 @@ public class CarTest {
     }
 
     @Test
+    public void readsWheneverTheAppOpens() throws Exception {
+        long day = LocalDate.of(2027, 1, 10).toEpochDay() * 86_400_000L, noon = day + 12 * 3_600_000L;
+        CarData d = new CarData("", "", new JSONObject());
+        for (int i = 0; i < 12; i++) d.count(noon);
+        assertEquals("di solito subito", 60_000, d.keepOnOpen(noon));
+        while (d.spare(noon) > 5) d.count(noon);
+        assertEquals("quando scarseggiano, ogni dieci minuti", 600_000, d.keepOnOpen(noon));
+        while (d.spare(noon) > 0) d.count(noon);
+        assertEquals("finite", -1, d.keepOnOpen(noon));
+        assertEquals("il giorno dopo si riparte", 60_000, d.keepOnOpen(noon + 86_400_000L));
+    }
+
+    @Test
     public void reordersFavorites() {
         java.util.Set<Integer> now = new java.util.LinkedHashSet<>(java.util.Arrays.asList(1, 2, 3, 4));
         assertEquals("4,1,2,3", Settings.reorder(now, "4,1,2,3"));
@@ -460,6 +473,42 @@ public class CarTest {
         assertFalse(d.s.has("lights"));
         assertTrue(d.live(news(VIN, "vehicle.drivetrain.fuelSystem.remainingFuel", "44", "2026-12-29T20:00:00Z"), NOW + 4, 50));
         assertEquals(44, d.s.getDouble("litres"), 0);
+    }
+
+    /** I nomi scelti da Flash sul sito BMW: le portiere arrivano come posizione, il portellone in due parti. */
+    @Test
+    public void followsPositionsLive() throws Exception {
+        String door = "vehicle.cabin.door.row1.driver.position", upper = "vehicle.body.trunk.upper.door.isOpen", left = "vehicle.body.trunk.left.door.isOpen", roof = "vehicle.cabin.sunroof.relativePosition";
+        CarData d = linked();
+        reply(200, withOpenings("2026-12-29T18:30:00Z", "false", "CLOSED"));
+        d.read(NOW, 50);
+        assertTrue(d.live(news(VIN, door, "100", "2026-12-29T19:00:00Z"), NOW, 50));
+        assertEquals("door_fl", d.s.getJSONArray("open").getJSONObject(0).getString("k"));
+        assertEquals("2026-12-29T19:00:00Z", d.s.getString("heard"));
+        reply(200, withOpenings("2026-12-29T18:30:00Z", "false", "CLOSED"));
+        d.read(NOW + 1, 50);
+        assertEquals("la lettura più vecchia non la chiude", 1, d.s.getJSONArray("open").length());
+        reply(200, withOpenings("2026-12-29T18:30:00Z", "false", "CLOSED").replace("driver.isOpen\":{\"timestamp\":null", "driver.isOpen\":{\"timestamp\":\"2026-12-29T19:05:00Z\""));
+        d.read(NOW + 2, 50);
+        assertEquals("quella più nuova sì", 0, d.s.getJSONArray("open").length());
+        assertTrue(d.live(news(VIN, door, "\"35\"", "2026-12-29T19:06:00Z"), NOW, 50));
+        assertEquals(1, d.s.getJSONArray("open").length());
+        assertTrue(d.live(news(VIN, door, "0", "2026-12-29T19:07:00Z"), NOW, 50));
+        assertEquals(0, d.s.getJSONArray("open").length());
+        d.live(news(VIN, door, "255", "2026-12-29T19:08:00Z"), NOW, 50);
+        assertEquals("valore impossibile", 0, d.s.getJSONArray("open").length());
+        d.live(news(VIN, upper, "true", "2026-12-29T19:10:00Z"), NOW, 50);
+        d.live(news(VIN, left, "false", "2026-12-29T19:10:01Z"), NOW, 50);
+        assertEquals("basta una parte", "trunk", d.s.getJSONArray("open").getJSONObject(0).getString("k"));
+        d.live(news(VIN, upper, "false", "2026-12-29T19:11:00Z"), NOW, 50);
+        assertEquals(0, d.s.getJSONArray("open").length());
+        d.live(news(VIN, roof, "-100", "2026-12-29T19:12:00Z"), NOW, 50);
+        assertTrue("tetto inclinato", d.s.getJSONArray("open").getJSONObject(0).getBoolean("half"));
+        d.live(news(VIN, roof, "100", "2026-12-29T19:13:00Z"), NOW, 50);
+        assertFalse(d.s.getJSONArray("open").getJSONObject(0).getBoolean("half"));
+        d.live(news(VIN, roof, "0", "2026-12-29T19:14:00Z"), NOW, 50);
+        assertEquals(0, d.s.getJSONArray("open").length());
+        assertFalse("le letture normali chiedono gli stessi dati di prima", String.join("", seen).contains("position"));
     }
 
     @Test

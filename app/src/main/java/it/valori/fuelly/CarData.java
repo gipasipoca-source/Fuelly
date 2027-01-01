@@ -46,6 +46,12 @@ final class CarData {
             {"window_fl", "vehicle.cabin.window.row1.driver.status"}, {"window_fr", "vehicle.cabin.window.row1.passenger.status"},
             {"window_rl", "vehicle.cabin.window.row2.driver.status"}, {"window_rr", "vehicle.cabin.window.row2.passenger.status"},
             {"sunroof", "vehicle.cabin.sunroof.overallStatus"}};
+    /** Le stesse cose con i nomi che BMW offre per il tempo reale: posizione in percentuale (0 chiusa) e portellone in due parti. */
+    static final String[][] PARTS = {
+            {"door_fl", "vehicle.cabin.door.row1.driver.position"}, {"door_fr", "vehicle.cabin.door.row1.passenger.position"},
+            {"door_rl", "vehicle.cabin.door.row2.driver.position"}, {"door_rr", "vehicle.cabin.door.row2.passenger.position"},
+            {"trunk", "vehicle.body.trunk.upper.door.isOpen"}, {"trunk", "vehicle.body.trunk.left.door.isOpen"},
+            {"sunroof", "vehicle.cabin.sunroof.relativePosition"}};
     /** Luci accese: in un elenco a parte, perché se BMW rifiutasse questo dato porte e finestrini devono continuare ad arrivare. */
     static final String LIGHTS = "vehicle.body.lights.isRunningOn";
     // Il nome del contenitore resta quello vecchio: con un altro andrebbe creato di nuovo.
@@ -335,6 +341,13 @@ final class CarData {
         return all;
     }
 
+    /** Tutto quello che si capisce di un messaggio in tempo reale. */
+    private static List<String> streamed() {
+        List<String> all = new ArrayList<>(java.util.Arrays.asList(watched()));
+        for (String[] p : PARTS) all.add(p[1]);
+        return all;
+    }
+
     private String container(long now, String purpose, String[] keys) throws Failure, JSONException {
         JSONArray list = call(now, "GET", "/customers/containers", null).object().optJSONArray("containers");
         for (int i = 0; list != null && i < list.length(); i++) {
@@ -365,7 +378,7 @@ final class CarData {
         JSONObject m = new JSONObject(message), news = m.optJSONObject("data"), raw = s.optJSONObject("raw");
         if (!linked() || news == null || raw == null || !s.optString("vin").equals(m.optString("vin"))) return false;
         boolean fresh = false, openings = s.has("open");
-        for (String k : watched()) {
+        for (String k : streamed()) {
             JSONObject o = news.optJSONObject(k);
             if (o == null || o.isNull("value") || Diary.time(time(news, k), 0) < Diary.time(time(raw, k), 0)) continue;
             raw.put(k, o);
@@ -383,7 +396,7 @@ final class CarData {
 
     /** I dati appena letti, tranne quelli che il tempo reale ha già portato più nuovi. */
     private static JSONObject newest(JSONObject read, JSONObject before) throws JSONException {
-        for (String k : watched()) {
+        for (String k : streamed()) {
             if (before == null || !before.has(k) || Diary.time(time(before, k), 0) <= Diary.time(time(read, k), 0) || Diary.time(time(before, k), 0) == 0) continue;
             read.put(k, before.get(k));
         }
@@ -426,15 +439,38 @@ final class CarData {
         }
     }
 
-    /** open: cosa risulta aperto; openSeen: di cosa l'auto dà notizia. Valori: OPEN, INTERMEDIATE, CLOSED, INVALID, oppure true e false. */
+    private static final int UNKNOWN = -1, SHUT = 0, HALF = 1, OPEN = 2;
+
+    /** Valori: OPEN, INTERMEDIATE, CLOSED, INVALID, oppure true e false; le posizioni vanno da 0 a 100, il tetto inclinato sotto zero. */
+    private static int opening(JSONObject d, String key) {
+        JSONObject o = d.optJSONObject(key);
+        String v = o == null || o.isNull("value") ? "" : o.opt("value").toString().trim().toUpperCase(java.util.Locale.ROOT);
+        if (key.toLowerCase(java.util.Locale.ROOT).endsWith("position")) {
+            double p = value(d, key);
+            if (!(p >= -100 && p <= 100)) return UNKNOWN;
+            return p == 0 ? SHUT : key.contains("sunroof") && p < 100 ? HALF : OPEN;
+        }
+        if (v.contains("INTERMEDIATE") || v.contains("TILT") || v.contains("VENT")) return HALF;
+        if (v.startsWith("OPEN") || v.equals("TRUE")) return OPEN;
+        return v.contains("CLOSED") || v.equals("FALSE") ? SHUT : UNKNOWN;
+    }
+
+    /** open: cosa risulta aperto; openSeen: di cosa l'auto dà notizia. Tra i due nomi della stessa cosa vale il dato più nuovo. */
     private void openings(JSONObject d) throws JSONException {
         JSONArray open = new JSONArray(), seen = new JSONArray();
         for (String[] k : OPENINGS) {
-            JSONObject o = d.optJSONObject(k[1]);
-            String v = o == null || o.isNull("value") ? "" : o.get("value").toString().trim().toUpperCase(java.util.Locale.ROOT);
-            boolean half = v.contains("INTERMEDIATE") || v.contains("TILT") || v.contains("VENT"), on = half || v.startsWith("OPEN") || v.equals("TRUE");
-            if (on || v.contains("CLOSED") || v.equals("FALSE")) seen.put(k[0]);
-            if (on) open.put(new JSONObject().put("k", k[0]).put("half", half).put("t", time(d, k[1])));
+            int is = opening(d, k[1]), part = UNKNOWN;
+            long at = is == UNKNOWN ? -1 : Diary.time(time(d, k[1]), 0);
+            String t = time(d, k[1]);
+            for (String[] p : PARTS) {
+                // Il portellone è aperto se lo è una delle sue parti.
+                if (!p[0].equals(k[0]) || Diary.time(time(d, p[1]), 0) <= at || opening(d, p[1]) <= part) continue;
+                part = opening(d, p[1]);
+                t = time(d, p[1]);
+            }
+            if (part != UNKNOWN) is = part;
+            if (is != UNKNOWN) seen.put(k[0]);
+            if (is > SHUT) open.put(new JSONObject().put("k", k[0]).put("half", is == HALF).put("t", t));
         }
         s.put("open", open).put("openSeen", seen);
         JSONObject l = d.optJSONObject(LIGHTS);
@@ -574,6 +610,12 @@ final class CarData {
     int spare(long now) {
         long day = 86_400_000L, hour = 3_600_000L;
         return DAILY - RESERVED - used(now) - (int) ((day - now % day + hour - 1) / hour);
+    }
+
+    /** Quanto può essere vecchio, in millisecondi, il dato che si tiene aprendo l'app: poco finché le letture in più bastano, di più quando scarseggiano; -1 se sono finite. */
+    long keepOnOpen(long now) {
+        int n = spare(now);
+        return n <= 0 ? -1 : n <= 5 ? 10 * 60_000L : 60_000L;
     }
 
     /** Il conteggio di BMW riparte a mezzanotte UTC. */

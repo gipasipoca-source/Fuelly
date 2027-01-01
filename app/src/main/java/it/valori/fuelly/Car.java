@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
 
 /** L'auto collegata: salva lo stato di CarData sul telefono (mai altrove), lo aggiorna e avvisa quando conviene fare il pieno. */
 final class Car {
-    /** Aprendo l'app o trascinando la pagina si rilegge l'auto al massimo ogni mezz'ora: BMW concede 50 richieste al giorno e ogni lettura ne usa una. */
+    /** Trascinando la pagina si rilegge l'auto al massimo ogni mezz'ora: BMW concede 50 richieste al giorno e ogni lettura ne usa una. */
     static final long STALE = 30 * 60_000L;
     private static final long QUIET = 10 * 60_000L;
     private static final long REMIND = 3 * 24 * 3600_000L;
@@ -564,7 +564,13 @@ final class Car {
         });
     }
 
-    /** Aprendo l'app o trascinando la pagina: le richieste per i controlli di ogni ora, fino a mezzanotte, non si toccano. */
+    /** L'app torna sullo schermo: si rilegge subito, perché il tempo reale non racconta quello che è successo ad app chiusa. */
+    static void opened(Context context) {
+        long keep = open(context).keepOnOpen(System.currentTimeMillis());
+        if (keep >= 0) refresh(context, keep, null);
+    }
+
+    /** Trascinando la pagina: le richieste per i controlli di ogni ora, fino a mezzanotte, non si toccano. */
     static void refreshFromApp(Context context) {
         if (open(context).spare(System.currentTimeMillis()) > 0) refresh(context, STALE, null);
     }
@@ -607,7 +613,7 @@ final class Car {
         if (d.linked() && d.s.has("open")) {
             JSONArray open = d.s.getJSONArray("open"), words = new JSONArray();
             for (int i = 0; i < open.length(); i++) words.put(opening(open.getJSONObject(i), "it".equals(Lang.get(c))));
-            o.put("open", words).put("openAt", d.s.optString("heard")).put("openSeen", d.s.getJSONArray("openSeen").length()).put("groups", CarData.groups(d.s));
+            o.put("open", words).put("openAt", d.s.optString("heard")).put("openSeen", d.s.getJSONArray("openSeen").length()).put("groups", CarData.groups(d.s)).put("hourly", d.keepOnOpen(System.currentTimeMillis()) < 0);
             if (d.s.has("lights")) o.put("lights", d.s.getBoolean("lights"));
         }
         if (d.linked() && d.s.has("litres")) {
