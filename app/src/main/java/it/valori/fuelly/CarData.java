@@ -576,6 +576,12 @@ final class CarData {
         return DAILY - RESERVED - used(now) - (int) ((day - now % day + hour - 1) / hour);
     }
 
+    /** Quanto può essere vecchio, in millisecondi, il dato che si tiene aprendo l'app: poco finché le letture in più bastano, di più quando scarseggiano; -1 se sono finite. */
+    long keepOnOpen(long now) {
+        int n = spare(now);
+        return n <= 0 ? -1 : n <= 5 ? 10 * 60_000L : 60_000L;
+    }
+
     /** Il conteggio di BMW riparte a mezzanotte UTC. */
     private static String day(long now) {
         return Instant.ofEpochMilli(now).atZone(ZoneOffset.UTC).toLocalDate().toString();

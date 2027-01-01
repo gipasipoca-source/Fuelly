@@ -1454,7 +1454,7 @@ function drawState(){
   el('stPlate').onclick = function(){ askPlate(c.plate || ''); };
   el('stOpen').innerHTML = openRows(c);
   el('st3d').hidden = !c.linked || !!document.querySelector('.carStage');     // con la foto il 3D si apre toccando l'auto
-  el('stAt').textContent = known && c.openAt ? t('open_at', ago(c.openAt)) : '';
+  el('stAt').textContent = !known ? '' : c.busy ? t('car_reading') : (c.openAt ? t('open_at', ago(c.openAt)) : '') + (c.hourly && c.live !== 'on' ? ' · ' + t('open_hourly') : '');
   drawDue();
 }
 function openRows(c){

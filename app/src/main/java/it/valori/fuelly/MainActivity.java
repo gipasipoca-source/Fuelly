@@ -143,7 +143,6 @@ public class MainActivity extends Activity {
         applyChrome();
         web.evaluateJavascript("window.themeChanged && themeChanged()", null);
         Store.refresh(this, false, null);
-        Car.refreshFromApp(this);
         Car.weather(this);
         Update.check(this, false, null);
         changed(); // il permesso delle notifiche può essere cambiato nelle impostazioni
@@ -153,6 +152,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        Car.opened(this);
         Live.show(this);
     }
 

@@ -255,6 +255,19 @@ public class CarTest {
     }
 
     @Test
+    public void readsWheneverTheAppOpens() throws Exception {
+        long day = LocalDate.of(2027, 1, 10).toEpochDay() * 86_400_000L, noon = day + 12 * 3_600_000L;
+        CarData d = new CarData("", "", new JSONObject());
+        for (int i = 0; i < 12; i++) d.count(noon);
+        assertEquals("di solito subito", 60_000, d.keepOnOpen(noon));
+        while (d.spare(noon) > 5) d.count(noon);
+        assertEquals("quando scarseggiano, ogni dieci minuti", 600_000, d.keepOnOpen(noon));
+        while (d.spare(noon) > 0) d.count(noon);
+        assertEquals("finite", -1, d.keepOnOpen(noon));
+        assertEquals("il giorno dopo si riparte", 60_000, d.keepOnOpen(noon + 86_400_000L));
+    }
+
+    @Test
     public void reordersFavorites() {
         java.util.Set<Integer> now = new java.util.LinkedHashSet<>(java.util.Arrays.asList(1, 2, 3, 4));
         assertEquals("4,1,2,3", Settings.reorder(now, "4,1,2,3"));
