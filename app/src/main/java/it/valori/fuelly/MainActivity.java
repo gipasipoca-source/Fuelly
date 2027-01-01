@@ -160,6 +160,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         Live.hide();
+        Voice.stop();
         Widget.draw(this, null); // impostazioni, preferiti o dati possono essere cambiati
     }
 
@@ -318,6 +319,28 @@ public class MainActivity extends Activity {
     private void askNotifications() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 2);
+    }
+
+    /** Il file con la voce dell'auto, scelto dall'utente. */
+    private static final int VOICE_FILE = 3;
+    /** Com'è andato l'ultimo caricamento: "ok", "bad" o vuoto. */
+    private volatile String voiceResult = "";
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        Uri u = code == VOICE_FILE && result == RESULT_OK && data != null ? data.getData() : null;
+        if (u == null) return;
+        files.execute(() -> {
+            boolean ok = false;
+            try (java.io.InputStream in = getContentResolver().openInputStream(u)) {
+                ok = in != null && Voice.load(this, in);
+            } catch (IOException | RuntimeException e) {
+                // file non più disponibile: si dice nella pagina
+            }
+            voiceResult = ok ? "ok" : "bad";
+            changed();
+        });
     }
 
     private void open(Intent i) {
@@ -582,6 +605,42 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void horn() {
             Horn.play(MainActivity.this, settings.hornVolume());
+        }
+
+        /** L'auto parla: falso se il telefono è in silenzioso o non c'è niente da dire. */
+        @JavascriptInterface
+        public boolean voiceSpeak() {
+            return Voice.speak(MainActivity.this, settings.talkVolume());
+        }
+
+        @JavascriptInterface
+        public void voiceStop() {
+            Voice.stop();
+        }
+
+        @JavascriptInterface
+        public void voiceLoad() {
+            voiceResult = "";
+            main.post(() -> {
+                try {
+                    // Alcuni telefoni non riconoscono il tipo dei .zip: si sceglie tra tutti i file e si controlla dopo.
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), VOICE_FILE);
+                } catch (RuntimeException e) {
+                    voiceResult = "bad";
+                    changed();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void voiceRemove() {
+            voiceResult = "";
+            Voice.remove(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String voiceResult() {
+            return voiceResult;
         }
 
         @JavascriptInterface

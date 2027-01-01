@@ -492,6 +492,19 @@ button.orderNote{color:var(--accent);font-weight:600}
         </div>
         <p style="margin-bottom:14px" data-i18n="horn_text">Due colpetti insieme ai lampeggi. Segue il volume delle notifiche, non quello di musica e video, e non ferma la musica. Con il telefono in silenzioso o in vibrazione non suona.</p>
       </div>
+      <div id="voiceBox" hidden>
+        <div class="lbl"><span data-i18n="voice">Voce dell'auto</span></div>
+        <div id="voiceOn" hidden>
+          <div class="seg full" id="talk"><button data-v="1" data-i18n="on">Attiva</button><button data-v="0" data-i18n="off">Spenta</button></div>
+          <div class="lbl"><span data-i18n="voice_volume">Volume della voce</span><b id="talkVolNow"></b></div>
+          <input type="range" class="sl" id="talkVol" style="margin-bottom:14px" min="10" max="100" step="5" aria-label="Volume della voce" data-i18n-aria-label="voice_volume">
+          <button class="btn sec" id="voiceTry" style="margin:0 0 10px" data-i18n="voice_try">Falla parlare</button>
+          <button class="btn sec" id="voiceOff" style="margin:0 0 10px" data-i18n="voice_remove">Elimina la voce</button>
+        </div>
+        <button class="btn sec" id="voiceLoad" style="margin:0 0 14px"></button>
+        <p id="voiceMsg" style="margin-bottom:14px" role="status" hidden></p>
+        <p style="margin-bottom:14px" data-i18n="voice_text"></p>
+      </div>
       <div class="lbl"><span data-i18n="car_notify">Avvisami quando fare il pieno</span></div>
       <div class="seg full" id="carNotify"><button data-v="1" data-i18n="on">Attivo</button><button data-v="0" data-i18n="off">Spento</button></div>
       <button class="btn sec" id="carTest" hidden style="margin:0 0 14px" data-i18n="test_notification">Invia una notifica di prova</button>
@@ -1300,6 +1313,12 @@ function drawCarCard(){
   // Accendendolo si sente subito com'è.
   seg(el('horn'), c.horn ? 1 : 0, function(v){ if (A.set('horn', v) && v === '1') A.horn(); drawDetails(); });
   el('hornVolBox').hidden = !c.horn; if (c.horn){ el('hornVol').value = c.hornVolume; el('hornVol').oninput(); }
+  el('voiceBox').hidden = !c.image || !A.voiceLoad;
+  el('voiceOn').hidden = !c.voice;
+  el('voiceLoad').textContent = t(c.voice ? 'voice_replace' : 'voice_load');
+  if (c.voice){ seg(el('talk'), c.talk ? 1 : 0, function(v){ A.set('talk', v); if (v === '0') A.voiceStop(); drawDetails(); }); el('talkVol').value = c.talkVolume; el('talkVol').oninput(); }
+  var heard = A.voiceResult ? A.voiceResult() : '';
+  if (heard) voiceSay('voice_' + heard);
   seg(el('carNotify'), c.notify ? 1 : 0, function(v){ A.carNotify(v === '1'); drawDetails(); });
   var j = c.linked ? parse(A.journal()) || {} : {};
   seg(el('dueNotify'), j.dueNotify === false ? 0 : 1, function(v){ A.dueNotify(v === '1'); drawDetails(); });
@@ -1312,6 +1331,12 @@ el('paints').onclick = function(e){ var b = e.target.closest('button'), v; if (!
 ['pHue', 'pSat', 'pLum'].forEach(function(id){ el(id).oninput = drawOwn; el(id).onchange = function(){ setPaint(ownColor()); }; });
 el('hornVol').oninput = function(){ this.style.setProperty('--f', (this.value - 10) / 90); el('hornVolNow').textContent = this.value + '%'; };
 el('hornVol').onchange = function(){ if (A.set('hornVolume', this.value)) A.horn(); };
+function voiceSay(k){ el('voiceMsg').hidden = !k; el('voiceMsg').textContent = k ? t(k) : ''; }
+el('talkVol').oninput = function(){ this.style.setProperty('--f', (this.value - 10) / 90); el('talkVolNow').textContent = this.value + '%'; };
+el('talkVol').onchange = function(){ if (A.set('talkVolume', this.value)) A.voiceSpeak(); };
+el('voiceTry').onclick = function(){ voiceSay(A.voiceSpeak() ? '' : 'voice_mute'); };
+el('voiceLoad').onclick = function(){ voiceSay(''); A.voiceLoad(); };
+el('voiceOff').onclick = function(){ A.voiceRemove(); voiceSay(''); drawDetails(); };
 el('scenes').onclick = function(e){ var b = e.target.closest('button'); if (!b) return; A.set('scene', b.dataset.v); arrive = true; drawDetails(); };
 el('carGo').onclick = function(){ el('carGo').disabled = true; A.carConnect(el('carId').value.trim()); };
 el('carOpen').onclick = function(){ A.carOpen(); };
@@ -1641,6 +1666,8 @@ function open3d(){
   el('c3').hidden = false; document.body.style.overflow = 'hidden'; A.dialogOpen(true); el('c3X').focus({preventScroll: true});
   el('c3Msg').textContent = t('loading_3d'); el('c3Hint').hidden = true;
   draw3d();
+  var v = parse(A.car()) || {};
+  if (v.voice && v.talk) A.voiceSpeak();
   // Prima si vede la schermata, poi si lavora all'auto.
   requestAnimationFrame(function(){ setTimeout(function(){
     if (A.carLook) setTimeout(A.carLook, 600);
@@ -1681,6 +1708,7 @@ function soon3d(tries){
 setTimeout(function(){ soon3d(20); }, 3200);
 function close3d(){
   if (car3){ el('c3Cv').classList.remove('on'); car3.rest(); }
+  if (A.voiceStop) A.voiceStop();
   el('c3').hidden = true; document.body.style.overflow = ''; A.dialogOpen(false);
   if (back3 && back3.focus) back3.focus({preventScroll: true});
   if (stale){ stale = false; setTimeout(window.changed, 0); }

@@ -280,6 +280,55 @@ public class CarTest {
         assertEquals(null, Settings.plate("1234567890123"));
     }
 
+    private static String said(String open, double km, String code, boolean service, int turn) throws Exception {
+        org.json.JSONArray seen = new org.json.JSONArray("[\"door_fl\",\"window_fl\",\"window_fr\",\"hood\",\"trunk\"]"), list = new org.json.JSONArray();
+        for (String k : open.split(",")) if (!k.isEmpty()) list.put(new JSONObject().put("k", k));
+        JSONObject s = new JSONObject().put("groups", CarData.groups(new JSONObject().put("open", list).put("openSeen", seen)))
+                .put("range", km).put("advice", new JSONObject().put("code", code));
+        return String.join(" ", Voice.pick(s, service, new java.util.HashSet<>(Voice.CLIPS), turn));
+    }
+
+    @Test
+    public void saysOnlyWhatIsTrue() throws Exception {
+        assertEquals("ciao km300", said("", 320, "wait", false, 0));
+        assertEquals("aspetta", said("", 320, "wait", false, 1));
+        assertEquals("tagliando", said("", 320, "wait", true, 2));
+        assertEquals("finestrino km100", said("window_fl", 180, "soon", false, 0));
+        assertEquals("finestrino conviene", said("window_fl", 180, "soon", false, 1));
+        assertEquals("aperti km400", said("window_fl,trunk", 450, "full", false, 0));
+        assertEquals("a secco non dice che è tutto a posto", "km0", said("", 100, "now", false, 0));
+        assertEquals("senza notizie non dice niente", "[]", Voice.pick(new JSONObject(), false, new java.util.HashSet<>(Voice.CLIPS), 0).toString());
+        assertEquals("solo le frasi caricate", "[km300]", Voice.pick(new JSONObject().put("range", 320), false, new java.util.HashSet<>(java.util.Arrays.asList("km300")), 7).toString());
+    }
+
+    private static byte[] zip(String name, byte[] data) throws Exception {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(b)) {
+            z.putNextEntry(new java.util.zip.ZipEntry(name));
+            z.write(data);
+        }
+        return b.toByteArray();
+    }
+
+    @Test
+    public void loadsOnlyKnownPhrases() throws Exception {
+        byte[] mp3 = new byte[500];
+        mp3[0] = 'I';
+        mp3[1] = 'D';
+        mp3[2] = '3';
+        assertEquals("[ciao]", Voice.unzip(new java.io.ByteArrayInputStream(zip("voce/ciao.mp3", mp3))).keySet().toString());
+        assertEquals("nomi sconosciuti e percorsi strani si ignorano", 0, Voice.unzip(new java.io.ByteArrayInputStream(zip("../../altro.mp3", mp3))).size());
+        assertEquals("non è uno zip", 0, Voice.unzip(new java.io.ByteArrayInputStream(mp3)).size());
+        for (byte[] bad : new byte[][]{new byte[500], java.util.Arrays.copyOf(mp3, 1_000_001)}) {
+            try {
+                Voice.unzip(new java.io.ByteArrayInputStream(zip("ciao.mp3", bad)));
+                org.junit.Assert.fail();
+            } catch (java.io.IOException e) {
+                // giusto così
+            }
+        }
+    }
+
     @Test
     public void honksTwice() {
         short[] s = Horn.samples();
