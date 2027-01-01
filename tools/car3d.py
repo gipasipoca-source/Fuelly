@@ -228,7 +228,9 @@ for side in (1, -1):
     add('body', TRIM, take(s(SKIRT)), True)
 WSi = fromfront(poly(wscreen, .02).offset(-.028), .95, 2.02)
 add('body', GLOSS, take(WS - WSi), True); take(WSi); add('body', GLASS, GL ^ WSi, True)
-b = take(BN ^ box(-1, 1.3, -1, 1, .70, 1.2), BNg)
+# Il cofano finisce lungo il bordo alto dei fari, senza entrarci
+NB = box(-1, 1.3, -1, 1, .70, 1.2) - both(patch(head, .004, grow=.0095))
+b = take(BN ^ NB, BNg - both(patch(head, .004, grow=.006)))
 kn = both(KD)
 add('bonnet', PAINT, b, True)
 g = take(TG, TGg) - RS; tl = both(TL)
