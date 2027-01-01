@@ -25,6 +25,8 @@ final class Store {
     private static final int MAX_BYTES = 40 << 20;
     /** All'apertura dell'app si ricontrolla se è passato almeno questo tempo. */
     static final long STALE = 3 * 3600_000L;
+    /** Il ministero pubblica ogni giorno i prezzi del giorno prima, a un'ora che non dichiara: finché mancano si ricontrolla più spesso. */
+    static final long LATE = 45 * 60_000L;
 
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     static volatile Prices db;
@@ -66,7 +68,7 @@ final class Store {
                 if (db == null) load(c);
                 if (db != null) changed();
                 long age = System.currentTimeMillis() - checked(c);
-                if (force || db == null || age > STALE || age < 0) {
+                if (force || db == null || age > (late(db.date, java.time.LocalDate.now(java.time.ZoneId.of("Europe/Rome"))) ? LATE : STALE) || age < 0) {
                     download(c);
                     prefs(c).edit().putLong("checked", System.currentTimeMillis()).apply();
                 }
@@ -86,6 +88,11 @@ final class Store {
             changed();
             if (done != null) done.accept(ok);
         });
+    }
+
+    /** Vero se il file di oggi (con la data di ieri) non è ancora arrivato. */
+    static boolean late(String date, java.time.LocalDate today) {
+        return date.isEmpty() || date.compareTo(today.minusDays(1).toString()) < 0;
     }
 
     private static final class Failure extends IOException {

@@ -134,6 +134,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stro
 #hero.tap:active{opacity:.7}
 #heroScale{display:flex;justify-content:space-between;gap:8px;margin-top:8px;color:var(--muted);font-size:12px}
 #heroBox[hidden],#askBox[hidden]{display:none}
+#lowNear #lowT{display:none}
 .fuelSeg{margin-bottom:14px}
 .app .ad{margin-top:3px;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app{gap:12px}
@@ -241,6 +242,22 @@ body.mapon{overflow:hidden}
 .leaflet-popup-content img{display:block;width:100%;height:auto;margin-bottom:6px}
 .carImg{display:block;width:100%;height:auto;max-width:300px;margin:-6px auto 10px}
 .carStage{position:relative;margin:-22px -22px 0;padding:16px 22px 0;border-radius:28px 28px 0 0;overflow:hidden}
+.see3d{position:absolute;right:16px;bottom:10px;z-index:1;display:flex;align-items:center;gap:6px;height:32px;padding:0 12px 0 10px;border-radius:16px;background:var(--glass);color:var(--text);box-shadow:inset 0 0 0 1px var(--edge);font:600 13px system-ui,sans-serif;pointer-events:none}
+.see3d svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}
+/* L'auto in 3D, a tutto schermo */
+#c3{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;display:flex;flex-direction:column;background:var(--bg);touch-action:none}
+#c3[hidden]{display:none}
+#c3 header{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 0 24px;height:60px;flex:none;font-size:19px;font-weight:700}
+#c3X{width:48px;height:48px;border:0;border-radius:24px;background:none;color:var(--text)}
+#c3X svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;vertical-align:middle}
+#c3Box{position:relative;flex:1;min-height:0}
+#c3Cv{position:absolute;top:0;left:0;width:100%;height:100%;opacity:0;transition:opacity .35s}
+#c3Cv.on{opacity:1}
+#c3Msg{position:absolute;left:24px;right:24px;top:45%;text-align:center;color:var(--muted);font-size:15px}
+#c3Hint{position:absolute;left:0;right:0;bottom:4px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
+#c3 .card{flex:none;margin:8px 14px 18px;max-height:46vh;overflow-y:auto;touch-action:pan-y}
+@media (orientation:landscape) and (max-height:520px){#c3{display:block}#c3 header{position:absolute;top:0;left:0;right:0;z-index:1}#c3Box{position:absolute;top:0;left:0;bottom:0;right:332px}#c3 .card{position:absolute;right:14px;bottom:0;top:60px;width:304px;max-height:none;margin:0 0 14px}}
+#c3 .card small{display:block;padding:4px 0 10px;color:var(--muted);font-size:13px}
 /* Sfondo: in basso sfuma nella scheda, così il testo resta leggibile in ogni tema */
 .scene{position:absolute;top:0;right:0;bottom:0;left:0;transform:translateZ(0);background-size:cover;background-position:50% 50%;-webkit-mask-image:linear-gradient(#000 76%,transparent 99%);mask-image:linear-gradient(#000 76%,transparent 99%)}
 .paints{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 16px}
@@ -328,11 +345,14 @@ button.orderNote{color:var(--accent);font-weight:600}
   <div id="stBox" hidden>
     <h2 data-i18n="car_state">Stato dell'auto</h2>
     <div class="card pad"><div id="stCar"></div><div id="stOpen"></div><small id="stAt"></small></div>
+    <button class="btn sec" id="st3d" data-act="car3d" data-i18n="see_3d">Vedi l'auto in 3D</button>
     <h2 data-i18n="services">Scadenze</h2>
     <div class="card" id="jDue"></div>
     <button class="btn sec" id="myBmw" data-i18n="my_bmw">Apri My BMW</button>
     <p class="sub" data-i18n="my_bmw_text">Per bloccare le porte, accendere la ventilazione o suonare il clacson dell'auto serve l'app di BMW: da qui i dati si possono solo leggere.</p>
   </div>
+  <div id="lowNear"><div id="low">
+  <h2 id="lowT" data-i18n="lowest_area">Prezzo più basso in zona</h2>
   <div class="card pad" id="hero">
     <div id="heroBox">
       <div id="pct" class="pr">--</div>
@@ -348,6 +368,7 @@ button.orderNote{color:var(--accent);font-weight:600}
     </div>
   </div>
   <div class="grid" id="tiles"></div>
+  </div></div>
 </section>
 
 <section id="t-mappa">
@@ -378,7 +399,7 @@ button.orderNote{color:var(--accent);font-weight:600}
 </section>
 
 <section id="t-storico">
-  <div class="seg full" id="hView" hidden><button data-v="prices" class="on" data-i18n="view_prices">Prezzi</button><button data-v="car" data-i18n="view_car">La mia auto</button></div>
+  <div class="seg full" id="hView" hidden><button data-v="car" class="on" data-i18n="view_car">La mia auto</button><button data-v="prices" data-i18n="view_prices">Prezzi</button></div>
   <div id="hCar" hidden>
     <div class="grid" id="jTiles"></div>
     <p class="sub" id="jNote"></p>
@@ -389,6 +410,8 @@ button.orderNote{color:var(--accent);font-weight:600}
   </div>
   <div id="hPrices">
   <button class="fuelTag"></button>
+  <div id="lowHist"></div>
+  <h2 id="trendT" data-i18n="price_trend">Andamento dei prezzi</h2>
   <select class="field" id="hWho" aria-label="Storico di" data-i18n-aria-label="history_of"></select>
   <div class="card pad">
     <div class="seg" id="hRange"><button data-v="30" class="on" data-i18n="d30">30 giorni</button><button data-v="90" data-i18n="d90">90 giorni</button><button data-v="180" data-i18n="d180">6 mesi</button></div>
@@ -534,6 +557,11 @@ button.orderNote{color:var(--accent);font-weight:600}
   <button data-tab="storico" data-title="Storico" data-i18n-data-title="history"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-8"/><path d="M15 6h5v5"/></svg><span data-i18n="history">Storico</span></button>
   <button data-tab="dettagli" data-title="Dettagli" data-i18n-data-title="details"><svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11M4 7h.01M4 12h.01M4 17h.01"/></svg><span data-i18n="details">Dettagli</span></button>
 </nav>
+<div id="c3" role="dialog" aria-modal="true" aria-labelledby="c3T" hidden>
+  <header><span id="c3T" data-i18n="your_bmw">La tua BMW</span><button id="c3X" aria-label="Chiudi" data-i18n-aria-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+  <div id="c3Box"><p id="c3Msg"></p><p id="c3Hint" data-i18n="turn_hint"></p></div>
+  <div class="card"><div id="c3Rows"></div><small id="c3At"></small></div>
+</div>
 <div class="ov" id="dlg" hidden>
   <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dT" tabindex="-1">
     <h3 id="dT"></h3>
@@ -591,7 +619,7 @@ tabs.forEach(function(b){ b.onclick = function(){ openTab(b, 0); }; });
   var start = null;
   document.addEventListener('touchstart', function(e){
     var t = e.touches[0];
-    var skip = !el('dlg').hidden || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .chart, #t-mappa, nav')) ||
+    var skip = !el('dlg').hidden || !el('c3').hidden || e.touches.length > 1 || (e.target.closest && e.target.closest('input, .chart, #t-mappa, nav')) ||
       t.clientX < 24 || t.clientX > window.innerWidth - 24;
     start = skip ? null : {x: t.clientX, y: t.clientY, t: Date.now()};
   }, {passive: true});
@@ -655,7 +683,7 @@ var dragging = null;
       var y = p.clientY;
       wait = setTimeout(function(){
         // Se intanto i dati sono cambiati, le righe sono state riscritte: si riprende la stessa stazione.
-        console.log('TIMER '+Math.round(performance.now())+' in pagina='+document.contains(row));rows = [].slice.call(box.querySelectorAll('[data-id]'));
+        rows = [].slice.call(box.querySelectorAll('[data-id]'));
         row = rows.filter(function(r){ return r.dataset.id === row.dataset.id; })[0];
         if (row && rows.length > 1) lift(row, rows, y);
       }, 300);
@@ -689,7 +717,7 @@ var pullDone = 0, pulling = 0;
   function reset(){ from = null; d = 0; sec.classList.add('back'); sec.style.transform = ''; ball.style.transform = ''; ball.style.opacity = ''; }
   document.addEventListener('touchstart', function(e){
     from = null;
-    if (pulling || e.touches.length > 1 || tabNow() !== 'vicino' || window.scrollY > 0 || !el('dlg').hidden) return;
+    if (pulling || e.touches.length > 1 || tabNow() !== 'vicino' || window.scrollY > 0 || !el('dlg').hidden || !el('c3').hidden) return;
     from = {x: e.touches[0].clientX, y: e.touches[0].clientY, on: false};
   }, {passive: true});
   document.addEventListener('touchmove', function(e){
@@ -789,6 +817,7 @@ document.addEventListener('click', function(e){
   if (a && a.dataset.act === 'byPrice'){ A.orderFavorites(''); draw(); }
   if (e.target.closest('.fuelTag')) openTab(tabs[4], 1);
   if (a && a.dataset.act === 'car') A.carGo();
+  if (a && a.dataset.act === 'car3d') open3d();
   if (a && a.dataset.act === 'town'){ openTab(tabs[2], 1); el('q').focus(); }
 });
 document.addEventListener('keydown', function(e){
@@ -845,9 +874,9 @@ function drawNote(){
   else if (pullDone && Date.now() - pullDone < 4000){ bad = !!S.error; k = S.error ? t('err_' + S.error) : t('pull_done', S.date ? longDay(S.date) : ''); }
   n.hidden = !k; n.textContent = k; n.className = bad ? 'bad' : '';
 }
-function drawNear(){
-  if (dragging) return;     // si ridisegna quando la riga viene lasciata
-  var d = S.ready ? parse(A.near(sort)) : null, favs = S.ready && S.favorites.length ? parse(A.favorites()) || [] : [];
+/** Il prezzo più basso in zona: sta in Storico, Prezzi. Resta in Vicino solo se lì non c'è altro (né auto né preferiti) o se manca ancora la zona. */
+function drawLow(){
+  var d = S.ready ? parse(A.near(sort)) : null;
   var ask = S.ready && !S.place && !S.locating;
   el('askBox').hidden = !ask; el('heroBox').hidden = ask;
   var b = d && d.best, p = el('pct'), hero = el('hero');
@@ -861,10 +890,8 @@ function drawNear(){
     p.textContent = t(!S.ready ? (S.busy ? 'downloading' : 'no_data') : S.locating && !S.place ? 'locating' : 'none_here');
     el('state').textContent = !S.ready ? (S.busy ? t('first_download') : t('retry_details')) : S.place ? t('widen') : '';
   }
-  drawCar();
-  drawState();
-  // I preferiti già scritti nella scheda dell'auto non si ripetono in cima.
-  favs = favs.filter(function(s){ return S.fuel !== carShown.fuel || carShown.ids.indexOf(s.id) < 0; });
+  var stay = ask || !(parse(A.car()) || {}).advice && !(S.ready && S.favorites.length), at = el(stay ? 'lowNear' : 'lowHist');
+  if (el('low').parentNode !== at) at.appendChild(el('low'));
   // La barra va dal prezzo più basso al più alto della zona; si riempie fino alla media.
   var range = b && d.max > d.min;
   el('heroTrack').hidden = el('heroScale').hidden = !range;
@@ -873,9 +900,18 @@ function drawNear(){
     el('fill').style.width = (d.avg - d.min) / (d.max - d.min) * 100 + '%';
     el('heroScale').innerHTML = '<span>' + t('min') + ' ' + euro(d.min) + '</span><span>' + t('avg') + ' ' + euro(d.avg) + '</span><span>' + t('max') + ' ' + euro(d.max) + '</span>';
   }
-  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + (carShown.ids.length > 1 ? '' : orderNote(favs.length)) + '</div>' : '';
   el('tiles').innerHTML = b ? tile('area_average', euro(d.avg)) + tile('saving', num((d.avg - b.price) * S.tank, 2) + ' €') +
     tile('nearest', dist(d.nearest.km)) + tile('stations', d.count) : '';
+}
+function drawNear(){
+  if (dragging) return;     // si ridisegna quando la riga viene lasciata
+  var favs = S.ready && S.favorites.length ? parse(A.favorites()) || [] : [];
+  drawLow();
+  drawCar();
+  drawState();
+  // I preferiti già scritti nella scheda dell'auto non si ripetono in cima.
+  favs = favs.filter(function(s){ return S.fuel !== carShown.fuel || carShown.ids.indexOf(s.id) < 0; });
+  el('favBox').innerHTML = favs.length ? '<h2>' + t('favorites') + '</h2><div class="card">' + favs.map(item).join('') + (carShown.ids.length > 1 ? '' : orderNote(favs.length)) + '</div>' : '';
 }
 // Distributori vicini, in Cerca finché non si scrive qualcosa.
 function drawList(){
@@ -942,6 +978,7 @@ window.showHistory = function(id, sel, list){
 };
 function drawHistory(){
   if (drawJournal()) return;
+  drawLow();
   drawAverages();
   var favs = S.ready ? parse(A.favorites()) || [] : [], w = el('hWho');
   if (hWho && !favs.some(function(s){ return s.id === hWho; })) hWho = 0;
@@ -1019,9 +1056,10 @@ var carKey = '', carShown = {fuel: '', ids: []};
 var arrive = !/dettagli/.test(location.hash), hiddenAt = 0;
 // Il sole si calcola dove sta l'auto, come il meteo.
 function sceneOf(c){ var car = c.lat !== undefined && c.lon !== undefined; return SCENES.now(c.scene, car ? c.lat : S.lat, car ? c.lon : S.lon, c.weather); }
+var CUBE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>';
 function carStage(c){
   var n = sceneOf(c), fall = SCENES.falling(n);
-  return c.image ? '<div class="carStage" data-k="' + c.image + c.scene + n + '">' + (n ? '<div class="scene"></div>' : '') + fall[0] + '<div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div>' + fall[1] + '</div>' : '';
+  return c.image ? '<div class="carStage" data-act="car3d" role="button" tabindex="0" aria-label="' + esc(t('see_3d')) + '" data-k="' + c.image + c.scene + n + '">' + (n ? '<div class="scene"></div>' : '') + fall[0] + '<div class="carMove">' + carImg(c, 'carImg') + '<i class="lamp"></i><i class="lamp far"></i></div>' + fall[1] + '<span class="see3d">' + CUBE + '3D</span></div>' : '';
 }
 // Le ruote sulla foto BMW (1125 x 675), viste di tre quarti: centro del cerchione, matrice che trasforma un cerchio nella sua ellisse e mozzo.
 var PHOTO = {w: 1125, h: 675}, WHEELS = [{x: 252, y: 435.8, m: [33.8, 1, 50.4], hub: [.05, -.005]}, {x: 672.5, y: 464.7, m: [49.8, 1.4, 61.2], hub: [.015, 0]}];
@@ -1342,7 +1380,7 @@ function drawAverages(){
 }
 
 // ---- La mia auto: consumo, costo, rifornimenti e scadenze
-var hView = 'prices', J = {};
+var hView = 'car', J = {};
 function money(v){ return num(v, 2) + ' €'; }
 function day(v, opt){ var d = new Date(v); return isNaN(d) ? '' : d.toLocaleDateString(LOC, opt || {day: 'numeric', month: 'short', year: 'numeric'}); }
 function iso(d){ return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -1354,15 +1392,20 @@ function drawState(){
   el('stCar').innerHTML = (J.odo ? '<div class="row"><span>' + t('odometer') + '</span><b class="pr">' + num(J.odo, 0) + ' km</b></div>' : '') +
     '<button class="row" id="stPlate"><span>' + t('plate') + '</span><b>' + (c.plate ? esc(c.plate) : t('plate_add')) + ' ›</b></button>';
   el('stPlate').onclick = function(){ askPlate(c.plate || ''); };
-  el('stOpen').innerHTML = !known ? '<p style="font-size:14px">' + t(c.linked ? 'open_never' : 'open_unlinked') + '</p>' : g.filter(function(x){ return x.seen || x.k !== 'sunroof'; }).map(function(x){
+  el('stOpen').innerHTML = openRows(c);
+  el('st3d').hidden = !c.linked;
+  el('stAt').textContent = known && c.openAt ? t('open_at', ago(c.openAt)) : '';
+  drawDue();
+}
+function openRows(c){
+  var g = c.groups || [];
+  return !g.some(function(x){ return x.seen; }) ? '<p style="font-size:14px">' + t(c.linked ? 'open_never' : 'open_unlinked') + '</p>' : g.filter(function(x){ return x.seen || x.k !== 'sunroof'; }).map(function(x){
     var n = x.open.length, half = n && x.open.every(function(o){ return o.half; }), small = '';
     if (n && x.total > 1) small = x.open.map(function(o){ return t('at_' + o.at) + (o.half && !half ? ' (' + t('a_little') + ')' : ''); }).join(', ');
     else if (!n && x.seen && x.seen < x.total) small = t('seen_of', x.seen, x.total);
     return '<div class="row"><span>' + t('st_' + x.k) + (small ? '<small>' + small + '</small>' : '') + '</span><b class="' + (n ? 'bad' : x.seen ? 'ok' : 'na') + '">' +
       (n ? t('st_' + x.k + (n > 1 ? '_opens' : '_open')) + (half ? ' ' + t('a_little') : '') : t(x.seen ? 'st_' + x.k + '_shut' : 'st_na')) + '</b></div>';
   }).join('');
-  el('stAt').textContent = known && c.openAt ? t('open_at', ago(c.openAt)) : '';
-  drawDue();
 }
 el('myBmw').onclick = function(){ A.myBmw(); };
 function drawDue(){
@@ -1380,10 +1423,10 @@ function drawJournal(){
   J = parse(A.journal()) || {};
   var f = J.fills || [], any = J.linked || f.length;
   el('hView').hidden = !any;
-  if (!any) hView = 'prices';
-  seg(el('hView'), hView, function(v){ hView = v; window.scrollTo(0, 0); draw(); });
-  el('hCar').hidden = hView !== 'car'; el('hPrices').hidden = hView === 'car';
-  if (hView !== 'car') return false;
+  var view = any ? hView : 'prices';     // senza auto ci sono solo i prezzi
+  seg(el('hView'), view, function(v){ hView = v; window.scrollTo(0, 0); draw(); });
+  el('hCar').hidden = view !== 'car'; el('hPrices').hidden = view === 'car';
+  if (view !== 'car') return false;
   function spent(eur, l){ return !l ? '–' : (eur ? money(eur) : t('n_a')) + '<small style="display:block;color:var(--muted);font-size:12px;font-weight:600">' + num(l, 0) + ' L</small>'; }
   el('jTiles').innerHTML = tile('real_use', J.used ? num(J.used, 1) + '<small> L/100 km</small>' : '–') + tile('per_km', J.perKm ? num(J.perKm, 2) + '<small> €/km</small>' : '–') +
     tile('this_month', spent(J.month, J.monthLitres)) + tile('last_month', spent(J.before, J.beforeLitres));
@@ -1517,6 +1560,7 @@ function drawStation(){
   return true;
 }
 window.closeDialog = function(){
+  if (!el('c3').hidden){ close3d(); return; }
   if (!openId) return;
   openId = 0; el('dlg').hidden = true; el('dBody').innerHTML = ''; A.dialogOpen(false);
   if (lastFocus && lastFocus.focus) lastFocus.focus({preventScroll: true});
@@ -1525,10 +1569,65 @@ el('dClose').onclick = closeDialog;
 el('dlg').onclick = function(e){ if (e.target === el('dlg')) closeDialog(); };
 
 
+// ---- L'auto in 3D: quello che è aperto sull'auto vera è aperto anche qui. Il modello (car3d.js) si carica solo la prima volta che serve.
+var car3 = null, three = null, back3 = null, was3 = {};
+function script(src){ return new Promise(function(ok, no){ var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+// Da 0 (chiuso) a 1 (aperto). Di quello che l'auto non comunica non si sa niente: resta chiuso e l'elenco sotto lo dice.
+function opened(c){
+  var o = {};
+  (c.groups || []).forEach(function(g){ g.open.forEach(function(x){ o[g.k === 'hood' ? 'bonnet' : g.k === 'trunk' ? 'boot' : g.k + '_' + x.at] = x.half ? .3 : 1; }); });
+  return o;
+}
+// Da dove si vede meglio quello che è aperto: lato guida o passeggero, davanti o dietro.
+function side3d(o){ return ((o.door_fl || o.door_rl || o.window_fl || o.window_rl) && !(o.door_fr || o.door_rr || o.window_fr || o.window_rr) ? 1 : -1) * (o.boot && !o.bonnet ? 2.35 : .72); }
+function draw3d(now){
+  if (el('c3').hidden) return;
+  var c = parse(A.car()) || {};
+  el('c3Rows').innerHTML = openRows(c);
+  el('c3At').textContent = c.busy ? t('car_reading') : c.openAt ? t('open_at', ago(c.openAt)) : '';
+  if (!car3) return;
+  car3.paint(c.paint || 'f2f2f0', getComputedStyle(document.documentElement).colorScheme === 'dark');
+  var o = now ? {} : opened(c), fresh = {}, k;
+  for (k in o) if (!was3[k]) fresh[k] = o[k];
+  car3.show(o, now);
+  // Si è aperto qualcosa mentre si guarda: l'auto si gira da quella parte.
+  if (Object.keys(fresh).length) car3.face(side3d(fresh));
+  was3 = o;
+}
+function open3d(){
+  if (!el('c3').hidden) return;
+  back3 = document.activeElement;
+  el('c3').hidden = false; document.body.style.overflow = 'hidden'; A.dialogOpen(true); el('c3X').focus({preventScroll: true});
+  el('c3Msg').textContent = t('loading_3d'); el('c3Hint').hidden = true;
+  draw3d();
+  if (A.carLook) A.carLook();
+  three = three || script('car3d.js').then(function(){ return script('auto3d.js'); });
+  three.then(function(){
+    if (el('c3').hidden || car3) return;
+    var cv = document.createElement('canvas'), o = opened(parse(A.car()) || {});
+    cv.id = 'c3Cv'; el('c3Box').insertBefore(cv, el('c3Hint'));
+    car3 = AUTO3D.create(cv, CAR3D_DATA);
+    if (!car3) throw 0;
+    // Si parte dal lato dove c'è qualcosa di aperto, e lo si vede aprirsi.
+    car3.home(side3d(o));
+    draw3d(true); car3.draw(); cv.classList.add('on'); el('c3Msg').textContent = ''; el('c3Hint').hidden = false;
+    setTimeout(function(){ draw3d(); }, 500);
+  }).catch(function(){ if (window.CAR3D_DATA === undefined) three = null; if (el('c3Cv')) el('c3Cv').remove(); car3 = null; el('c3Msg').textContent = t('no_3d'); });
+}
+function close3d(){
+  if (car3) car3.close();
+  car3 = null; if (el('c3Cv')) el('c3Cv').remove();
+  el('c3').hidden = true; document.body.style.overflow = ''; A.dialogOpen(false);
+  if (back3 && back3.focus) back3.focus({preventScroll: true});
+}
+el('c3X').onclick = close3d;
+el('c3Box').addEventListener('touchstart', function(){ el('c3Hint').hidden = true; }, {passive: true});
+window.addEventListener('resize', function(){ if (car3) car3.ask(); });
+
 // Java lo chiama quando cambiano dati, posizione o stato dell'aggiornamento.
 var lastDate = null;
 window.changed = function(){
-  draw(); pullCheck();
+  draw(); pullCheck(); draw3d();
   if (S.date !== lastDate || !S.busy) { lastDate = S.date; H = {}; if (tabNow() === 'storico') drawHistory(); }
 };
 if (/dettagli/.test(location.hash)) openTab(tabs[4], 0); else { document.documentElement.classList.add('pulls'); draw(); }
