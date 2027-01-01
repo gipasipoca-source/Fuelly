@@ -4,31 +4,31 @@ var AUTO3D = (function(){
   var VS = 'attribute vec3 p;attribute vec3 n;attribute float m;uniform mat4 V,N;uniform float K;varying vec3 w,q,o;varying float t;void main(){vec3 a=p/5000.;a.z-=K;o=a;vec4 b=N*vec4(a,1.);w=b.xyz;q=mat3(N)*n;t=m;gl_Position=V*b;}';
   // Uno studio fotografico finto: soffitto chiaro con due pannelli luminosi, orizzonte sfumato e pavimento scuro, riflessi nella vernice e nei vetri.
   var FS = 'precision highp float;varying vec3 w,q,o;varying float t;uniform vec3 E,C,B;uniform float G,K,L;' +
-    'vec3 studio(vec3 r){float u=r.z;vec3 c=mix(vec3(.30,.32,.36),vec3(.74,.78,.84),smoothstep(-.05,.75,u));c=mix(vec3(.05,.052,.058),c,smoothstep(-.12,.05,u));' +
+    'vec3 studio(vec3 r){float u=r.z;vec3 c=mix(vec3(.30,.32,.36),vec3(.74,.78,.84),smoothstep(-.05,.75,u));c=mix(vec3(.16,.165,.175),c,smoothstep(-.25,.05,u));' +
     'float s=smoothstep(.50,.58,u)*(1.-smoothstep(.80,.88,u));float e=smoothstep(.20,.34,abs(r.y));c+=vec3(1.15)*s*e*(1.-smoothstep(.75,.95,abs(r.x)));' +
     'c+=vec3(.5)*smoothstep(.16,.2,u)*(1.-smoothstep(.26,.3,u))*smoothstep(.45,.9,abs(r.y));return c;}' +
     'void main(){vec3 n=normalize(q),v=normalize(E-w);if(dot(n,v)<0.&&G>.5)n=-n;vec3 r=reflect(-v,n);float f=pow(1.-max(dot(n,v),0.),5.);' +
-    'if(K>0.&&o.z<1.0+.030*(o.x-1.5))discard;' +
+    'if(K>0.&&o.z<1.03+.036*(o.x-1.5))discard;' +
     'vec3 l=normalize(vec3(-.35,.45,.9)),l2=normalize(vec3(.5,-.7,.5));float d=max(dot(n,l),0.)*.62+max(dot(n,l2),0.)*.28,a=.34+.22*n.z,h=pow(max(dot(r,l),0.),60.);' +
     'float ao=mix(.42,1.,smoothstep(.05,.55,w.z));vec3 c;float A=1.;vec3 s=studio(r);' +
-    'if(t<.5){c=C*(.34+.14*n.z+d*.74)+s*(.085+.75*f)*mix(1.,1.6,1.-max(C.r,max(C.g,C.b)))+h*.35;c*=mix(.72,1.,smoothstep(.12,.5,w.z));}' +
+    'if(t<.5){c=C*(.56+.10*n.z+d*.43)+s*(.085+.75*f)*mix(1.,1.6,1.-max(C.r,max(C.g,C.b)))+h*.35;c*=mix(.80,1.,smoothstep(.12,.45,w.z));}' +
     'else if(t<1.5){c=vec3(.05,.065,.07)+s*(.10+.8*f);A=clamp(.50+f*.5+h,0.,1.);}' +
     'else if(t<2.5){c=vec3(.018)+s*(.05+.6*f);}' +
     'else if(t<3.5){c=vec3(.085,.088,.095)*(a+d)*ao+s*.018;}' +
     'else if(t<4.5){c=vec3(.25)*(a+d)+s*.62;}' +
     'else if(t<5.5){c=vec3(.045)*(a+d)*1.3+s*.012;}' +
-    'else if(t<6.5){c=vec3(.03,.033,.038)+s*(.13+.6*f)+h*.6;}' +
+    'else if(t<6.5){c=vec3(.03,.033,.038)+s*(.16+.6*f)+h*.6+vec3(.22,.23,.25)*smoothstep(.83,.87,o.z);}' +
     'else if(t<7.5){c=vec3(.50,.02,.03)*(a+d*.8)+vec3(.20,.0,.0)+s*(.09+.6*f);}' +
     'else if(t<8.5){c=vec3(.17,.175,.19)*(a+d*.8)*mix(.55,1.,smoothstep(.3,1.1,w.z));}' +
-    'else if(t<9.5){c=vec3(.016)+s*.01;}' +
-    'else if(t<10.5){c=vec3(.52,.53,.55)*(a+d)+s*.34;}' +
-    'else if(t>11.5){c=vec3(1.5,1.55,1.6);}else {c=vec3(.07)*(a+d)+s*.07;}' +
+    'else if(t<9.5){vec2 g=vec2(o.y/.030,o.z/.017);g.x+=.5*mod(floor(g.y),2.);vec2 h2=abs(fract(g)-.5);float m=smoothstep(.36,.44,max(h2.x*.9+h2.y*.45,h2.y));c=mix(vec3(.008),vec3(.075)+s*.05,m);}' +
+    'else if(t<10.5){c=vec3(.66,.67,.69)*(a+d)+s*.36;}' +
+    'else if(t>13.5){c=vec3(1.1,.16,.12);}else if(t>12.5){c=vec3(.03)+C*.10;}else if(t>11.5){c=vec3(1.5,1.55,1.6);}else {c=vec3(.07)*(a+d)+s*.07;}' +
     'c=c/(1.+.12*c);gl_FragColor=vec4(pow(max(c,0.),vec3(.88))*A,A);}';
   // Il pavimento: solo l'ombra morbida sotto l'auto, sopra lo sfondo della pagina.
   var FV = 'attribute vec2 p;uniform mat4 V;varying vec2 u;void main(){u=p;gl_Position=V*vec4(p,0.,1.);}';
   var FF = 'precision mediump float;varying vec2 u;uniform float S;void main(){vec2 d=abs(u-vec2(2.18,0.))-vec2(1.95,.72);float e=length(max(d,0.))+min(max(d.x,d.y),0.);float a=1.-smoothstep(-.30,.62,e);gl_FragColor=vec4(0.,0.,0.,a*a*S);}';
-  var HINGE = {door_fr: [1.27, .87, 0, 'z', 1, 56], door_fl: [1.27, -.87, 0, 'z', -1, 56], door_rr: [2.335, .87, 0, 'z', 1, 58], door_rl: [2.335, -.87, 0, 'z', -1, 58],
-    bonnet: [1.21, 0, 1.03, 'y', -1, 46], boot: [3.72, 0, 1.43, 'y', 1, 74]};
+  var HINGE = {door_fr: [1.39, .86, 0, 'z', 1, 58], door_fl: [1.39, -.86, 0, 'z', -1, 58], door_rr: [2.44, .86, 0, 'z', 1, 60], door_rl: [2.44, -.86, 0, 'z', -1, 60],
+    bonnet: [1.21, 0, 1.03, 'y', -1, 46], boot: [3.72, 0, 1.40, 'y', 1, 74]};
   function mul(a, b){ var o = new Float32Array(16), i, j, k; for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) for (k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; }
   function turn(h, v){
     var a = h[4] * h[5] * v * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), x = h[0], y = h[1], z = h[2];
