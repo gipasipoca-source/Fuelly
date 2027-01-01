@@ -348,7 +348,7 @@ button.orderNote{color:var(--accent);font-weight:600}
   <div id="stBox" hidden>
     <h2 data-i18n="car_state">Stato dell'auto</h2>
     <div class="card pad"><div id="stCar"></div><div id="stOpen"></div><small id="stAt"></small></div>
-    <button class="btn sec" id="st3d" data-act="car3d" data-i18n="see_3d">Vedi l'auto in 3D</button>
+    <button class="btn sec" id="st3d" style="margin:0 0 14px" data-act="car3d" data-i18n="see_3d">Vedi l'auto in 3D</button>
     <h2 data-i18n="services">Scadenze</h2>
     <div class="card" id="jDue"></div>
     <button class="btn sec" id="myBmw" data-i18n="my_bmw">Apri My BMW</button>
@@ -469,9 +469,9 @@ button.orderNote{color:var(--accent);font-weight:600}
         <div id="paintCar"></div>
         <div class="paints" id="paints" role="group" aria-label="Colore dell'auto" data-i18n-aria-label="paint"></div>
         <div id="paintOwn" hidden>
-          <input type="range" class="sl hue" id="pHue" min="0" max="359" step="1" aria-label="Tinta" data-i18n-aria-label="paint_hue">
-          <input type="range" class="sl" id="pSat" min="0" max="100" step="1" aria-label="Intensità" data-i18n-aria-label="paint_sat">
-          <input type="range" class="sl" id="pLum" min="6" max="90" step="1" aria-label="Luminosità" data-i18n-aria-label="paint_lum">
+          <input type="range" class="sl hue" id="pHue" data-tick="10" min="0" max="359" step="1" aria-label="Tinta" data-i18n-aria-label="paint_hue">
+          <input type="range" class="sl" id="pSat" data-tick="5" min="0" max="100" step="1" aria-label="Intensità" data-i18n-aria-label="paint_sat">
+          <input type="range" class="sl" id="pLum" data-tick="5" min="6" max="90" step="1" aria-label="Luminosità" data-i18n-aria-label="paint_lum">
         </div>
       </div>
       <div id="sceneBox" hidden>
@@ -804,7 +804,20 @@ var pullDone = 0, pulling = 0;
   window.addEventListener('resize', layout);
   layout();
 })();
-// ---- Feedback aptico degli slider: un tick leggero per ogni valore cambiato dall'utente, un po' più forte a 0, 50 e 100 (lo sceglie Java).
+// ---- Feedback aptico dei cursori: un tick leggero a ogni scatto, un po' più forte ai due estremi. Conta solo 'input', che arriva dall'utente.
+// Nei colori uno scatto vale più valori (data-tick): uno per valore sarebbe una vibrazione continua.
+document.querySelectorAll('input.sl').forEach(function(i){
+  var every = +i.dataset.tick || +i.step, last;
+  function notch(){ var v = +i.value; return v === +i.min || v === +i.max ? 'end' + v : Math.floor(v / every); }
+  function base(){ last = notch(); }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function(n){ i.addEventListener(n, base, {passive: true}); });
+  i.addEventListener('input', function(){
+    var n = notch();
+    if (n === last) return;
+    last = n;
+    A.tick(typeof n === 'string');
+  });
+});
 // ---- Elenchi
 var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900 6.800 19.700l1-5.900L3.500 9.700l5.900-.8z"/></svg>';
 function title(s){ return s.brand && !/^pompe bianche$/i.test(s.brand) ? s.brand : (s.name || t('unbranded')); }
@@ -1440,7 +1453,7 @@ function drawState(){
     '<button class="row" id="stPlate"><span>' + t('plate') + '</span><b>' + (c.plate ? esc(c.plate) : t('plate_add')) + ' ›</b></button>';
   el('stPlate').onclick = function(){ askPlate(c.plate || ''); };
   el('stOpen').innerHTML = openRows(c);
-  el('st3d').hidden = !c.linked;
+  el('st3d').hidden = !c.linked || !!document.querySelector('.carStage');     // con la foto il 3D si apre toccando l'auto
   el('stAt').textContent = known && c.openAt ? t('open_at', ago(c.openAt)) : '';
   drawDue();
 }

@@ -464,6 +464,12 @@ public class MainActivity extends Activity {
             main.post(() -> web.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS));
         }
 
+        /** Lo scatto di un cursore della pagina, un po' più forte ai due estremi. */
+        @JavascriptInterface
+        public void tick(boolean end) {
+            main.post(() -> web.performHapticFeedback(end ? android.view.HapticFeedbackConstants.CONTEXT_CLICK : android.view.HapticFeedbackConstants.CLOCK_TICK));
+        }
+
         @JavascriptInterface
         public void setTown(String name, double lat, double lon) {
             if (name == null || Double.isNaN(lat) || Double.isNaN(lon)) return;
