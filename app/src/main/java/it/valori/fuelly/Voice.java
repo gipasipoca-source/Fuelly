@@ -2,7 +2,6 @@ package it.valori.fuelly;
 
 import android.content.Context;
 import android.media.AudioAttributes;
-import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
@@ -163,16 +162,16 @@ final class Voice {
         }
     }
 
-    /** Parla. Falso se non può: telefono in silenzioso o in vibrazione, o niente da dire. Come il clacson segue il volume delle notifiche. */
+    /** Parla. Falso se non può: telefono in silenzioso o in vibrazione, "Non disturbare" senza permesso, o niente da dire. Il volume lo decide Sound, come per il clacson. */
     static synchronized boolean speak(Context context, int volume) {
         Context c = context.getApplicationContext();
-        AudioManager m = c.getSystemService(AudioManager.class);
-        if (m == null || m.getRingerMode() != AudioManager.RINGER_MODE_NORMAL) return false;
+        int usage = Sound.usage(c);
+        if (usage == Sound.QUIET) return false;
         try {
             List<String> say = pick(Car.state(c), Car.serviceSoon(c), loaded(c), turn);
             if (say.isEmpty()) return false;
             turn = (turn + 1) % 60;
-            say(c, say, volume);
+            say(c, say, usage, volume);
             return true;
         } catch (JSONException e) {
             return false;
@@ -180,10 +179,10 @@ final class Voice {
     }
 
     /** Le frasi una dopo l'altra; interrompe quello che stava dicendo. */
-    static void say(Context c, List<String> say, int volume) {
+    static void say(Context c, List<String> say, int usage, int volume) {
         new Handler(Looper.getMainLooper()).post(() -> {
             stop();
-            play(c, say, 0, volume * volume / 10000f);
+            play(c, say, 0, usage, volume * volume / 10000f);
         });
     }
 
@@ -191,19 +190,19 @@ final class Voice {
         return player != null;
     }
 
-    private static synchronized void play(Context c, List<String> say, int i, float volume) {
+    private static synchronized void play(Context c, List<String> say, int i, int usage, float volume) {
         if (i >= say.size()) return;
         MediaPlayer p = new MediaPlayer();
         player = p;
         try {
-            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(usage).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             p.setDataSource(new File(dir(c), say.get(i) + ".mp3").getPath());
             p.setVolume(volume, volume);
             p.setOnCompletionListener(x -> {
                 synchronized (Voice.class) {
                     if (player != p) return;
                     stop();
-                    play(c, say, i + 1, volume);
+                    play(c, say, i + 1, usage, volume);
                 }
             });
             p.setOnErrorListener((x, what, extra) -> {

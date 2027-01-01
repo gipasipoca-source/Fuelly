@@ -597,7 +597,7 @@ final class Car {
     static JSONObject state(Context c) throws JSONException {
         CarData d = open(c);
         JSONObject o = new JSONObject().put("linked", d.linked()).put("busy", busy).put("client", d.s.optString("client"))
-                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("scene3d", new Settings(c).scene3d()).put("horn", new Settings(c).horn()).put("hornVolume", new Settings(c).hornVolume()).put("voice", Voice.ready(c)).put("talk", new Settings(c).talk()).put("talkVolume", new Settings(c).talkVolume()).put("weather", Weather.now(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
+                .put("fuel", fuel(c)).put("show", new Settings(c).carShow()).put("scene", new Settings(c).scene()).put("scene3d", new Settings(c).scene3d()).put("horn", new Settings(c).horn()).put("hornVolume", new Settings(c).hornVolume()).put("voice", Voice.ready(c)).put("talk", new Settings(c).talk()).put("dnd", new Settings(c).dnd()).put("talkVolume", new Settings(c).talkVolume()).put("weather", Weather.now(c)).put("notify", notify(c)).put("allowed", c.getSystemService(NotificationManager.class).areNotificationsEnabled());
         for (String k : new String[]{"litres", "level", "range", "when", "read", "error", "http", "lat", "lon", "parked"}) if (d.s.has(k)) o.put(k, d.s.get(k));
         if (d.linked()) o.put("live", !d.s.optBoolean("live") ? "" : "off".equals(Live.state) ? "wait" : Live.state);
         if (Weather.info(c) != null) o.put("weatherInfo", Weather.info(c));
