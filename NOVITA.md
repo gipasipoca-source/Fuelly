@@ -1,3 +1,4 @@
+- Widget: in modalità Sonno dovrebbe avere lo stesso sfondo grigio degli altri widget, invece di restare senza.
 - Tempo reale: ora l'app capisce anche le portiere, il portellone e il tetto con i nomi che BMW usa per lo streaming. Prima li ignorava, e in diretta restavano chiusi.
 - L'auto si rilegge appena apri l'app: porte, finestrini, cofano e baule non restano più fermi all'ultima lettura. Se in un giorno la apri moltissime volte, resta la lettura di ogni ora e la Home lo dice.
 - Tutti i cursori danno un colpetto leggero a ogni scatto, un po' più deciso ai due estremi.
