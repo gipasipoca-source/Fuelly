@@ -198,6 +198,8 @@ public class Widget extends AppWidgetProvider {
             v.setViewVisibility(R.id.w_card, View.GONE);
             v.setColorInt(android.R.id.background, "setBackgroundColor", day[CARD] & 0xFFFFFF | alpha << 24, night[CARD] & 0xFFFFFF | alpha << 24);
         } else {
+            // Lo sfondo scritto nel layout serve solo a One UI (da Android 12): qui lo disegna w_card, con gli angoli tondi.
+            v.setInt(android.R.id.background, "setBackgroundColor", 0);
             paint(c, v, R.id.w_card, "setColorFilter", day, night, CARD);
             v.setInt(R.id.w_card, "setImageAlpha", alpha);
         }
